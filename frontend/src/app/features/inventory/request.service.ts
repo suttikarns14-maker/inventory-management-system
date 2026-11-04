@@ -44,7 +44,7 @@ export class RequestService {
 
   /** Requests waiting for a decision (menu badge). */
   pendingCount() {
-    return this.list({ status: 'PENDING', limit: 1 }).pipe(map((p) => p.meta.total));
+    return this.list({ status: 'PENDING', decidable: true, limit: 1 }).pipe(map((p) => p.meta.total));
   }
 
   document(transactionId: string) {

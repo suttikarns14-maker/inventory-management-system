@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -13,10 +14,11 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { BehaviorSubject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReasonDialog, ReasonDialogData } from '../../shared/components/reason-dialog';
 import { Page } from '../../shared/models/api';
+import { Material } from '../../shared/models/material';
 import {
   HistoryQuery,
   StockTransaction,
@@ -34,6 +36,8 @@ import { ReturnDialog } from './return-dialog';
   imports: [
     DatePipe,
     FormsModule,
+    ReactiveFormsModule,
+    MatAutocompleteModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -59,15 +63,34 @@ export class HistoryPage {
   protected readonly canReverse = this.auth.hasRole('ADMIN');
   protected readonly canReturn = this.auth.hasRole('ADMIN', 'STAFF');
   protected readonly typeLabels = TRANSACTION_TYPE_LABELS;
-  protected readonly materials = toSignal(
-    inject(MaterialService)
-      .list({ limit: 100 })
-      .pipe(catchError(() => of(null))),
-    { initialValue: null },
+  // Material filter: search on the server (there are more materials than one page holds).
+  private readonly materialService = inject(MaterialService);
+  protected readonly materialSearch$ = new BehaviorSubject('');
+  protected readonly materialOptions = toSignal(
+    this.materialSearch$.pipe(
+      debounceTime(300),
+      distinctUntilChanged(),
+      switchMap((search) =>
+        this.materialService.list({ search: search || undefined, limit: 20 }).pipe(
+          map((page) => page.items),
+          catchError(() => of<Material[]>([])),
+        ),
+      ),
+    ),
+    { initialValue: [] },
   );
+  protected readonly materialFilter = new FormControl<Material | null>(null);
+  protected readonly materialName = (m: Material | null) => (m ? `${m.code} · ${m.name}` : '');
 
   private readonly lookups = toSignal(inject(LookupService).all().pipe(catchError(() => of(null))));
   protected readonly departments = computed(() => this.lookups()?.departments ?? []);
+  // Department filters hold the id; requireSelection keeps it while typing, so filter on the raw text.
+  protected readonly requestingText = signal('');
+  protected readonly usingText = signal('');
+  protected readonly typed = (e: Event) => (e.target as HTMLInputElement).value.trim().toLowerCase();
+  protected readonly departmentOptions = (text: string) =>
+    this.departments().filter((d) => d.name.toLowerCase().includes(text));
+  protected readonly departmentName = (id: string | null) => this.departments().find((d) => d.id === id)?.name ?? '';
 
   /** Filters the dashboard links to: `?missingDepartment=true`, `?type=OUT&from=YYYY-MM-DD`, `?type=OUT&usingDepartmentId=`. */
   private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
@@ -83,7 +106,25 @@ export class HistoryPage {
   protected readonly result = signal<Page<StockTransaction> | null>(null);
   protected readonly loading = signal(false);
 
+  protected readonly requestingFilter = new FormControl<string | null>(this.query().requestingDepartmentId ?? null);
+  protected readonly usingFilter = new FormControl<string | null>(this.query().usingDepartmentId ?? null);
+
   constructor() {
+    // Picking an option, or leaving the box empty (null), changes the filter.
+    this.materialFilter.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe((m) => this.setFilter({ materialId: m?.id }));
+    this.requestingFilter.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe((id) => this.setFilter({ requestingDepartmentId: id || undefined }));
+    this.usingFilter.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe((id) => this.setFilter({ usingDepartmentId: id || undefined }));
+    // displayWith runs only when the value is written: write the dashboard-linked id again once names arrive.
+    effect(() => {
+      if (!this.lookups()) return;
+      for (const c of [this.requestingFilter, this.usingFilter]) c.setValue(c.value, { emitEvent: false });
+    });
     this.load();
   }
 
@@ -98,6 +139,7 @@ export class HistoryPage {
   }
 
   protected clearFilters(): void {
+    for (const c of [this.materialFilter, this.requestingFilter, this.usingFilter]) c.setValue(null, { emitEvent: false });
     this.query.set({ page: 1, limit: this.query().limit });
     this.load();
   }
@@ -119,6 +161,15 @@ export class HistoryPage {
         this.loading.set(false);
       },
     });
+  }
+
+  /** D18: quantity of this material already returned against withdrawal t. */
+  protected returned(t: StockTransaction, materialId: string): number {
+    return t.returns.reduce((sum, r) => sum + (r.items.find((i) => i.materialId === materialId)?.quantity ?? 0), 0);
+  }
+
+  protected fullyReturned(t: StockTransaction): boolean {
+    return t.items.every((i) => this.returned(t, i.material.id) >= i.quantity);
   }
 
   protected missingDepartment(t: StockTransaction): boolean {

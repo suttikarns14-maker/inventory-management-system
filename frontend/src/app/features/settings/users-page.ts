@@ -39,7 +39,8 @@ import { UserService } from './user.service';
         <mat-form-field>
           <mat-label>ค้นหาชื่อหรือชื่อผู้ใช้</mat-label>
           <mat-icon matPrefix>search</mat-icon>
-          <input matInput [formControl]="search" />
+          <!-- Keeps Chrome from filling a saved username here when a password box opens. -->
+          <input matInput [formControl]="search" autocomplete="off" />
         </mat-form-field>
       </div>
 

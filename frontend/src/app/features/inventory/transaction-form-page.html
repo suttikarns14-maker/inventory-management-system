@@ -108,22 +108,34 @@
 
       <mat-form-field>
         <mat-label>อาคาร</mat-label>
-        <mat-select formControlName="buildingId">
-          <mat-option value="">ไม่ระบุ</mat-option>
-          @for (b of buildings(); track b.id) {
-            <mat-option [value]="b.id">{{ b.name }}</mat-option>
+        <input
+          matInput
+          formControlName="buildingId"
+          [matAutocomplete]="buildingAuto"
+          (input)="buildingText.set(typed($event))"
+          placeholder="ไม่ระบุ"
+        />
+        <mat-autocomplete #buildingAuto="matAutocomplete" [displayWith]="displayName" requireSelection (optionSelected)="buildingText.set('')">
+          @for (b of buildingOptions(); track b.id) {
+            <mat-option [value]="b">{{ b.name }}</mat-option>
           }
-        </mat-select>
+        </mat-autocomplete>
       </mat-form-field>
 
       <mat-form-field>
         <mat-label>ชั้น</mat-label>
-        <mat-select formControlName="floor">
-          <mat-option value="">ไม่ระบุ</mat-option>
-          @for (f of floors(); track f) {
+        <input
+          matInput
+          formControlName="floor"
+          [matAutocomplete]="floorAuto"
+          (input)="floorText.set(typed($event))"
+          placeholder="ไม่ระบุ"
+        />
+        <mat-autocomplete #floorAuto="matAutocomplete" requireSelection (optionSelected)="floorText.set('')">
+          @for (f of floorOptions(); track f) {
             <mat-option [value]="f">{{ f }}</mat-option>
           }
-        </mat-select>
+        </mat-autocomplete>
       </mat-form-field>
 
       <mat-form-field>

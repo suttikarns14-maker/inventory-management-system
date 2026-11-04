@@ -31,7 +31,7 @@ export const requestSelect = {
   requestingDepartment: ref,
   usingDepartment: ref,
   building: ref,
-  transaction: { select: { id: true, referenceNo: true } },
+  transaction: { select: { id: true, referenceNo: true, reversedBy: { select: { id: true, referenceNo: true } } } },
   items: {
     select: {
       id: true,
@@ -114,7 +114,14 @@ export async function getRequest(user: SessionUser, id: string) {
 }
 
 export async function listRequests(user: SessionUser, q: z.infer<typeof listRequestsSchema>) {
-  const where: Prisma.WithdrawalRequestWhereInput = { ...(q.status && { status: q.status }), ...visibleTo(user) };
+  const where: Prisma.WithdrawalRequestWhereInput = {
+    ...(q.status && { status: q.status }),
+    ...visibleTo(user),
+    // AND keeps the USER OR filter from visibleTo intact.
+    ...(q.decidable && {
+      AND: [{ createdById: { not: user.id } }, { OR: [{ requesterId: null }, { requesterId: { not: user.id } }] }],
+    }),
+  };
   const [items, total] = await Promise.all([
     prisma.withdrawalRequest.findMany({
       where,

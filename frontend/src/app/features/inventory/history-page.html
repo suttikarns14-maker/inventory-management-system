@@ -38,41 +38,50 @@
 
     <mat-form-field>
       <mat-label>วัสดุ</mat-label>
-      <mat-select
-        [value]="query().materialId ?? ''"
-        (selectionChange)="setFilter({ materialId: $event.value || undefined })"
-      >
-        <mat-option value="">ทั้งหมด</mat-option>
-        @for (m of materials()?.items ?? []; track m.id) {
-          <mat-option [value]="m.id">{{ m.code }} · {{ m.name }}</mat-option>
+      <input
+        matInput
+        [formControl]="materialFilter"
+        [matAutocomplete]="materialAuto"
+        (input)="materialSearch$.next(typed($event))"
+        placeholder="ทั้งหมด (พิมพ์รหัสหรือชื่อ)"
+      />
+      <mat-autocomplete #materialAuto="matAutocomplete" [displayWith]="materialName" requireSelection>
+        @for (m of materialOptions(); track m.id) {
+          <mat-option [value]="m">{{ m.code }} · {{ m.name }}</mat-option>
         }
-      </mat-select>
+      </mat-autocomplete>
     </mat-form-field>
 
     <mat-form-field>
       <mat-label>หน่วยงานที่เบิก</mat-label>
-      <mat-select
-        [value]="query().requestingDepartmentId ?? ''"
-        (selectionChange)="setFilter({ requestingDepartmentId: $event.value || undefined })"
-      >
-        <mat-option value="">ทั้งหมด</mat-option>
-        @for (d of departments(); track d.id) {
+      <input
+        matInput
+        [formControl]="requestingFilter"
+        [matAutocomplete]="requestingFilterAuto"
+        (input)="requestingText.set(typed($event))"
+        placeholder="ทั้งหมด"
+      />
+      <mat-autocomplete #requestingFilterAuto="matAutocomplete" [displayWith]="departmentName" requireSelection (optionSelected)="requestingText.set('')">
+        @for (d of departmentOptions(requestingText()); track d.id) {
           <mat-option [value]="d.id">{{ d.name }}</mat-option>
         }
-      </mat-select>
+      </mat-autocomplete>
     </mat-form-field>
 
     <mat-form-field>
       <mat-label>หน่วยงานที่ใช้</mat-label>
-      <mat-select
-        [value]="query().usingDepartmentId ?? ''"
-        (selectionChange)="setFilter({ usingDepartmentId: $event.value || undefined })"
-      >
-        <mat-option value="">ทั้งหมด</mat-option>
-        @for (d of departments(); track d.id) {
+      <input
+        matInput
+        [formControl]="usingFilter"
+        [matAutocomplete]="usingFilterAuto"
+        (input)="usingText.set(typed($event))"
+        placeholder="ทั้งหมด"
+      />
+      <mat-autocomplete #usingFilterAuto="matAutocomplete" [displayWith]="departmentName" requireSelection (optionSelected)="usingText.set('')">
+        @for (d of departmentOptions(usingText()); track d.id) {
           <mat-option [value]="d.id">{{ d.name }}</mat-option>
         }
-      </mat-select>
+      </mat-autocomplete>
     </mat-form-field>
 
     <mat-form-field>
@@ -144,6 +153,9 @@
                   <li>
                     {{ i.material.name }}
                     <strong>{{ t.type === 'IN' ? '+' : '-' }}{{ i.quantity }}</strong> {{ i.material.unit }}
+                    @if (t.returns.length && returned(t, i.material.id); as back) {
+                      <span class="muted">(คืนแล้ว {{ back }} · สุทธิ {{ i.quantity - back }})</span>
+                    }
                     @if (i.units.length) {
                       <div class="serials">
                         @for (u of i.units.slice(0, 5); track u.id) {
@@ -198,7 +210,7 @@
                 >
                   <mat-icon>print</mat-icon>
                 </a>
-                @if (canReturn && !t.reversedBy) {
+                @if (canReturn && !t.reversedBy && !fullyReturned(t)) {
                   <button mat-icon-button (click)="takeBack(t)" matTooltip="รับคืน" aria-label="รับคืน">
                     <mat-icon>assignment_return</mat-icon>
                   </button>
@@ -215,7 +227,8 @@
                     <mat-icon>domain_add</mat-icon>
                   </button>
                 }
-                @if (!t.reversedBy && !t.reversalOf) {
+                <!-- A withdrawal with returns cannot be reversed (409 HAS_RETURNS). -->
+                @if (!t.reversedBy && !t.reversalOf && !t.returns.length) {
                   <button
                     mat-icon-button
                     (click)="reverse(t)"
