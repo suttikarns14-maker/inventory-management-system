@@ -77,6 +77,11 @@
                     {{ r.transaction.referenceNo }} · ใบเบิก
                   </a>
                 </div>
+                @if (r.transaction.reversedBy) {
+                  <div>
+                    <span class="badge badge-neutral">ยกเลิกรายการเบิกแล้ว ({{ r.transaction.reversedBy.referenceNo }})</span>
+                  </div>
+                }
               }
             </td>
             <td class="nowrap">

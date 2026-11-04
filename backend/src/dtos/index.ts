@@ -147,10 +147,13 @@ export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 
 // ---- withdrawal requests (D17) ----
 
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const signature = z
   .string({ error: 'กรุณาเซ็นชื่อ' })
-  .startsWith('data:image/png;base64,', 'กรุณาเซ็นชื่อ')
-  .max(200_000, 'ลายเซ็นมีขนาดใหญ่เกินไป');
+  .max(200_000, 'ลายเซ็นมีขนาดใหญ่เกินไป')
+  .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/, 'กรุณาเซ็นชื่อ')
+  // The PNG file signature, so text or another image type cannot pass as a signature.
+  .refine((s) => Buffer.from(s.slice(22, 34), 'base64').subarray(0, 8).equals(PNG_MAGIC), 'กรุณาเซ็นชื่อ');
 const uniqueMaterials = (items: { materialId: string }[]) => new Set(items.map((i) => i.materialId)).size === items.length;
 
 /** Header fields a withdrawal needs, shared by requests and the transaction they become. */
@@ -201,6 +204,8 @@ export const rejectRequestSchema = z.object({ reason: text('เหตุผล�
 
 export const listRequestsSchema = pageQuery.extend({
   status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']).optional(),
+  /** Only requests this user may decide: not created by them nor in their name (menu badge). */
+  decidable: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 });
 
 export const reverseTransactionSchema = z.object({ note: text('เหตุผลการยกเลิก', 400) });

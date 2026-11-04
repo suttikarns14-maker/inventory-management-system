@@ -116,7 +116,10 @@ export class ReturnDialog {
   protected readonly lines = signal<ReturnLine[] | null>(null);
   protected readonly quantities = signal<Record<string, number>>({});
   protected readonly units = signal(new Set<string>());
-  protected readonly note = new FormControl('', { nonNullable: true, validators: Validators.required });
+  protected readonly note = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.pattern(/\S/)],
+  });
   protected readonly saving = signal(false);
   private readonly noteText = signal('');
   protected readonly payload = computed(() =>

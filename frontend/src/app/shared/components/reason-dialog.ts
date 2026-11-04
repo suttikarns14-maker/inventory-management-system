@@ -34,6 +34,7 @@ export interface ReasonDialogData {
         <input
           matInput
           [type]="data.type ?? 'text'"
+          [attr.autocomplete]="data.type === 'password' ? 'new-password' : 'off'"
           [formControl]="value"
           (keydown.enter)="submit()"
         />
@@ -56,7 +57,8 @@ export class ReasonDialog {
   private ref = inject<MatDialogRef<ReasonDialog, string>>(MatDialogRef);
   protected readonly value = new FormControl('', {
     nonNullable: true,
-    validators: [Validators.required, Validators.minLength(this.data.minLength ?? 1)],
+    // pattern(/\S/): spaces only would otherwise pass required yet be refused on submit without a message.
+    validators: [Validators.required, Validators.pattern(/\S/), Validators.minLength(this.data.minLength ?? 1)],
   });
 
   protected submit(): void {

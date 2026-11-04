@@ -39,7 +39,8 @@ export interface WithdrawalRequest {
   decidedBy: Person | null;
   decidedAt: string | null;
   rejectReason: string | null;
-  transaction: TransactionRef | null;
+  /** reversedBy is set when the withdrawal was cancelled after approval. */
+  transaction: (TransactionRef & { reversedBy: TransactionRef | null }) | null;
   items: WithdrawalRequestItem[];
 }
 
@@ -64,6 +65,8 @@ export interface ApproveRequestInput {
 
 export interface RequestQuery {
   status?: RequestStatus;
+  /** Only requests the viewer may decide (not created by them nor in their name). */
+  decidable?: boolean;
   page?: number;
   limit?: number;
 }

@@ -173,8 +173,8 @@ model StockTransaction {
 | POST | `/import/receipt/preview` | ADMIN | นำเข้าของซื้อใหม่จากหน้ารับเข้า (§5.4) ตรวจอย่างเดียว ยังไม่บันทึก |
 | POST | `/import/receipt/commit` | ADMIN | บันทึกรายการรับเข้าจากไฟล์ |
 | GET | `/import/receipt/template` | ADMIN | ดาวน์โหลดไฟล์ตัวอย่าง .xlsx |
-| POST | `/inventory/requests` | ทุก role | (D17) สร้างคำขอเบิก: ฟิลด์หัวเหมือนการเบิกเดิม + `signature` (PNG data URL ≤ 200,000 ตัวอักษร) + `items: [{ materialId, quantity }]` (SERIAL ก็ส่งจำนวน) · ตอบ 201 · จำนวนเกินคงเหลือตอบ `INSUFFICIENT_STOCK` |
-| GET | `/inventory/requests` | ทุก role | `status` (PENDING/APPROVED/REJECTED/CANCELLED), แบ่งหน้า · USER เห็นเฉพาะที่ตัวเองส่งหรือเป็นผู้เบิก · ไม่มีลายเซ็นในผลลัพธ์ |
+| POST | `/inventory/requests` | ทุก role | (D17) สร้างคำขอเบิก: ฟิลด์หัวเหมือนการเบิกเดิม + `signature` (PNG data URL ≤ 200,000 ตัวอักษร ต้องขึ้นต้นด้วย header ไฟล์ PNG จริง · body ของ `/inventory/requests*` รับได้ 512kb ส่วน endpoint อื่น 100kb) + `items: [{ materialId, quantity }]` (SERIAL ก็ส่งจำนวน) · ตอบ 201 · จำนวนเกินคงเหลือตอบ `INSUFFICIENT_STOCK` |
+| GET | `/inventory/requests` | ทุก role | `status` (PENDING/APPROVED/REJECTED/CANCELLED), `decidable=true` (เฉพาะที่ผู้ดูอนุมัติได้ ใช้กับตัวเลขบนเมนู), แบ่งหน้า · `transaction.reversedBy` บอกว่ารายการเบิกถูกยกเลิกแล้ว · USER เห็นเฉพาะที่ตัวเองส่งหรือเป็นผู้เบิก · ไม่มีลายเซ็นในผลลัพธ์ |
 | GET | `/inventory/requests/:id` | ทุก role | สิทธิ์เดียวกับรายการ (คนอื่นได้ 404) |
 | POST | `/inventory/requests/:id/cancel` | ผู้ส่งหรือผู้เบิก | เฉพาะที่ยังรออนุมัติ |
 | POST | `/inventory/requests/:id/approve` | ADMIN, STAFF | `{ signature, items: [{ materialId, quantity (0..ที่ขอ), units?: [{ unitId, remark }] }] }` ต้องครบทุกวัสดุในคำขอ · SERIAL ส่ง `units` เท่ากับ `quantity` · ตัดสต็อกด้วย `applyTransaction` ใน DB transaction เดียวกับการเปลี่ยนสถานะ · ห้ามอนุมัติคำขอของตัวเอง (403) |

@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
@@ -28,6 +29,7 @@ import { MaterialService } from './material.service';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatAutocompleteModule,
     MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
@@ -97,12 +99,23 @@ import { MaterialService } from './material.service';
 
         <mat-form-field>
           <mat-label>สถานที่เก็บของ</mat-label>
-          <mat-select formControlName="storageLocationId">
-            <mat-option [value]="''">ไม่ระบุ</mat-option>
-            @for (s of storageLocations(); track s.id) {
+          <input
+            matInput
+            formControlName="storageLocationId"
+            [matAutocomplete]="locationAuto"
+            (input)="locationText.set(typed($event))"
+            placeholder="ไม่ระบุ"
+          />
+          <mat-autocomplete
+            #locationAuto="matAutocomplete"
+            [displayWith]="locationName"
+            requireSelection
+            (optionSelected)="locationText.set('')"
+          >
+            @for (s of locationOptions(); track s.id) {
               <mat-option [value]="s.id">{{ s.name }}</mat-option>
             }
-          </mat-select>
+          </mat-autocomplete>
         </mat-form-field>
 
         <mat-form-field>
@@ -159,6 +172,15 @@ export class MaterialFormPage implements OnInit {
   protected readonly categories = toSignal(inject(CategoryService).list(), { initialValue: [] });
   private readonly lookups = toSignal(inject(LookupService).all());
   protected readonly storageLocations = computed(() => active(this.lookups()?.storageLocations));
+  // The control holds the id; typing filters on the raw input text (requireSelection).
+  protected readonly locationText = signal('');
+  protected readonly typed = (e: Event) => (e.target as HTMLInputElement).value.trim().toLowerCase();
+  protected readonly locationOptions = computed(() =>
+    this.storageLocations().filter((l) => l.name.toLowerCase().includes(this.locationText())),
+  );
+  /** All locations, inactive too, so a material kept in a closed location still shows its name. */
+  protected readonly locationName = (id: string | null) =>
+    this.lookups()?.storageLocations.find((l) => l.id === id)?.name ?? '';
   protected readonly trackingLabels = TRACKING_LABELS;
   protected readonly material = signal<Material | null>(null);
   protected readonly loading = signal(false);
@@ -174,6 +196,15 @@ export class MaterialFormPage implements OnInit {
     storageLocationId: [''],
     trackingType: ['QUANTITY' as TrackingType],
   });
+
+  constructor() {
+    // displayWith runs only when the value is written: write it again once the names arrive.
+    effect(() => {
+      if (!this.lookups()) return;
+      const c = this.form.controls.storageLocationId;
+      c.setValue(c.value);
+    });
+  }
 
   ngOnInit(): void {
     const id = this.id();

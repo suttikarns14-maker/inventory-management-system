@@ -17,7 +17,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { BehaviorSubject, catchError, debounceTime, filter, forkJoin, map, of, startWith, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
@@ -84,7 +83,6 @@ const picked = (c: AbstractControl): ValidationErrors | null =>
     MatAutocompleteModule,
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
     MatButtonModule,
     MatIconModule,
     SignaturePad,
@@ -129,7 +127,7 @@ export class TransactionFormPage {
     requester: new FormControl<string | UserOption>('', { nonNullable: true }),
     requestingDepartmentId: new FormControl<string | Department>('', { nonNullable: true }),
     usingDepartmentId: new FormControl<string | Department>('', { nonNullable: true }),
-    buildingId: new FormControl('', { nonNullable: true }),
+    buildingId: new FormControl<string | LookupItem | null>(''),
     floor: new FormControl('', { nonNullable: true }),
     purpose: new FormControl('', { nonNullable: true, validators: Validators.maxLength(200) }),
     /** OUT: the requester signs (D17) */
@@ -157,6 +155,12 @@ export class TransactionFormPage {
   );
   protected readonly requestingOptions = computed(() => this.filterByName(this.allDepartments(), this.requestingText()));
   protected readonly usingOptions = computed(() => this.filterByName(this.allDepartments(), this.usingText()));
+  protected readonly buildingText = signal('');
+  protected readonly floorText = signal('');
+  protected readonly buildingOptions = computed(() => this.filterByName(this.buildings(), this.buildingText()));
+  protected readonly floorOptions = computed(() =>
+    this.floors().filter((f) => f.toLowerCase().includes(this.floorText())),
+  );
   protected readonly displayUser = (u: UserOption | string | null) => (u && typeof u === 'object' ? u.fullName : (u ?? ''));
   protected readonly displayName = (d: LookupItem | string | null) => (d && typeof d === 'object' ? d.name : (d ?? ''));
 
@@ -299,7 +303,8 @@ export class TransactionFormPage {
             (typeof v.requester === 'object' ? { requesterId: v.requester.id } : { requesterName: v.requester.trim() })),
           requestingDepartmentId: id(v.requestingDepartmentId),
           usingDepartmentId: id(v.usingDepartmentId),
-          buildingId: v.buildingId || null,
+          // requireSelection leaves null or '' when nothing was picked.
+          buildingId: v.buildingId && typeof v.buildingId === 'object' ? v.buildingId.id : null,
           floor: v.floor || null,
           purpose: v.purpose.trim() || null,
           signature: v.signature,

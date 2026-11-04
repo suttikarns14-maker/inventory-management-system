@@ -35,11 +35,20 @@ describe('withdrawal requests: create, read, cancel', () => {
 
   it('requires a png signature', async () => {
     const user = await loginAs('user');
-    for (const signature of [undefined, 'abc', SIG + 'A'.repeat(200_000)]) {
+    // 'aGVsbG8=' is the text "hello" dressed up as a png data URL.
+    for (const signature of [undefined, 'abc', 'data:image/png;base64,aGVsbG8=', SIG + 'A'.repeat(200_000)]) {
       const res = await user.post(REQ).send(request(fx.paper.id, 1, { signature }));
       expect(res.status).toBe(400);
       expect(res.body.error.details[0].field).toBe('signature');
     }
+  });
+
+  it('allows big bodies only on request endpoints', async () => {
+    const staff = await loginAs('staff');
+    const big = { note: 'x'.repeat(150_000) };
+    expect((await staff.post('/api/v1/categories').send(big)).body.error.message).toBe('ข้อมูลมีขนาดใหญ่เกินไป');
+    // Parsed, then refused by the note length rule instead.
+    expect((await staff.post(REQ).send({ ...request(fx.paper.id, 1), ...big })).body.error.details[0].field).toBe('note');
   });
 
   it('rejects quantity above stock at request time', async () => {
@@ -96,6 +105,26 @@ describe('withdrawal requests: approve, reject', () => {
     const history = (await staff.get('/api/v1/inventory/history?type=OUT')).body.data;
     expect(history).toHaveLength(1);
     expect(history[0]).toMatchObject({ requesterName: 'ผู้ใช้ user', requester: { fullName: 'ผู้ใช้ user' } });
+  });
+
+  it('shows the reversal on the approved request', async () => {
+    const req = await pending(5);
+    const staff = await loginAs('staff');
+    const txn = (await staff.post(`${REQ}/${req.id}/approve`).send(approval(fx.paper.id, 5))).body.data.transaction;
+    const admin = await loginAs('admin');
+    expect((await admin.post(`/api/v1/inventory/transactions/${txn.id}/reverse`).send({ note: 'ผิด' })).status).toBe(201);
+    const after = (await admin.get(`${REQ}/${req.id}`)).body.data;
+    expect(after.transaction.reversedBy.referenceNo).toMatch(/^TXN-/);
+  });
+
+  it('decidable=true leaves out requests created by or for the viewer', async () => {
+    await pending(1);
+    const staff = await loginAs('staff');
+    await staff.post(REQ).send(request(fx.paper.id, 1, { requesterName: 'คนนอก' }));
+    const count = async (who: string) =>
+      (await (await loginAs(who)).get(`${REQ}?status=PENDING&decidable=true`)).body.meta.total;
+    expect(await count('staff')).toBe(1);
+    expect(await count('admin')).toBe(2);
   });
 
   it('lets the approver reduce the quantity', async () => {
