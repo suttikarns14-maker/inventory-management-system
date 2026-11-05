@@ -164,6 +164,14 @@ export class TransactionFormPage {
   protected readonly displayUser = (u: UserOption | string | null) => (u && typeof u === 'object' ? u.fullName : (u ?? ''));
   protected readonly displayName = (d: LookupItem | string | null) => (d && typeof d === 'object' ? d.name : (d ?? ''));
 
+  /** Building and floor follow the picked using department (its usual place); both stay editable. */
+  protected fillPlace(d: Department): void {
+    this.form.patchValue({
+      buildingId: this.buildings().find((b) => b.id === d.buildingId) ?? '',
+      floor: d.floor ?? '',
+    });
+  }
+
   private filterByName<T extends LookupItem>(rows: T[], text: string): T[] {
     return text ? rows.filter((r) => r.name.toLowerCase().includes(text)) : rows;
   }

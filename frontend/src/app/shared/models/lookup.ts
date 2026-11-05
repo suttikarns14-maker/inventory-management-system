@@ -10,6 +10,9 @@ export type DepartmentKind = 'MAIN' | 'SUB';
 
 export interface Department extends LookupItem {
   kind: DepartmentKind;
+  /** Usual place; pre-fills building/floor when picked as the using department. */
+  buildingId: string | null;
+  floor: string | null;
 }
 
 export interface Lookups {
@@ -25,6 +28,9 @@ export interface LookupInput {
   name: string;
   isActive: boolean;
   kind?: DepartmentKind;
+  /** Departments only; a PUT clears them when left out. */
+  buildingId?: string | null;
+  floor?: string | null;
 }
 
 /** Floors from Dropdowndata; the back-end has the same fixed list (utils/constants.ts). */

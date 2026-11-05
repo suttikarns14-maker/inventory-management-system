@@ -211,4 +211,23 @@ describe('lookups (spec v2.2 §2.1, Q4)', () => {
     const dept = await admin.post('/api/v1/lookups/departments').send({ name: 'ER', kind: 'SUB' });
     expect(dept.body.data.kind).toBe('SUB');
   });
+
+  it('keeps a department usual building and floor', async () => {
+    const admin = await loginAs('admin');
+    const building = (await admin.post('/api/v1/lookups/buildings').send({ name: 'อาคาร A' })).body.data;
+    const dept = await admin.post('/api/v1/lookups/departments').send({ name: 'OPD', kind: 'SUB', buildingId: building.id, floor: '3' });
+    expect(dept.status).toBe(201);
+    expect(dept.body.data).toMatchObject({ buildingId: building.id, floor: '3' });
+    const listed = (await admin.get('/api/v1/lookups')).body.data.departments.find((d: { id: string }) => d.id === dept.body.data.id);
+    expect(listed).toMatchObject({ buildingId: building.id, floor: '3' });
+
+    const url = `/api/v1/lookups/departments/${dept.body.data.id}`;
+    const badFloor = await admin.put(url).send({ name: 'OPD', kind: 'SUB', floor: '99' });
+    expect(badFloor.body.error.details[0].field).toBe('floor');
+    const badBuilding = await admin.put(url).send({ name: 'OPD', kind: 'SUB', buildingId: 'nope' });
+    expect(badBuilding.body.error.details[0].field).toBe('buildingId');
+    // Leaving them out clears both: the page always sends the full row.
+    const cleared = await admin.put(url).send({ name: 'OPD', kind: 'SUB' });
+    expect(cleared.body.data).toMatchObject({ buildingId: null, floor: null });
+  });
 });
