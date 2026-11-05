@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { departmentSchema, lookupSchema } from '../dtos/index.js';
 import { prisma } from '../lib/prisma.js';
-import { duplicate, notFound } from '../utils/app-error.js';
+import { AppError, duplicate, notFound } from '../utils/app-error.js';
 import { FLOORS } from '../utils/constants.js';
 
 // Reference lists for dropdowns (spec v2.2 §2.1). Rows are deactivated, never deleted,
@@ -34,14 +34,22 @@ async function assertNameFree(kind: LookupKind, name: string, exceptId?: string)
   if (taken) throw duplicate('name', 'ชื่อนี้มีอยู่แล้ว');
 }
 
+async function assertBuilding(input: DepartmentInput): Promise<void> {
+  if (input.buildingId && !(await prisma.building.findUnique({ where: { id: input.buildingId } }))) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'ข้อมูลไม่ถูกต้อง', [{ field: 'buildingId', message: 'ไม่พบอาคารที่เลือก' }]);
+  }
+}
+
 export async function createDepartment(input: DepartmentInput) {
   await assertNameFree('departments', input.name);
+  await assertBuilding(input);
   return prisma.department.create({ data: input });
 }
 
 export async function updateDepartment(id: string, input: DepartmentInput) {
   if (!(await prisma.department.findUnique({ where: { id } }))) throw notFound('ไม่พบหน่วยงาน');
   await assertNameFree('departments', input.name, id);
+  await assertBuilding(input);
   return prisma.department.update({ where: { id }, data: input });
 }
 

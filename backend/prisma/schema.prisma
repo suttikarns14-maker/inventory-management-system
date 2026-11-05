@@ -167,6 +167,10 @@ model Department {
   name               String              @unique
   kind               DepartmentKind
   isActive           Boolean             @default(true) @map("is_active")
+  /// Usual place of a using department; pre-fills building/floor on a withdrawal.
+  buildingId         String?             @map("building_id")
+  building           Building?           @relation(fields: [buildingId], references: [id])
+  floor              String?
   requesting         StockTransaction[]  @relation("RequestingDepartment")
   using              StockTransaction[]  @relation("UsingDepartment")
   requestingRequests WithdrawalRequest[] @relation("RequestRequestingDepartment")
@@ -181,6 +185,7 @@ model Building {
   isActive     Boolean             @default(true) @map("is_active")
   transactions StockTransaction[]
   requests     WithdrawalRequest[]
+  departments  Department[]
 
   @@map("buildings")
 }

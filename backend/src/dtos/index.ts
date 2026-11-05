@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FLOORS } from '../utils/constants.js';
 import { pageQuery } from '../utils/http.js';
 
 // Input schemas for every endpoint (spec §4.3–4.4). Field names and error paths must match the
@@ -258,6 +259,9 @@ export const lookupSchema = z.object({
 });
 export const departmentSchema = lookupSchema.extend({
   kind: z.enum(['MAIN', 'SUB'], { error: 'ประเภทหน่วยงานไม่ถูกต้อง' }),
+  // Usual place; a PUT always replaces both (missing = cleared).
+  buildingId: optionalId,
+  floor: z.enum(FLOORS, { error: 'ชั้นไม่ถูกต้อง' }).nullish().transform((v) => v ?? null),
 });
 
 // ---- import (spec v2.2 §5) ----

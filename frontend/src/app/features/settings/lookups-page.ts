@@ -10,14 +10,17 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ReasonDialog, ReasonDialogData } from '../../shared/components/reason-dialog';
+import { DepartmentPlace, DepartmentPlaceData, DepartmentPlaceDialog } from './department-place-dialog';
 import { Department, DepartmentKind, LookupItem, LookupKind, Lookups } from '../../shared/models/lookup';
 import { LookupService } from '../../shared/services/lookup.service';
 import { Notify } from '../../shared/services/notify';
 
+type Row = LookupItem & Partial<Pick<Department, 'kind' | 'buildingId' | 'floor'>>;
+
 interface Tab {
   kind: LookupKind;
   label: string;
-  rows: (LookupItem & { kind?: DepartmentKind })[];
+  rows: Row[];
 }
 
 /** ADMIN: departments, buildings and storage locations (spec v2.2 Q4). Deactivate instead of delete. */
@@ -70,6 +73,7 @@ interface Tab {
                 <th>ชื่อ</th>
                 @if (t.kind === 'departments') {
                   <th>ประเภท</th>
+                  <th>อาคาร / ชั้น</th>
                 }
                 <th>ใช้งาน</th>
                 <th></th>
@@ -81,6 +85,7 @@ interface Tab {
                   <td>{{ r.name }}</td>
                   @if (t.kind === 'departments') {
                     <td>{{ r.kind === 'MAIN' ? 'หลัก' : 'ย่อย' }}</td>
+                    <td>{{ placeLabel(r) }}</td>
                   }
                   <td>
                     <mat-slide-toggle [checked]="r.isActive" (change)="save(t, r, { isActive: $event.checked })" />
@@ -89,10 +94,15 @@ interface Tab {
                     <button mat-icon-button (click)="rename(t, r)" matTooltip="แก้ชื่อ" aria-label="แก้ชื่อ">
                       <mat-icon>edit</mat-icon>
                     </button>
+                    @if (t.kind === 'departments') {
+                      <button mat-icon-button (click)="editPlace(t, r)" matTooltip="แก้ที่อยู่ (อาคาร / ชั้น)" aria-label="แก้ที่อยู่">
+                        <mat-icon>location_on</mat-icon>
+                      </button>
+                    }
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="4" class="empty">ไม่มีข้อมูล</td></tr>
+                <tr><td colspan="5" class="empty">ไม่มีข้อมูล</td></tr>
               }
             </tbody>
           </table>
@@ -168,8 +178,10 @@ export class LookupsPage {
       });
   }
 
-  protected save(t: Tab, row: LookupItem & { kind?: DepartmentKind }, changes: Partial<LookupItem>): void {
-    const next = { name: row.name, isActive: row.isActive, ...(row.kind && { kind: row.kind }), ...changes };
+  protected save(t: Tab, row: Row, changes: Partial<Row>): void {
+    // Departments always send their place: a PUT without it clears it.
+    const dept = row.kind && { kind: row.kind, buildingId: row.buildingId ?? null, floor: row.floor ?? null };
+    const next = { name: row.name, isActive: row.isActive, ...dept, ...changes };
     this.service.update(t.kind, row.id, next).subscribe({
       next: () => this.load(),
       error: (err: unknown) => {
@@ -179,7 +191,23 @@ export class LookupsPage {
     });
   }
 
-  protected rename(t: Tab, row: LookupItem | Department): void {
+  protected placeLabel(r: Row): string {
+    const building = this.lookups()?.buildings.find((b) => b.id === r.buildingId)?.name;
+    const parts = [building, r.floor && 'ชั้น ' + r.floor].filter(Boolean);
+    return parts.length ? parts.join(' · ') : '-';
+  }
+
+  protected editPlace(t: Tab, row: Row): void {
+    const l = this.lookups();
+    if (!l) return;
+    const data: DepartmentPlaceData = { department: row as Department, buildings: l.buildings, floors: l.floors };
+    this.dialog
+      .open<DepartmentPlaceDialog, DepartmentPlaceData, DepartmentPlace>(DepartmentPlaceDialog, { data, width: '440px', autoFocus: 'dialog' })
+      .afterClosed()
+      .subscribe((place) => place && this.save(t, row, place));
+  }
+
+  protected rename(t: Tab, row: Row): void {
     const data: ReasonDialogData = {
       title: `แก้ชื่อ${t.label}`,
       message: `ชื่อเดิม: ${row.name}`,

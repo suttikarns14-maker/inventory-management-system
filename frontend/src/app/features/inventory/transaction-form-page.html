@@ -91,7 +91,7 @@
           (input)="usingText.set(typed($event))"
           placeholder="หน่วยงานหลักหรือย่อย"
         />
-        <mat-autocomplete #usingAuto="matAutocomplete" [displayWith]="displayName" requireSelection (optionSelected)="usingText.set('')">
+        <mat-autocomplete #usingAuto="matAutocomplete" [displayWith]="displayName" requireSelection (optionSelected)="usingText.set(''); fillPlace($event.option.value)">
           @for (d of usingOptions(); track d.id) {
             <mat-option [value]="d">
               {{ d.name }}
