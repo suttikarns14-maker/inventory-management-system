@@ -38,6 +38,8 @@ export interface Material {
   /** Pieces in withdrawal requests still waiting for approval (D17). */
   pendingQuantity: number;
   minStock: number;
+  /** D20: when the photo last changed; null = no photo. Also the photo URL's cache version. */
+  imageUpdatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -65,6 +67,7 @@ export interface MaterialQuery {
   trackingType?: TrackingType;
   lowStock?: boolean;
   outOfStock?: boolean;
+  noImage?: boolean;
   sortBy?: MaterialSortBy;
   sortOrder?: SortOrder;
   page?: number;
