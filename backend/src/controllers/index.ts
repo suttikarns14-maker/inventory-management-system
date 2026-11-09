@@ -8,6 +8,7 @@ import {
 import * as categories from '../services/category.service.js';
 import * as dashboard from '../services/dashboard.service.js';
 import * as deletions from '../services/deletion.service.js';
+import * as images from '../services/image.service.js';
 import * as importer from '../services/import.service.js';
 import * as lookups from '../services/lookup.service.js';
 import * as units from '../services/unit.service.js';
@@ -87,6 +88,19 @@ export const material = {
   },
   async deletionPreview(req: Request, res: Response) {
     ok(res, await deletions.deletionPreview(id(req)));
+  },
+  /** D20: the URL carries ?v=<imageUpdatedAt>, so a cached copy never goes stale. */
+  async image(req: Request, res: Response) {
+    const img = await images.getImage(id(req));
+    res.type('image/jpeg').set('Cache-Control', 'private, max-age=31536000, immutable').send(Buffer.from(img.data));
+  },
+  async putImage(req: Request, res: Response) {
+    const body = Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : new Uint8Array();
+    ok(res, await images.saveImage(currentUser(req), id(req), body));
+  },
+  async removeImage(req: Request, res: Response) {
+    await images.removeImage(id(req));
+    ok(res, null);
   },
   async remove(req: Request, res: Response) {
     ok(res, await deletions.deleteMaterial(currentUser(req), id(req), dto.deleteMaterialSchema.parse(req.body)));

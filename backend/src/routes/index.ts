@@ -43,6 +43,10 @@ export function apiRouter(): Router {
   r.get('/materials/:id/units', unit.listForMaterial);
   r.post('/materials', staff, material.create);
   r.put('/materials/:id', admin, material.update);
+  // D20: one photo per material, sent as a raw JPEG body (already shrunk by the browser).
+  r.get('/materials/:id/image', material.image);
+  r.put('/materials/:id/image', staff, express.raw({ type: () => true, limit: '1mb' }), material.putImage);
+  r.delete('/materials/:id/image', staff, material.removeImage);
   // D19: delete a test material with its own transactions; every deletion is logged.
   r.get('/materials/:id/deletion-preview', admin, material.deletionPreview);
   r.delete('/materials/:id', admin, material.remove);
