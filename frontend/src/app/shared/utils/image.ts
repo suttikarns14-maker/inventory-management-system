@@ -29,6 +29,10 @@ export async function shrinkImage(file: Blob): Promise<Blob> {
   ctx.drawImage(bitmap, r.x, r.y, r.width, r.height);
   bitmap.close();
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('ย่อรูปไม่สำเร็จ'))), 'image/jpeg', 0.85),
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error('ย่อรูปไม่สำเร็จ'))),
+      'image/jpeg',
+      0.85,
+    ),
   );
 }

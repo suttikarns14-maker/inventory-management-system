@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -16,8 +17,9 @@ import { MaterialUnit, UnitStatus } from '../../shared/models/unit';
 import { Notify } from '../../shared/services/notify';
 import { UnitTable } from '../inventory/unit-table';
 import { UnitService } from '../inventory/unit.service';
+import { shrinkImage } from '../../shared/utils/image';
 import { DeleteMaterialDialog } from './delete-material-dialog';
-import { MaterialService } from './material.service';
+import { MaterialService, materialImageUrl } from './material.service';
 
 /** Material details; for SERIAL materials, every serial number and where it is (spec v2.2 §4). */
 @Component({
@@ -31,29 +33,67 @@ import { MaterialService } from './material.service';
     MatInputModule,
     MatIconModule,
     MatPaginatorModule,
+    MatProgressBarModule,
     StockBadge,
     UnitTable,
   ],
   template: `
     <div class="page-header">
-      <a mat-icon-button routerLink="/materials" aria-label="กลับ"><mat-icon>arrow_back</mat-icon></a>
+      <a mat-icon-button routerLink="/materials" aria-label="กลับ"
+        ><mat-icon>arrow_back</mat-icon></a
+      >
       <h1>{{ material()?.name ?? 'รายละเอียดวัสดุ' }}</h1>
       @if (canEdit && material()) {
-        <a mat-stroked-button [routerLink]="['/materials', id(), 'edit']"><mat-icon>edit</mat-icon> แก้ไข</a>
-        <button mat-stroked-button class="delete" (click)="remove()"><mat-icon>delete</mat-icon> ลบ</button>
+        <a mat-stroked-button [routerLink]="['/materials', id(), 'edit']"
+          ><mat-icon>edit</mat-icon> แก้ไข</a
+        >
+        <button mat-stroked-button class="delete" (click)="remove()">
+          <mat-icon>delete</mat-icon> ลบ
+        </button>
       }
     </div>
 
     @if (material(); as m) {
-      <section class="card info">
-        <div><span class="muted">รหัส</span>{{ m.code }}</div>
-        <div><span class="muted">ยี่ห้อ / รุ่น</span>{{ m.brand ?? '-' }} / {{ m.model ?? '-' }}</div>
-        <div><span class="muted">หมวดหมู่</span>{{ m.category.name }}</div>
-        <div><span class="muted">วิธีติดตาม</span>{{ trackingLabels[m.trackingType] }}</div>
-        <div><span class="muted">สถานที่เก็บ</span>{{ m.storageLocation?.name ?? '-' }}</div>
-        <div>
-          <span class="muted">คงเหลือ</span>{{ m.currentQuantity }} {{ m.unit }} (จุดสั่งซื้อ {{ m.minStock }})
-          <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" />
+      <section class="card overview">
+        <div class="photo-col">
+          <div class="photo">
+            @if (imageUrl(m); as src) {
+              <img [src]="src" [alt]="m.name" />
+            } @else {
+              <div class="no-image"><mat-icon>image_not_supported</mat-icon>No Image</div>
+            }
+          </div>
+          @if (canManageImage) {
+            <input #file type="file" accept="image/*" hidden (change)="upload(file)" />
+            <div class="photo-actions">
+              <button mat-stroked-button [disabled]="busy()" (click)="file.click()">
+                <mat-icon>photo_camera</mat-icon>
+                {{ m.imageUpdatedAt ? 'เปลี่ยนรูป' : 'อัปโหลดรูป' }}
+              </button>
+              @if (m.imageUpdatedAt) {
+                <button mat-button class="delete" [disabled]="busy()" (click)="removeImage()">
+                  ลบรูป
+                </button>
+              }
+            </div>
+            @if (busy()) {
+              <mat-progress-bar mode="indeterminate" />
+            }
+          }
+        </div>
+        <div class="info">
+          <div><span class="muted">รหัส</span>{{ m.code }}</div>
+          <div>
+            <span class="muted">ยี่ห้อ / รุ่น</span>{{ m.brand ?? '-' }} / {{ m.model ?? '-' }}
+          </div>
+          <div><span class="muted">หมวดหมู่</span>{{ m.category.name }}</div>
+          <div><span class="muted">วิธีติดตาม</span>{{ trackingLabels[m.trackingType] }}</div>
+          <div><span class="muted">สถานที่เก็บ</span>{{ m.storageLocation?.name ?? '-' }}</div>
+          <div>
+            <span class="muted">คงเหลือ</span>{{ m.currentQuantity }} {{ m.unit }} (จุดสั่งซื้อ
+            {{ m.minStock }})
+            <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" />
+          </div>
         </div>
       </section>
 
@@ -93,7 +133,52 @@ import { MaterialService } from './material.service';
     .delete {
       color: var(--mat-sys-error);
     }
+    .overview {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      align-items: flex-start;
+    }
+    .photo-col {
+      width: 240px;
+      max-width: 100%;
+    }
+    .photo {
+      aspect-ratio: 1;
+      background: #fff;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: 8px;
+      overflow: hidden;
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+    }
+    .no-image {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: #9e9e9e;
+      font: var(--mat-sys-label-large);
+      mat-icon {
+        width: 48px;
+        height: 48px;
+        font-size: 48px;
+      }
+    }
+    .photo-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0 4px;
+    }
     .info {
+      flex: 1 1 320px;
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 12px 24px;
@@ -116,6 +201,9 @@ export class MaterialDetailPage implements OnInit {
   private router = inject(Router);
 
   protected readonly canEdit = inject(AuthService).hasRole('ADMIN');
+  protected readonly canManageImage = inject(AuthService).hasRole('ADMIN', 'STAFF');
+  protected readonly imageUrl = materialImageUrl;
+  protected readonly busy = signal(false);
   protected readonly trackingLabels = TRACKING_LABELS;
   protected readonly material = signal<Material | null>(null);
   protected readonly units = signal<Page<MaterialUnit> | null>(null);
@@ -137,6 +225,47 @@ export class MaterialDetailPage implements OnInit {
         this.notify.success(`ลบวัสดุ ${this.material()!.code} แล้ว`);
         void this.router.navigate(['/materials']);
       });
+  }
+
+  /** D20: shrink in the browser, then upload; the new version changes the photo URL. */
+  protected async upload(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = ''; // picking the same file again still fires (change)
+    if (!file) return;
+    this.busy.set(true);
+    let blob: Blob;
+    try {
+      blob = await shrinkImage(file);
+    } catch (e) {
+      this.busy.set(false);
+      this.notify.error((e as Error).message);
+      return;
+    }
+    this.materials.uploadImage(this.id(), blob).subscribe({
+      next: ({ imageUpdatedAt }) => this.imageSaved(imageUpdatedAt, 'บันทึกรูปแล้ว'),
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.notify.error(err);
+      },
+    });
+  }
+
+  protected removeImage(): void {
+    if (!confirm('ลบรูปของวัสดุนี้ใช่ไหม')) return;
+    this.busy.set(true);
+    this.materials.removeImage(this.id()).subscribe({
+      next: () => this.imageSaved(null, 'ลบรูปแล้ว'),
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.notify.error(err);
+      },
+    });
+  }
+
+  private imageSaved(imageUpdatedAt: string | null, message: string): void {
+    this.busy.set(false);
+    this.material.update((m) => m && { ...m, imageUpdatedAt });
+    this.notify.success(message);
   }
 
   load(): void {

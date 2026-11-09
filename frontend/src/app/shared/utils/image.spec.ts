@@ -19,6 +19,8 @@ describe('shrinkImage', () => {
 
   it('rejects with a Thai message when the browser cannot read the file', async () => {
     vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('decode')));
-    await expect(shrinkImage(new Blob(['x']))).rejects.toThrow('อ่านไฟล์รูปนี้ไม่ได้ ลองใช้ JPG หรือ PNG');
+    await expect(shrinkImage(new Blob(['x']))).rejects.toThrow(
+      'อ่านไฟล์รูปนี้ไม่ได้ ลองใช้ JPG หรือ PNG',
+    );
   });
 });
