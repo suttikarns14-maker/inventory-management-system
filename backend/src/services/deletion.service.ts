@@ -61,6 +61,9 @@ export async function deleteMaterial(admin: SessionUser, materialId: string, inp
       );
     }
     const units = await tx.materialUnit.findMany({ where: { materialId } });
+    // D20: base64, since JSON.stringify would write a Buffer out byte by byte. The row goes by cascade.
+    const photo = await tx.materialImage.findUnique({ where: { materialId } });
+    const image = photo && { data: Buffer.from(photo.data).toString('base64'), updatedAt: photo.updatedAt, updatedById: photo.updatedById };
     const txIds = p.transactions.map((t) => t.id);
     const log = await tx.deletionLog.create({
       data: {
@@ -72,7 +75,7 @@ export async function deleteMaterial(admin: SessionUser, materialId: string, inp
         requestNos: p.requests.map((r) => r.requestNo),
         // Plain JSON (dates as ISO text, Decimal as string): everything needed to restore by hand.
         snapshot: JSON.parse(
-          JSON.stringify({ material: p.material, units, transactions: p.transactions, requests: p.requests }),
+          JSON.stringify({ material: p.material, units, transactions: p.transactions, requests: p.requests, image }),
         ) as Prisma.InputJsonValue,
         deletedById: admin.id,
       },
@@ -128,6 +131,8 @@ interface Snapshot {
   units: (Row & { serialNumber: string })[];
   transactions: (Row & { id: string; referenceNo: string; reversalOfId: string | null; returnOfId: string | null; items: Row[]; units: Row[] })[];
   requests: (Row & { requestNo: string; items: Row[] })[];
+  /** D20. Missing in logs written before photos existed. */
+  image?: { data: string; updatedAt: string; updatedById: string } | null;
 }
 
 const conflict = (code: 'DUPLICATE_CODE' | 'DUPLICATE_SERIAL', message: string) => new AppError(409, code, message);
@@ -170,6 +175,16 @@ export async function restoreDeletion(admin: SessionUser, logId: string, reason:
     if (usedRefs.length) throw conflict('DUPLICATE_CODE', `กู้คืนไม่ได้ เพราะเลขที่ถูกใช้แล้ว: ${listed(usedRefs)}`);
 
     await tx.material.create({ data: m as Prisma.MaterialUncheckedCreateInput });
+    if (s.image) {
+      await tx.materialImage.create({
+        data: {
+          materialId: m.id,
+          data: new Uint8Array(Buffer.from(s.image.data, 'base64')),
+          updatedAt: new Date(s.image.updatedAt),
+          updatedById: s.image.updatedById,
+        },
+      });
+    }
     await tx.materialUnit.createMany({ data: s.units as Prisma.MaterialUnitCreateManyInput[] });
     // Reversals and returns point at other transactions: insert unlinked, then link.
     await tx.stockTransaction.createMany({
