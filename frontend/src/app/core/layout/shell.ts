@@ -32,6 +32,7 @@ const NAV: NavItem[] = [
   { path: '/settings/lookups', label: 'ข้อมูลอ้างอิง', icon: 'list_alt', roles: ['ADMIN'] },
   { path: '/settings/users', label: 'จัดการผู้ใช้', icon: 'group', roles: ['ADMIN'] },
   { path: '/settings/import', label: 'นำเข้าข้อมูล', icon: 'upload_file', roles: ['ADMIN'] },
+  { path: '/settings/deletion-logs', label: 'ประวัติการลบ', icon: 'delete_sweep', roles: ['ADMIN'] },
 ];
 
 @Component({

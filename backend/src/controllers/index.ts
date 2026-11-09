@@ -7,6 +7,7 @@ import {
 } from '../middlewares/auth.middleware.js';
 import * as categories from '../services/category.service.js';
 import * as dashboard from '../services/dashboard.service.js';
+import * as deletions from '../services/deletion.service.js';
 import * as importer from '../services/import.service.js';
 import * as lookups from '../services/lookup.service.js';
 import * as units from '../services/unit.service.js';
@@ -16,7 +17,7 @@ import * as transactions from '../services/transaction.service.js';
 import * as users from '../services/user.service.js';
 import { AppError } from '../utils/app-error.js';
 import { bangkokDate } from '../utils/date.js';
-import { ok, sendPage } from '../utils/http.js';
+import { ok, pageQuery, sendPage } from '../utils/http.js';
 
 // Controllers only parse input (Zod DTOs; a ZodError becomes VALIDATION_ERROR in the error
 // middleware) and shape the HTTP response. Business rules live in the services.
@@ -83,6 +84,25 @@ export const material = {
   },
   async update(req: Request, res: Response) {
     ok(res, await materials.updateMaterial(id(req), dto.updateMaterialSchema.parse(req.body)));
+  },
+  async deletionPreview(req: Request, res: Response) {
+    ok(res, await deletions.deletionPreview(id(req)));
+  },
+  async remove(req: Request, res: Response) {
+    ok(res, await deletions.deleteMaterial(currentUser(req), id(req), dto.deleteMaterialSchema.parse(req.body)));
+  },
+};
+
+export const deletionLogs = {
+  async list(req: Request, res: Response) {
+    const q = pageQuery.parse(req.query);
+    sendPage(res, await deletions.listDeletionLogs(q), q);
+  },
+  async get(req: Request, res: Response) {
+    ok(res, await deletions.getDeletionLog(id(req)));
+  },
+  async restore(req: Request, res: Response) {
+    ok(res, await deletions.restoreDeletion(currentUser(req), id(req), dto.restoreDeletionSchema.parse(req.body).reason));
   },
 };
 

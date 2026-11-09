@@ -120,6 +120,13 @@ export const routes: Routes = [
         data: { roles: ['ADMIN'] },
         loadComponent: () => import('./features/settings/import-page').then((m) => m.ImportPage),
       },
+      {
+        path: 'settings/deletion-logs',
+        title: 'ประวัติการลบ',
+        data: { roles: ['ADMIN'] },
+        loadComponent: () =>
+          import('./features/settings/deletion-logs-page').then((m) => m.DeletionLogsPage),
+      },
       { path: '', pathMatch: 'full', redirectTo: () => homeFor(inject(AuthService).role()) },
     ],
   },

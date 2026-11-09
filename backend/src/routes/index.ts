@@ -3,6 +3,7 @@ import {
   auth,
   category,
   dashboards,
+  deletionLogs,
   imports,
   inventory,
   lookup,
@@ -42,6 +43,12 @@ export function apiRouter(): Router {
   r.get('/materials/:id/units', unit.listForMaterial);
   r.post('/materials', staff, material.create);
   r.put('/materials/:id', admin, material.update);
+  // D19: delete a test material with its own transactions; every deletion is logged.
+  r.get('/materials/:id/deletion-preview', admin, material.deletionPreview);
+  r.delete('/materials/:id', admin, material.remove);
+  r.get('/deletion-logs', admin, deletionLogs.list);
+  r.get('/deletion-logs/:id', admin, deletionLogs.get);
+  r.post('/deletion-logs/:id/restore', admin, deletionLogs.restore);
 
   // IN vs OUT permission depends on the body, so the service checks it.
   r.post('/inventory/transactions', inventory.create);

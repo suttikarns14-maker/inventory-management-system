@@ -57,6 +57,8 @@ model User {
   createdRequests   WithdrawalRequest[] @relation("RequestCreatedBy")
   requestedRequests WithdrawalRequest[] @relation("RequestRequester")
   decidedRequests   WithdrawalRequest[] @relation("RequestDecidedBy")
+  deletionLogs      DeletionLog[]
+  deletionRestores  DeletionRestore[]
 
   @@map("users")
 }
@@ -295,4 +297,37 @@ model WithdrawalRequestItem {
   @@unique([requestId, materialId])
   @@index([materialId])
   @@map("withdrawal_request_items")
+}
+
+/// D19: an ADMIN deleted a (test) material with its own transactions and requests. Rows are never
+/// updated or deleted (a DB trigger refuses it); snapshot holds every deleted row for audit or restore.
+model DeletionLog {
+  id           String           @id @default(uuid())
+  materialCode String           @map("material_code")
+  materialName String           @map("material_name")
+  reason       String
+  unitCount    Int              @map("unit_count")
+  referenceNos String[]         @map("reference_nos")
+  requestNos   String[]         @map("request_nos")
+  snapshot     Json
+  deletedById  String           @map("deleted_by_id")
+  deletedBy    User             @relation(fields: [deletedById], references: [id])
+  deletedAt    DateTime         @default(now()) @map("deleted_at") @db.Timestamptz(3)
+  restore      DeletionRestore?
+
+  @@index([deletedAt])
+  @@map("deletion_logs")
+}
+
+/// D19: an ADMIN put a deleted material back from its log snapshot. Append-only, one per log.
+model DeletionRestore {
+  id           String      @id @default(uuid())
+  logId        String      @unique @map("log_id")
+  log          DeletionLog @relation(fields: [logId], references: [id])
+  reason       String
+  restoredById String      @map("restored_by_id")
+  restoredBy   User        @relation(fields: [restoredById], references: [id])
+  restoredAt   DateTime    @default(now()) @map("restored_at") @db.Timestamptz(3)
+
+  @@map("deletion_restores")
 }

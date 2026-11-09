@@ -209,6 +209,14 @@ export const listRequestsSchema = pageQuery.extend({
   decidable: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 });
 
+/** D19: the admin types the material code to confirm and gives a reason for the audit log. */
+export const deleteMaterialSchema = z.object({
+  confirmCode: text('รหัสวัสดุเพื่อยืนยัน', 50),
+  reason: text('เหตุผลการลบ', 400),
+});
+
+export const restoreDeletionSchema = z.object({ reason: text('เหตุผลการกู้คืน', 400) });
+
 export const reverseTransactionSchema = z.object({ note: text('เหตุผลการยกเลิก', 400) });
 
 /** D18: items handed back against a withdrawal. SERIAL lines list the units; the service checks the count. */

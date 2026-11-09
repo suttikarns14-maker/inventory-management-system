@@ -47,7 +47,7 @@ Layered architecture: `routes → middlewares → controllers → services → P
 
 ## Domain model
 
-`User` (`username` ใช้ login ไม่ใช่ email · ไม่สนตัวพิมพ์เล็กใหญ่ · role: ADMIN | STAFF | USER, `isActive`), `Department` (MAIN/SUB, อาคาร/ชั้นประจำใช้เติมตอนเบิก), `Building`, `StorageLocation` (ปิดใช้งานแทนการลบ), `MaterialUnit` (S/N ของวัสดุ `SERIAL`, status IN_STOCK/ISSUED/VOID, `isTempSerial`), `TransactionUnit` (S/N ไหนอยู่ในรายการไหน + remark), `Category`, `Material` (code unique, `currentQuantity`, `minStock`, `location` · ไม่มีสถานะเปิด/ปิดใช้งาน (D16)), `StockTransaction` (type IN/OUT, `referenceNo` unique เช่น `TXN-20260927-001`, `reversalOfId` ใช้ยกเลิกรายการ, `returnOfId` รายการรับคืนชี้ใบเบิกเดิม D18), `StockTransactionItem` (quantity, `unitPrice` Decimal(10,2) ใช้เฉพาะ IN), `ReferenceCounter` (ตัวนับเลขอ้างอิงรายวัน, คำขอใช้ key `REQ-YYYYMMDD`), `WithdrawalRequest` (คำขอเบิก D17: status PENDING/APPROVED/REJECTED/CANCELLED, ลายเซ็นผู้เบิก/ผู้อนุมัติเป็น PNG data URL, `transactionId` ของรายการ OUT ที่อนุมัติแล้ว) + `WithdrawalRequestItem` (`quantity`, `approvedQuantity`) ดู schema เต็มในสเปก §3
+`User` (`username` ใช้ login ไม่ใช่ email · ไม่สนตัวพิมพ์เล็กใหญ่ · role: ADMIN | STAFF | USER, `isActive`), `Department` (MAIN/SUB, อาคาร/ชั้นประจำใช้เติมตอนเบิก), `Building`, `StorageLocation` (ปิดใช้งานแทนการลบ), `MaterialUnit` (S/N ของวัสดุ `SERIAL`, status IN_STOCK/ISSUED/VOID, `isTempSerial`), `TransactionUnit` (S/N ไหนอยู่ในรายการไหน + remark), `Category`, `Material` (code unique, `currentQuantity`, `minStock`, `location` · ไม่มีสถานะเปิด/ปิดใช้งาน (D16)), `StockTransaction` (type IN/OUT, `referenceNo` unique เช่น `TXN-20260927-001`, `reversalOfId` ใช้ยกเลิกรายการ, `returnOfId` รายการรับคืนชี้ใบเบิกเดิม D18), `StockTransactionItem` (quantity, `unitPrice` Decimal(10,2) ใช้เฉพาะ IN), `ReferenceCounter` (ตัวนับเลขอ้างอิงรายวัน, คำขอใช้ key `REQ-YYYYMMDD`), `WithdrawalRequest` (คำขอเบิก D17: status PENDING/APPROVED/REJECTED/CANCELLED, ลายเซ็นผู้เบิก/ผู้อนุมัติเป็น PNG data URL, `transactionId` ของรายการ OUT ที่อนุมัติแล้ว) + `WithdrawalRequestItem` (`quantity`, `approvedQuantity`), `DeletionLog` (D19: ผู้ลบ, เหตุผล, เลขที่ที่ถูกลบ, `snapshot` JSON · append-only), `DeletionRestore` (กู้คืนจาก log: ผู้กู้, เหตุผล · 1 ต่อ log) ดู schema เต็มในสเปก §3
 
 ## Roles
 
@@ -61,6 +61,7 @@ Layered architecture: `routes → middlewares → controllers → services → P
 | อนุมัติคำขอเบิก (ไม่ใช่ของตัวเอง) | ✅ | ✅ | ❌ |
 | รับคืน (D18) | ✅ | ✅ | ❌ |
 | ยกเลิกรายการ | ✅ | ❌ | ❌ |
+| ลบวัสดุทดสอบ / ดูประวัติการลบ / กู้คืน (D19) | ✅ | ❌ | ❌ |
 | ดูประวัติ | ทั้งหมด | ทั้งหมด | ของตัวเอง |
 | Dashboard | ✅ | ✅ | ❌ |
 
@@ -84,7 +85,7 @@ DB ใช้ snake_case (`@map`) ส่วนโค้ดใช้ camelCase
 - ห้ามแก้ `currentQuantity` ตรงๆ ผ่าน `PUT /materials/:id` ยอดต้องเปลี่ยนผ่าน transaction เท่านั้นเพื่อให้มีประวัติ
 - **OUT ต้องหักแบบมีเงื่อนไข** (`updateMany where currentQuantity >= qty` แล้วเช็ก `count`) ห้ามอ่านยอดก่อนแล้วค่อย `increment` เพราะเกิด race condition ได้ และ DB มี `CHECK (current_quantity >= 0)` เป็นด่านสุดท้าย
 - `quantity` ต้องเป็นจำนวนเต็มบวก และห้ามมีวัสดุซ้ำในรายการเดียว
-- **ห้ามลบหรือแก้รายการรับ-จ่ายเดิม** ให้แก้ด้วยรายการกลับ (reversal) โดย ADMIN เท่านั้น · ข้อยกเว้นเดียว (D14): ADMIN เติมหน่วยงานที่เบิก/ที่ใช้ของรายการเบิกได้ **เฉพาะช่องที่ยังว่าง** (`PATCH /inventory/transactions/:id/departments`) ไม่กระทบยอดสต็อก
+- **ห้ามลบหรือแก้รายการรับ-จ่ายเดิม** ให้แก้ด้วยรายการกลับ (reversal) โดย ADMIN เท่านั้น · ข้อยกเว้น (D19): ADMIN ลบวัสดุทดสอบพร้อมรายการ/คำขอที่มีแค่วัสดุนั้น (`DELETE /materials/:id`) ต้องเขียน `deletion_logs` พร้อมสำเนาใน `$transaction` เดียวกัน และ log ห้ามแก้/ลบ · กู้คืนจาก log ได้ครั้งเดียว (`POST /deletion-logs/:id/restore`, บันทึกใน `deletion_restores`) · ข้อยกเว้น (D14): ADMIN เติมหน่วยงานที่เบิก/ที่ใช้ของรายการเบิกได้ **เฉพาะช่องที่ยังว่าง** (`PATCH /inventory/transactions/:id/departments`) ไม่กระทบยอดสต็อก
 - dashboard ไม่นับรายการที่ถูกยกเลิกแล้ว · วัสดุไม่มีการปิดใช้งาน (D16: เลิกใช้ ACTIVE/INACTIVE ตั้งแต่ 2026-10-26)
 - ผู้ใช้ห้ามลบ ใช้ `isActive = false` แทน
 - **วัสดุ `SERIAL`:** `currentQuantity` = จำนวน `MaterialUnit` ที่ `IN_STOCK` เสมอ อัปเดตใน DB transaction เดียวกัน · เปลี่ยนสถานะชิ้นแบบมีเงื่อนไข (`updateMany where status = ...` แล้วเช็ก `count`) · S/N ไม่ซ้ำแบบไม่สนตัวพิมพ์ (`DUPLICATE_SERIAL`) · เปลี่ยน `trackingType` ไม่ได้หลังมีรายการ
