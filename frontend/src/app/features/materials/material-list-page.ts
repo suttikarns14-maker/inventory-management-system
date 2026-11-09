@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,7 +20,7 @@ import { Material, MaterialQuery, MaterialSortBy } from '../../shared/models/mat
 import { CategoryService } from '../../shared/services/category.service';
 import { Notify } from '../../shared/services/notify';
 import { StockBadge } from '../../shared/components/stock-badge';
-import { MaterialService } from './material.service';
+import { MaterialService, materialImageUrl } from './material.service';
 
 const SORTABLE: MaterialSortBy[] = ['code', 'name', 'currentQuantity', 'updatedAt'];
 
@@ -30,12 +31,18 @@ function parseQuery(p: ParamMap): MaterialQuery {
     categoryId: p.get('categoryId') ?? undefined,
     lowStock: p.get('lowStock') === 'true' || undefined,
     outOfStock: p.get('outOfStock') === 'true' || undefined,
+    noImage: p.get('noImage') === 'true' || undefined,
     sortBy: sortBy && SORTABLE.includes(sortBy) ? sortBy : 'code',
     sortOrder: p.get('sortOrder') === 'desc' ? 'desc' : 'asc',
     page: Number(p.get('page')) || 1,
-    limit: Number(p.get('limit')) || 20,
+    limit: Number(p.get('limit')) || PAGE_SIZE,
   };
 }
+
+const PAGE_SIZE = 24;
+/** Width of the hover details panel plus a margin; used to open it to the left near the edge. */
+const DETAILS_WIDTH = 280;
+type View = 'cards' | 'table';
 
 @Component({
   selector: 'app-material-list-page',
@@ -50,11 +57,13 @@ function parseQuery(p: ParamMap): MaterialQuery {
     MatSelectModule,
     MatCheckboxModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatIconModule,
     MatProgressBarModule,
     StockBadge,
   ],
   templateUrl: './material-list-page.html',
+  styleUrl: './material-list-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MaterialListPage {
@@ -87,7 +96,22 @@ export class MaterialListPage {
     ),
     { initialValue: null },
   );
+  /** D20: cards by default; the choice lives in the URL like the filters. */
+  protected readonly view = toSignal(
+    this.route.queryParamMap.pipe(
+      map((p): View => (p.get('view') === 'table' ? 'table' : 'cards')),
+    ),
+    { requireSync: true },
+  );
+  protected readonly imageUrl = materialImageUrl;
+  protected readonly sortOptions: { value: MaterialSortBy; label: string }[] = [
+    { value: 'code', label: 'รหัส' },
+    { value: 'name', label: 'ชื่อวัสดุ' },
+    { value: 'currentQuantity', label: 'คงเหลือ' },
+    { value: 'updatedAt', label: 'แก้ไขล่าสุด' },
+  ];
   protected readonly columns = computed(() => [
+    'image',
     'code',
     'name',
     'category',
@@ -115,13 +139,32 @@ export class MaterialListPage {
         categoryId: next.categoryId || null,
         lowStock: next.lowStock ? 'true' : null,
         outOfStock: next.outOfStock ? 'true' : null,
+        noImage: next.noImage ? 'true' : null,
         sortBy: next.sortBy === 'code' ? null : next.sortBy,
         sortOrder: next.sortOrder === 'asc' ? null : next.sortOrder,
         page: next.page === 1 ? null : next.page,
-        limit: next.limit === 20 ? null : next.limit,
+        limit: next.limit === PAGE_SIZE ? null : next.limit,
+        view: this.view() === 'table' ? 'table' : null,
       },
       replaceUrl: true,
     });
+  }
+
+  protected setView(view: View): void {
+    this.router.navigate([], {
+      queryParams: { view: view === 'table' ? 'table' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** Opens a card's details panel to the left when there is no room on the right. */
+  protected placeDetails(e: Event): void {
+    const card = e.currentTarget as HTMLElement;
+    card.classList.toggle(
+      'flip',
+      card.getBoundingClientRect().right + DETAILS_WIDTH > window.innerWidth,
+    );
   }
 
   protected onSort(sort: Sort): void {
@@ -137,6 +180,9 @@ export class MaterialListPage {
 
   protected clearFilters(): void {
     this.search.setValue('', { emitEvent: false });
-    this.router.navigate([], { queryParams: {}, replaceUrl: true });
+    this.router.navigate([], {
+      queryParams: { view: this.view() === 'table' ? 'table' : null },
+      replaceUrl: true,
+    });
   }
 }
