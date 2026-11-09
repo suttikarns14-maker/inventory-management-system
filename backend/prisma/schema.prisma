@@ -59,6 +59,7 @@ model User {
   decidedRequests   WithdrawalRequest[] @relation("RequestDecidedBy")
   deletionLogs      DeletionLog[]
   deletionRestores  DeletionRestore[]
+  materialImages    MaterialImage[]
 
   @@map("users")
 }
@@ -93,6 +94,7 @@ model Material {
   transactionItems  StockTransactionItem[]
   units             MaterialUnit[]
   requestItems      WithdrawalRequestItem[]
+  image             MaterialImage?
 
   @@index([categoryId])
   @@map("materials")
@@ -330,4 +332,16 @@ model DeletionRestore {
   restoredAt   DateTime    @default(now()) @map("restored_at") @db.Timestamptz(3)
 
   @@map("deletion_restores")
+}
+
+/// D20: one photo per material (800x800 JPEG shrunk in the browser). Separate table so material queries never load the bytes.
+model MaterialImage {
+  materialId  String   @id @map("material_id")
+  material    Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  data        Bytes
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedById String   @map("updated_by_id")
+  updatedBy   User     @relation(fields: [updatedById], references: [id])
+
+  @@map("material_images")
 }

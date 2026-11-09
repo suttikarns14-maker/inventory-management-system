@@ -68,6 +68,7 @@ export const listMaterialsSchema = pageQuery.extend({
   categoryId: z.string().optional(),
   lowStock: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   outOfStock: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  noImage: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   storageLocationId: z.string().optional(),
   trackingType: z.enum(['QUANTITY', 'SERIAL']).optional(),
   sortBy: z.enum(['code', 'name', 'currentQuantity', 'updatedAt']).default('code'),

@@ -9,6 +9,7 @@ import { skipTake } from '../utils/http.js';
 export const materialInclude = {
   category: { select: { id: true, name: true } },
   storageLocation: { select: { id: true, name: true } },
+  image: { select: { updatedAt: true } },
 } satisfies Prisma.MaterialInclude;
 
 /**
@@ -20,15 +21,22 @@ export function materialKey(name: string, brand?: string | null, model?: string 
   return [norm(name), norm(brand), norm(model)].join('|');
 }
 
-/** Adds pendingQuantity: pieces asked for in requests still waiting for approval (D17). */
-async function withPending<T extends { id: string }>(materials: T[]): Promise<(T & { pendingQuantity: number })[]> {
+/**
+ * Adds pendingQuantity (pieces in requests still waiting for approval, D17) and swaps the image
+ * relation for imageUpdatedAt (D20), so photo data never reaches a material response.
+ */
+async function withPending<T extends { id: string; image: { updatedAt: Date } | null }>(materials: T[]) {
   const sums = await prisma.withdrawalRequestItem.groupBy({
     by: ['materialId'],
     where: { materialId: { in: materials.map((m) => m.id) }, request: { status: 'PENDING' } },
     _sum: { quantity: true },
   });
   const pending = new Map(sums.map((s) => [s.materialId, s._sum.quantity ?? 0]));
-  return materials.map((m) => ({ ...m, pendingQuantity: pending.get(m.id) ?? 0 }));
+  return materials.map(({ image, ...m }) => ({
+    ...m,
+    imageUpdatedAt: image?.updatedAt ?? null,
+    pendingQuantity: pending.get(m.id) ?? 0,
+  }));
 }
 
 export async function listMaterials(q: z.infer<typeof listMaterialsSchema>) {
@@ -39,6 +47,7 @@ export async function listMaterials(q: z.infer<typeof listMaterialsSchema>) {
     // Low stock = currentQuantity <= minStock: a column-to-column comparison (field reference).
     ...(q.lowStock && { currentQuantity: { lte: prisma.material.fields.minStock } }),
     ...(q.outOfStock && { currentQuantity: 0 }),
+    ...(q.noImage && { image: { is: null } }),
     ...(q.search && {
       OR: [
         { code: { contains: q.search, mode: 'insensitive' } },
@@ -72,7 +81,7 @@ type UpdateInput = z.infer<typeof updateMaterialSchema>;
 
 export async function createMaterial(input: CreateInput) {
   await assertValid(input);
-  return { ...(await prisma.material.create({ data: input, include: materialInclude })), pendingQuantity: 0 };
+  return (await withPending([await prisma.material.create({ data: input, include: materialInclude })]))[0]!;
 }
 
 /** ADMIN only. The code may change (decision D6); history keeps pointing at the same id. */
