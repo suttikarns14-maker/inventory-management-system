@@ -6,7 +6,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { RouterLink } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { StockBadge } from '../../shared/components/stock-badge';
 import { Page } from '../../shared/models/api';
@@ -15,6 +16,7 @@ import { MaterialUnit, UnitStatus } from '../../shared/models/unit';
 import { Notify } from '../../shared/services/notify';
 import { UnitTable } from '../inventory/unit-table';
 import { UnitService } from '../inventory/unit.service';
+import { DeleteMaterialDialog } from './delete-material-dialog';
 import { MaterialService } from './material.service';
 
 /** Material details; for SERIAL materials, every serial number and where it is (spec v2.2 §4). */
@@ -38,6 +40,7 @@ import { MaterialService } from './material.service';
       <h1>{{ material()?.name ?? 'รายละเอียดวัสดุ' }}</h1>
       @if (canEdit && material()) {
         <a mat-stroked-button [routerLink]="['/materials', id(), 'edit']"><mat-icon>edit</mat-icon> แก้ไข</a>
+        <button mat-stroked-button class="delete" (click)="remove()"><mat-icon>delete</mat-icon> ลบ</button>
       }
     </div>
 
@@ -87,6 +90,9 @@ import { MaterialService } from './material.service';
     }
   `,
   styles: `
+    .delete {
+      color: var(--mat-sys-error);
+    }
     .info {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -106,6 +112,8 @@ export class MaterialDetailPage implements OnInit {
   private materials = inject(MaterialService);
   private unitService = inject(UnitService);
   private notify = inject(Notify);
+  private dialog = inject(MatDialog);
+  private router = inject(Router);
 
   protected readonly canEdit = inject(AuthService).hasRole('ADMIN');
   protected readonly trackingLabels = TRACKING_LABELS;
@@ -118,6 +126,17 @@ export class MaterialDetailPage implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  protected remove(): void {
+    this.dialog
+      .open(DeleteMaterialDialog, { data: this.material(), width: '560px' })
+      .afterClosed()
+      .subscribe((deleted) => {
+        if (!deleted) return;
+        this.notify.success(`ลบวัสดุ ${this.material()!.code} แล้ว`);
+        void this.router.navigate(['/materials']);
+      });
   }
 
   load(): void {

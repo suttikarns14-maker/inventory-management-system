@@ -32,6 +32,7 @@
 | D14 | หน่วยงานเก่าที่ไม่อยู่ในรายการ | **Admin จับคู่ตอน import** ถ้าไม่จับคู่จะเก็บชื่อเดิมไว้ในหมายเหตุ ข้อมูลไม่หาย |
 | D15 | S/N ไม่ครบ | **ทุกวัสดุติดตามแบบรายชิ้น** (ผู้ใช้เปลี่ยน 2026-10-25) ชิ้นที่ไม่มี S/N จริงได้ **S/N ชั่วคราว** (ดู §5.3) · รับเข้าทางหน้าเว็บใส่ `-` แทน S/N ได้ ระบบสร้าง `<รหัสวัสดุ>-TEMP-SN-NN` ให้ · เบิกแบบไม่ระบุ S/N ใช้ปุ่ม "ไม่ระบุ S/N: ใช้ S/N ชั่วคราว" ซึ่งเลือกเฉพาะ S/N ชั่วคราวที่อยู่ในคลัง |
 | D17 | เบิกต้องเซ็นและรออนุมัติ (2026-11-02) | ทุกการเบิกเป็น **คำขอเบิก** (`REQ-YYYYMMDD-NNN`) ที่ผู้เบิกเซ็นบนจอ (เซ็นใหม่ทุกครั้ง ไม่มีลายเซ็นบันทึกไว้) → STAFF/ADMIN **ที่ไม่ใช่ผู้ส่งคำขอและไม่ใช่ผู้เบิก** อนุมัติพร้อมเซ็น → ระบบจึงตัดสต็อก (อนุมัติ = จ่ายของ ไม่มีขั้นเซ็นรับแยก) · ผู้อนุมัติลดจำนวนได้ (0 = ไม่ให้รายการนั้น) และเป็นคนเลือก S/N · ไม่อนุมัติต้องใส่เหตุผล · ผู้ขอยกเลิกคำขอที่ยังรอได้ · ADMIN/STAFF ที่เบิกเองก็ต้องรออนุมัติ · `POST /inventory/transactions` แบบ OUT ใช้ไม่ได้แล้ว · ใบเบิกพิมพ์/บันทึก PDF จากหน้าประวัติ (ใช้ปุ่มพิมพ์ของเบราว์เซอร์) · รายการเบิกเก่าไม่มีลายเซ็น ใบเบิกจะเว้นเส้นให้เซ็นมือ |
+| D19 | ลบวัสดุทดสอบ (2026-11-05) | ADMIN ลบวัสดุพร้อม S/N, รายการรับ-เบิก (รวมยกเลิก/รับคืน) และคำขอเบิกของมันได้ **เฉพาะเมื่อทุกรายการ/คำขอมีแค่วัสดุนั้น** (ไม่งั้น 409 `SHARED_RECORDS` บอกเลขที่) · ต้องพิมพ์รหัสวัสดุยืนยันและใส่เหตุผล · ทุกครั้งเขียน `deletion_logs` (ผู้ลบ, เวลา, เหตุผล, เลขที่รายการ/คำขอที่ถูกลบ, สำเนา JSON ทุกแถว) ใน DB transaction เดียวกัน · log แก้/ลบไม่ได้ (trigger ใน DB) · ดูและดาวน์โหลดสำเนาที่หน้า "ประวัติการลบ" · **กู้คืน:** ADMIN กด "กู้คืน" พร้อมเหตุผล ระบบใส่ทุกแถวกลับด้วย id/เลขที่เดิม (ยอดกลับเหมือนก่อนลบ) ได้ครั้งเดียวต่อ log บันทึกใน `deletion_restores` (แก้/ลบไม่ได้) · ปฏิเสธ 409 ถ้ารหัสวัสดุ, ชื่อ+ยี่ห้อ+รุ่น, S/N หรือเลขที่ถูกใช้ซ้ำแล้ว |
 | D18 | รับคืนวัสดุ (2026-11-03) | STAFF/ADMIN บันทึก **รับคืน** ตอนรับของจริงจากปุ่มในหน้าประวัติ (ไม่มีคำขอคืน ไม่ต้องเซ็น ไม่จำกัดเวลา) · รับเฉพาะของสภาพดี ของชำรุดไม่รับคืน · คืนบางส่วนและคืนหลายครั้งได้ แต่ยอดคืนรวมห้ามเกินที่เบิก · ต้องใส่เหตุผล · รายการรับคืน = `IN` ที่มี `returnOfId` ชี้ใบเบิกเดิม (คัดลอกผู้เบิกและหน่วยงาน, ไม่มีราคา) · ใบเบิกที่มีรับคืนห้ามยกเลิก ต้องยกเลิกรายการรับคืนก่อน (ยกเลิกรับคืนแล้ว S/N กลับเป็น ISSUED) · Dashboard นับยอดใช้สุทธิ (เบิก − คืน) |
 
 ---
@@ -183,6 +184,11 @@ model StockTransaction {
 | POST | `/inventory/requests/:id/reject` | ADMIN, STAFF | `{ reason }` |
 | GET | `/inventory/transactions/:id/return` | ADMIN, STAFF | (D18) ข้อมูลสำหรับรับคืน `{ transaction, lines: [{ materialId, code, name, unit, trackingType, issued, returned, units: [{ id, serialNumber }] }] }` (`units` = S/N ที่ยังคืนได้) |
 | POST | `/inventory/transactions/:id/return` | ADMIN, STAFF | (D18) `{ note, items: [{ materialId, quantity, units?: [{ unitId }] }] }` → 201 รายการรับคืน |
+| GET | `/materials/:id/deletion-preview` | ADMIN | (D19) `{ unitCount, referenceNos, requestNos, blockers }` (`blockers` = เลขที่รายการ/คำขอที่มีวัสดุอื่นปน ถ้าไม่ว่างจะลบไม่ได้) |
+| DELETE | `/materials/:id` | ADMIN | (D19) body `{ confirmCode, reason }` → 200 แถว log · 400 รหัสไม่ตรง (`details[].field = confirmCode`) · 409 `SHARED_RECORDS` |
+| GET | `/deletion-logs` | ADMIN | (D19) แบ่งหน้า เรียงล่าสุดก่อน `{ id, materialCode, materialName, reason, unitCount, referenceNos, requestNos, deletedAt, deletedBy, restore: { reason, restoredAt, restoredBy } | null }` |
+| GET | `/deletion-logs/:id` | ADMIN | (D19) เหมือนแถวบน + `snapshot` (`{ material, units, transactions, requests }` ตามที่อยู่ใน DB ก่อนลบ) |
+| POST | `/deletion-logs/:id/restore` | ADMIN | (D19) `{ reason }` → 200 แถว log ที่มี `restore` · 409 `ALREADY_RESTORED` / `DUPLICATE_CODE` (รหัส, ชื่อ+ยี่ห้อ+รุ่น หรือเลขที่ซ้ำ) / `DUPLICATE_SERIAL` |
 | GET | `/inventory/transactions/:id/document` | ทุก role | ข้อมูลใบเบิก `{ transaction, request }` (`request` มีลายเซ็นทั้งสอง หรือ null สำหรับรายการเก่า/รับเข้า) |
 | CRUD | `/lookups/departments`, `/lookups/buildings`, `/lookups/storage-locations` | ADMIN (แก้ไข) | เพิ่ม, แก้ชื่อ, ปิดใช้งาน (Q4) · หน่วยงานมี `buildingId`, `floor` (ที่อยู่ประจำ) PUT ต้องส่งมาทุกครั้ง ไม่ส่ง = ล้าง · หน้าเบิกเลือกหน่วยงานที่ใช้แล้วเติมอาคาร/ชั้นจากค่านี้ (ทับค่าเดิมทุกครั้ง แก้ต่อได้) |
 
@@ -211,6 +217,7 @@ model StockTransaction {
   สำหรับวัสดุ `SERIAL` ระบบคำนวณ `quantity` จากจำนวน S/N หรือจำนวนชิ้นที่เลือก
 - `GET /inventory/history`: เพิ่ม filter `requestingDepartmentId`, `usingDepartmentId`, `serial`
 - **Error code ใหม่:** `DUPLICATE_SERIAL` (409), `UNIT_NOT_AVAILABLE` (400: ชิ้นที่เลือกถูกเบิกไปแล้ว), `REQUEST_NOT_PENDING` (409: คำขอได้รับการพิจารณาหรือถูกยกเลิกแล้ว, D17)
+- **D19:** error code `SHARED_RECORDS` (409: ลบวัสดุไม่ได้เพราะมีรายการที่มีวัสดุอื่นปน), `ALREADY_RESTORED` (409: log นี้กู้คืนไปแล้ว) · model `frontend/src/app/shared/models/deletion.ts`
 - **D18:** error code `HAS_RETURNS` (409: ยกเลิกใบเบิกที่มีรับคืนไม่ได้) · รายการรับ-จ่ายมี `returnOf` และ `returns` (รับคืนที่ยังไม่ถูกยกเลิก)
 - **D17:** `POST /inventory/transactions` รับเฉพาะ `IN` · `GET /materials` และ `/materials/:id` มี `pendingQuantity` (จำนวนในคำขอที่ยังรออนุมัติ) · รายการ OUT ที่มาจากคำขอมี `createdBy` = ผู้อนุมัติ
 
