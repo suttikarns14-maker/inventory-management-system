@@ -47,7 +47,7 @@ Layered architecture: `routes → middlewares → controllers → services → P
 
 ## Domain model
 
-`User` (`username` ใช้ login ไม่ใช่ email · ไม่สนตัวพิมพ์เล็กใหญ่ · role: ADMIN | STAFF | USER, `isActive`), `Department` (MAIN/SUB, อาคาร/ชั้นประจำใช้เติมตอนเบิก), `Building`, `StorageLocation` (ปิดใช้งานแทนการลบ), `MaterialUnit` (S/N ของวัสดุ `SERIAL`, status IN_STOCK/ISSUED/VOID, `isTempSerial`), `TransactionUnit` (S/N ไหนอยู่ในรายการไหน + remark), `Category`, `Material` (code unique, `currentQuantity`, `minStock`, `location` · ไม่มีสถานะเปิด/ปิดใช้งาน (D16)), `StockTransaction` (type IN/OUT, `referenceNo` unique เช่น `TXN-20260927-001`, `reversalOfId` ใช้ยกเลิกรายการ, `returnOfId` รายการรับคืนชี้ใบเบิกเดิม D18), `StockTransactionItem` (quantity, `unitPrice` Decimal(10,2) ใช้เฉพาะ IN), `ReferenceCounter` (ตัวนับเลขอ้างอิงรายวัน, คำขอใช้ key `REQ-YYYYMMDD`), `WithdrawalRequest` (คำขอเบิก D17: status PENDING/APPROVED/REJECTED/CANCELLED, ลายเซ็นผู้เบิก/ผู้อนุมัติเป็น PNG data URL, `transactionId` ของรายการ OUT ที่อนุมัติแล้ว) + `WithdrawalRequestItem` (`quantity`, `approvedQuantity`), `DeletionLog` (D19: ผู้ลบ, เหตุผล, เลขที่ที่ถูกลบ, `snapshot` JSON · append-only), `DeletionRestore` (กู้คืนจาก log: ผู้กู้, เหตุผล · 1 ต่อ log) ดู schema เต็มในสเปก §3
+`User` (`username` ใช้ login ไม่ใช่ email · ไม่สนตัวพิมพ์เล็กใหญ่ · role: ADMIN | STAFF | USER, `isActive`), `Department` (MAIN/SUB, อาคาร/ชั้นประจำใช้เติมตอนเบิก), `Building`, `StorageLocation` (ปิดใช้งานแทนการลบ), `MaterialUnit` (S/N ของวัสดุ `SERIAL`, status IN_STOCK/ISSUED/VOID, `isTempSerial`), `TransactionUnit` (S/N ไหนอยู่ในรายการไหน + remark), `Category`, `Material` (code unique, `currentQuantity`, `minStock`, `location` · ไม่มีสถานะเปิด/ปิดใช้งาน (D16)), `StockTransaction` (type IN/OUT, `referenceNo` unique เช่น `TXN-20260927-001`, `reversalOfId` ใช้ยกเลิกรายการ, `returnOfId` รายการรับคืนชี้ใบเบิกเดิม D18), `StockTransactionItem` (quantity, `unitPrice` Decimal(10,2) ใช้เฉพาะ IN), `ReferenceCounter` (ตัวนับเลขอ้างอิงรายวัน, คำขอใช้ key `REQ-YYYYMMDD`), `WithdrawalRequest` (คำขอเบิก D17: status PENDING/APPROVED/REJECTED/CANCELLED, ลายเซ็นผู้เบิก/ผู้อนุมัติเป็น PNG data URL, `transactionId` ของรายการ OUT ที่อนุมัติแล้ว) + `WithdrawalRequestItem` (`quantity`, `approvedQuantity`), `DeletionLog` (D19: ผู้ลบ, เหตุผล, เลขที่ที่ถูกลบ, `snapshot` JSON · append-only), `DeletionRestore` (กู้คืนจาก log: ผู้กู้, เหตุผล · 1 ต่อ log), `MaterialImage` (D20: รูปวัสดุ 1 ต่อ 1, JPEG 800×800 ที่เบราว์เซอร์ย่อแล้ว เก็บ bytea · response วัสดุส่งแค่ `imageUpdatedAt`) ดู schema เต็มในสเปก §3
 
 ## Roles
 
@@ -62,6 +62,7 @@ Layered architecture: `routes → middlewares → controllers → services → P
 | รับคืน (D18) | ✅ | ✅ | ❌ |
 | ยกเลิกรายการ | ✅ | ❌ | ❌ |
 | ลบวัสดุทดสอบ / ดูประวัติการลบ / กู้คืน (D19) | ✅ | ❌ | ❌ |
+| ใส่ / เปลี่ยน / ลบรูปวัสดุ (D20) | ✅ | ✅ | ❌ |
 | ดูประวัติ | ทั้งหมด | ทั้งหมด | ของตัวเอง |
 | Dashboard | ✅ | ✅ | ❌ |
 

@@ -19,7 +19,7 @@
 
   @media (max-width: 480px) {
     grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
+    gap: 20px 12px;
   }
 
   .empty {
@@ -133,6 +133,7 @@
   position: absolute;
   top: 0;
   left: calc(100% + 10px);
+  box-sizing: border-box;
   width: 260px;
   margin: 0;
   padding: 14px 16px;
