@@ -152,6 +152,37 @@ describe('initial import (spec v2.2 §5.1-5.3)', () => {
     expect((await upload(admin, '/api/v1/import/initial/preview', Buffer.from('not excel'))).status).toBe(400);
     expect((await admin.post('/api/v1/import/initial/commit').send({ importId: 'nope' })).status).toBe(400);
   });
+
+  it('offers a template that the import itself accepts once filled in', async () => {
+    const admin = await loginAs('admin');
+    const res = await admin.get('/api/v1/import/initial/template').buffer(true).parse((r, cb) => {
+      const chunks: Buffer[] = [];
+      r.on('data', (c: Buffer) => chunks.push(c));
+      r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers['content-disposition']).toContain('initial-import-template.xlsx');
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(res.body);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['รายการ', 'Dropdowndata', 'คำอธิบาย']);
+    const ws = wb.getWorksheet('รายการ')!;
+    const col = (h: string) => (ws.getRow(1).values as string[]).indexOf(h);
+    const row = ws.getRow(2);
+    row.getCell(col('ปีงบประมาณ')).value = 2568;
+    row.getCell(col('ชื่อวัสดุ')).value = 'Mouse';
+    row.getCell(col('ยี่ห้อ')).value = 'Logitech';
+    row.getCell(col('รุ่น')).value = 'M90';
+    row.getCell(col('รหัสสินค้า(S/N)')).value = 'M1';
+    row.getCell(col('ประเภทอุปกรณ์')).value = HW;
+    row.getCell(col('สถานะการเบิก')).value = 'ยังไม่เบิก';
+    const filled = Buffer.from(await wb.xlsx.writeBuffer());
+
+    const preview = await upload(admin, '/api/v1/import/initial/preview', filled);
+    expect(preview.status).toBe(200);
+    expect(preview.body.data.summary).toMatchObject({ rows: 1, materials: 1 });
+    expect((await (await loginAs('staff')).get('/api/v1/import/initial/template')).status).toBe(403);
+  });
 });
 
 describe('receipt import from the receive page (spec v2.2 §5.4)', () => {

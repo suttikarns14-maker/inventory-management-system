@@ -264,6 +264,12 @@ export const imports = {
       .attachment('receipt-template.xlsx')
       .send(await importer.receiptTemplate());
   },
+  async initialTemplate(_req: Request, res: Response) {
+    res
+      .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .attachment('initial-import-template.xlsx')
+      .send(await importer.initialTemplate());
+  },
 };
 
 export const dashboards = {

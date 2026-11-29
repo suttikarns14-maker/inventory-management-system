@@ -55,7 +55,7 @@ type MappingKind = 'requestingDepartments' | 'usingDepartments' | 'buildings';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ImportPage {
-  private imports = inject(ImportService);
+  protected readonly imports = inject(ImportService);
   private notify = inject(Notify);
 
   protected readonly fileName = signal('');

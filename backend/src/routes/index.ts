@@ -106,6 +106,7 @@ export function apiRouter(): Router {
   const upload = express.raw({ type: () => true, limit: '20mb' });
   r.post('/import/initial/preview', admin, upload, imports.previewInitial);
   r.post('/import/initial/commit', admin, imports.commitInitial);
+  r.get('/import/initial/template', admin, imports.initialTemplate);
   r.post('/import/receipt/preview', admin, upload, imports.previewReceipt);
   r.post('/import/receipt/commit', admin, imports.commitReceipt);
   r.get('/import/receipt/template', admin, imports.template);

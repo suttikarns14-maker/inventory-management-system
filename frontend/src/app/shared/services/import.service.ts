@@ -45,12 +45,12 @@ export class ImportService {
       .pipe(unwrap());
   }
 
-  /** Downloads the receipt template (.xlsx). */
-  downloadTemplate(): void {
-    this.http.get(`${API}/import/receipt/template`, { responseType: 'blob' }).subscribe((blob) => {
+  /** Downloads the receipt or one-time import template (.xlsx). */
+  downloadTemplate(kind: 'receipt' | 'initial' = 'receipt'): void {
+    this.http.get(`${API}/import/${kind}/template`, { responseType: 'blob' }).subscribe((blob) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'receipt-template.xlsx';
+      a.download = kind === 'receipt' ? 'receipt-template.xlsx' : 'initial-import-template.xlsx';
       a.click();
       URL.revokeObjectURL(a.href);
     });
