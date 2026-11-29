@@ -133,6 +133,8 @@ const transactionItem = z.object({
     .min(1, 'กรุณาเลือก S/N อย่างน้อย 1 ชิ้น')
     .max(1000)
     .optional(),
+  /** D23: room of the new units (IN); omitted = the material's usual room */
+  storageLocationId: optionalId,
 });
 export type TransactionItemInput = z.infer<typeof transactionItem>;
 
@@ -235,7 +237,13 @@ export const reverseTransactionSchema = z.object({ note: text('เหตุผ�
 export const returnSchema = z.object({
   note: text('เหตุผลการคืน', 400),
   items: z
-    .array(createRequestSchema.shape.items.element.extend({ units: transactionItem.shape.units }))
+    .array(
+      createRequestSchema.shape.items.element.extend({
+        units: transactionItem.shape.units,
+        /** D23: room the returned units go to; omitted = each unit keeps its room */
+        storageLocationId: optionalId,
+      }),
+    )
     .min(1, 'ต้องมีรายการวัสดุอย่างน้อย 1 รายการ')
     .max(100, 'รายการวัสดุต้องไม่เกิน 100 รายการ')
     .refine(uniqueMaterials, 'มีวัสดุซ้ำในรายการ'),
@@ -272,6 +280,27 @@ export const listUnitsSchema = pageQuery.extend({
 });
 
 export const updateUnitSchema = z.object({ serialNumber });
+
+/** D23: STAFF/ADMIN pick the units themselves; the system never chooses them. */
+export const moveUnitsSchema = z.object({
+  unitIds: z
+    .array(z.string().min(1))
+    .min(1, 'กรุณาเลือก S/N อย่างน้อย 1 ชิ้น')
+    .max(500, 'ย้ายได้ครั้งละไม่เกิน 500 ชิ้น')
+    .refine((ids) => new Set(ids).size === ids.length, 'เลือก S/N ซ้ำ'),
+  toStorageLocationId: z.string({ error: 'กรุณาเลือกสถานที่เก็บปลายทาง' }).min(1, 'กรุณาเลือกสถานที่เก็บปลายทาง'),
+  note: optionalText('หมายเหตุ', 400),
+});
+export type MoveUnitsInput = z.infer<typeof moveUnitsSchema>;
+
+export const listMovesSchema = pageQuery.extend({
+  from: dateOnly.optional(),
+  to: dateOnly.optional(),
+  /** Moves from or to this room */
+  storageLocationId: z.string().optional(),
+  materialId: z.string().optional(),
+  serial: z.string().trim().optional(),
+});
 
 // ---- lookups ----
 

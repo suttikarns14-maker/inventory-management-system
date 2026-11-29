@@ -12,7 +12,7 @@ import { materialKey } from './material.service.js';
 async function plan(db: Tx | typeof prisma, materialId: string) {
   const material = await db.material.findUnique({ where: { id: materialId } });
   if (!material) throw notFound('ไม่พบวัสดุ');
-  const [transactions, requests, unitCount] = await Promise.all([
+  const [transactions, requests, unitCount, moveRows] = await Promise.all([
     db.stockTransaction.findMany({
       where: { items: { some: { materialId } } },
       include: { items: true, units: true },
@@ -24,13 +24,25 @@ async function plan(db: Tx | typeof prisma, materialId: string) {
       orderBy: { createdAt: 'asc' },
     }),
     db.materialUnit.count({ where: { materialId } }),
+    // D23: room moves of its units
+    db.unitMove.findMany({
+      where: { items: { some: { unit: { materialId } } } },
+      include: { items: { include: { unit: { select: { materialId: true } } } } },
+      orderBy: { createdAt: 'asc' },
+    }),
   ]);
+  const moves = moveRows.map(({ items, ...m }) => ({
+    ...m,
+    items: items.map(({ unit: _u, ...i }) => i),
+    shared: items.some((i) => i.unit.materialId !== materialId),
+  }));
   // Reversals and returns copy the items of their original, so they are already in `transactions`.
   const blockers = [
     ...transactions.filter((t) => t.items.some((i) => i.materialId !== materialId)).map((t) => t.referenceNo),
     ...requests.filter((r) => r.items.some((i) => i.materialId !== materialId)).map((r) => r.requestNo),
+    ...moves.filter((m) => m.shared).map((m) => m.moveNo),
   ];
-  return { material, transactions, requests, unitCount, blockers };
+  return { material, transactions, requests, unitCount, moves: moves.map(({ shared: _s, ...m }) => m), blockers };
 }
 
 export async function deletionPreview(materialId: string) {
@@ -75,12 +87,15 @@ export async function deleteMaterial(admin: SessionUser, materialId: string, inp
         requestNos: p.requests.map((r) => r.requestNo),
         // Plain JSON (dates as ISO text, Decimal as string): everything needed to restore by hand.
         snapshot: JSON.parse(
-          JSON.stringify({ material: p.material, units, transactions: p.transactions, requests: p.requests, image }),
+          JSON.stringify({ material: p.material, units, transactions: p.transactions, requests: p.requests, image, moves: p.moves }),
         ) as Prisma.InputJsonValue,
         deletedById: admin.id,
       },
     });
     // Children first; transactions point at each other (reversal/return), so unlink before deleting.
+    const moveIds = p.moves.map((m) => m.id);
+    await tx.unitMoveItem.deleteMany({ where: { moveId: { in: moveIds } } });
+    await tx.unitMove.deleteMany({ where: { id: { in: moveIds } } });
     await tx.transactionUnit.deleteMany({ where: { transactionId: { in: txIds } } });
     await tx.withdrawalRequestItem.deleteMany({ where: { requestId: { in: p.requests.map((r) => r.id) } } });
     await tx.withdrawalRequest.deleteMany({ where: { id: { in: p.requests.map((r) => r.id) } } });
@@ -133,6 +148,8 @@ interface Snapshot {
   requests: (Row & { requestNo: string; items: Row[] })[];
   /** D20. Missing in logs written before photos existed. */
   image?: { data: string; updatedAt: string; updatedById: string } | null;
+  /** D23. Missing in logs written before room moves existed. */
+  moves?: (Row & { moveNo: string; items: Row[] })[];
 }
 
 const conflict = (code: 'DUPLICATE_CODE' | 'DUPLICATE_SERIAL', message: string) => new AppError(409, code, message);
@@ -171,6 +188,7 @@ export async function restoreDeletion(admin: SessionUser, logId: string, reason:
     const usedRefs = [
       ...(await tx.stockTransaction.findMany({ where: { referenceNo: { in: log.referenceNos } }, select: { referenceNo: true } })).map((t) => t.referenceNo),
       ...(await tx.withdrawalRequest.findMany({ where: { requestNo: { in: log.requestNos } }, select: { requestNo: true } })).map((r) => r.requestNo),
+      ...(await tx.unitMove.findMany({ where: { moveNo: { in: (s.moves ?? []).map((m) => m.moveNo) } }, select: { moveNo: true } })).map((m) => m.moveNo),
     ];
     if (usedRefs.length) throw conflict('DUPLICATE_CODE', `กู้คืนไม่ได้ เพราะเลขที่ถูกใช้แล้ว: ${listed(usedRefs)}`);
 
@@ -199,6 +217,9 @@ export async function restoreDeletion(admin: SessionUser, logId: string, reason:
       data: s.requests.map(({ items: _i, ...r }) => r) as Prisma.WithdrawalRequestCreateManyInput[],
     });
     await tx.withdrawalRequestItem.createMany({ data: s.requests.flatMap((r) => r.items) as Prisma.WithdrawalRequestItemCreateManyInput[] });
+    const moves = s.moves ?? [];
+    await tx.unitMove.createMany({ data: moves.map(({ items: _i, ...m }) => m) as Prisma.UnitMoveCreateManyInput[] });
+    await tx.unitMoveItem.createMany({ data: moves.flatMap((m) => m.items) as Prisma.UnitMoveItemCreateManyInput[] });
 
     return logSummary((await tx.deletionLog.findUniqueOrThrow({ where: { id: logId }, omit: { snapshot: true }, include: logInclude })));
   });

@@ -191,6 +191,13 @@ export const unit = {
   async update(req: Request, res: Response) {
     ok(res, await units.updateSerial(id(req), dto.updateUnitSchema.parse(req.body).serialNumber));
   },
+  async move(req: Request, res: Response) {
+    ok(res, await units.moveUnits(currentUser(req), dto.moveUnitsSchema.parse(req.body)), 201);
+  },
+  async moves(req: Request, res: Response) {
+    const q = dto.listMovesSchema.parse(req.query);
+    sendPage(res, await units.listMoves(q), q);
+  },
 };
 
 export const lookup = {

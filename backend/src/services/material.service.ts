@@ -75,7 +75,13 @@ export async function listMaterials(q: z.infer<typeof listMaterialsSchema>) {
 export async function getMaterial(id: string) {
   const material = await prisma.material.findUnique({ where: { id }, include: materialInclude });
   if (!material) throw notFound('ไม่พบวัสดุ');
-  return (await withPending([material]))[0]!;
+  // D23: where the pieces in stock are; null = no room recorded ("ไม่ระบุ")
+  const rooms = await prisma.$queryRaw<{ storageLocationId: string | null; name: string | null; count: number }[]>`
+    SELECT u.storage_location_id AS "storageLocationId", l.name, COUNT(*)::int AS count
+    FROM material_units u LEFT JOIN storage_locations l ON l.id = u.storage_location_id
+    WHERE u.material_id = ${id} AND u.status = 'IN_STOCK'
+    GROUP BY u.storage_location_id, l.name ORDER BY l.name NULLS LAST`;
+  return { ...(await withPending([material]))[0]!, stockByLocation: rooms };
 }
 
 type CreateInput = z.infer<typeof createMaterialSchema>;

@@ -77,6 +77,9 @@ export function apiRouter(): Router {
   // Serial numbers and reference lists (spec v2.2 §3)
   r.get('/units', staff, unit.search);
   r.put('/units/:id', admin, unit.update);
+  // D23: moving pieces between storage rooms, with an append-only history
+  r.post('/units/moves', staff, unit.move);
+  r.get('/units/moves', staff, unit.moves);
   r.get('/lookups', lookup.all);
   r.post('/lookups/departments', admin, lookup.createDepartment);
   r.put('/lookups/departments/:id', admin, lookup.updateDepartment);

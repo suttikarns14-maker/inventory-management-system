@@ -121,7 +121,9 @@ export const deleteStorageLocation = (id: string) =>
     'ไม่พบสถานที่เก็บ',
     async (tx) =>
       (await tx.material.count({ where: { storageLocationId: id } })) +
-      (await tx.materialUnit.count({ where: { storageLocationId: id } })),
+      (await tx.materialUnit.count({ where: { storageLocationId: id } })) +
+      (await tx.unitMove.count({ where: { toStorageLocationId: id } })) +
+      (await tx.unitMoveItem.count({ where: { fromStorageLocationId: id } })),
     (tx) => tx.storageLocation.delete({ where: { id } }),
   );
 
