@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal, viewChild } from '@angular/core';
+import { FormControl, FormGroup, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -100,6 +100,7 @@ const readAsDataUrl = (blob: Blob) =>
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       column-gap: 16px;
+      row-gap: 8px;
     }
     .span-2 { grid-column: span 2; }
     .span-3 { grid-column: span 3; }
@@ -128,6 +129,8 @@ export class ProposalForm implements OnInit {
   readonly saved = output<Proposal>();
   readonly cancelled = output<void>();
 
+  /** resetForm() also clears the submitted state, so a fresh form shows no red errors. */
+  private readonly formDir = viewChild.required(FormGroupDirective);
   protected readonly busy = signal(false);
   protected readonly preview = signal<string | null>(null);
   protected readonly imageError = signal<string | null>(null);
@@ -217,7 +220,7 @@ export class ProposalForm implements OnInit {
   /** Keeps the year and proposer so several items from one person go in quickly. */
   private resetForNext(): void {
     const { fiscalYear, proposerName } = this.form.getRawValue();
-    this.form.reset({ fiscalYear, proposerName, name: '', brand: '', model: '', estimatedUnitPrice: null, shopUrl: '' });
+    this.formDir().resetForm({ fiscalYear, proposerName, name: '', brand: '', model: '', estimatedUnitPrice: null, shopUrl: '' });
     this.image = null;
     this.preview.set(null);
     this.imageError.set(null);
