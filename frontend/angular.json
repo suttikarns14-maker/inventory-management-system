@@ -54,6 +54,11 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "sandbox": {
+              "define": {
+                "IMS_SANDBOX": "true"
+              }
             }
           },
           "defaultConfiguration": "production"
@@ -66,6 +71,11 @@
             },
             "development": {
               "buildTarget": "inventory-web:build:development"
+            },
+            "sandbox": {
+              "buildTarget": "inventory-web:build:development,sandbox",
+              "proxyConfig": "proxy.sandbox.conf.json",
+              "port": 4210
             }
           },
           "defaultConfiguration": "development",
