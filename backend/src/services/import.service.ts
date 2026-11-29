@@ -673,5 +673,76 @@ export async function receiptTemplate(): Promise<Buffer> {
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
+const INITIAL_HELP: Record<keyof typeof COLUMNS, string> = {
+  seq: 'ไม่บังคับ ระบบไม่ใช้',
+  fiscalYear: 'บังคับ ปี พ.ศ. เช่น 2568 (ใช้เป็นวันที่รับเข้า = 1 ต.ค. ของปีก่อนหน้า)',
+  name: 'บังคับ 1 แถว = 1 ชิ้น · ชื่อ + ยี่ห้อ + รุ่น เดียวกันรวมเป็นวัสดุเดียว',
+  brand: 'ไม่มีให้ใส่ -',
+  model: 'ไม่มีให้ใส่ -',
+  serial: 'S/N ของชิ้นนี้ · ไม่มีให้เว้นว่างหรือใส่ - ระบบจะสร้าง S/N ชั่วคราว (TEMP)',
+  type: 'เลือกจาก Dropdowndata คอลัมน์ "ประเภทอุปกรณ์" (กลายเป็นหมวดหมู่)',
+  status: '"ยังไม่เบิก" = อยู่ในคลัง · "เบิกแล้ว" = สร้างรายการเบิกย้อนหลัง',
+  requester: 'เฉพาะแถวที่เบิกแล้ว: ชื่อผู้เบิก',
+  requestingDept: 'เฉพาะแถวที่เบิกแล้ว: ชื่อตรงกับ "หน่วยงานหลัก" หรือ "หน่วยงานย่อย" ใน Dropdowndata',
+  date: 'เฉพาะแถวที่เบิกแล้ว: วันที่ ค.ศ. (ช่องวันที่ของ Excel หรือพิมพ์ YYYY-MM-DD เช่น 2025-01-31)',
+  usingDept: 'เฉพาะแถวที่เบิกแล้ว: เหมือนหน่วยงานที่เบิก',
+  building: 'เฉพาะแถวที่เบิกแล้ว: เลือกจาก Dropdowndata คอลัมน์ "อาคาร"',
+  floor: `เฉพาะแถวที่เบิกแล้ว: ${FLOORS.join(', ')}`,
+  purpose: 'เฉพาะแถวที่เบิกแล้ว: ไม่บังคับ',
+  price: 'ตัวเลข ไม่ต้องมีคอมมาหรือ "บาท"',
+  project: 'แถวที่ปีงบ + โครงการเดียวกันรวมเป็นรายการรับเข้าเดียว',
+  storage: 'เลือกจาก Dropdowndata คอลัมน์ "สถานที่เก็บของ"',
+  remark: 'ไม่บังคับ เก็บเป็นหมายเหตุของชิ้นนั้น',
+};
+
+/** Blank file in the IT_Inventory.xlsx layout for the one-time import, with a help sheet. */
+export async function initialTemplate(): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('รายการ');
+  const lists = wb.addWorksheet('Dropdowndata');
+  const help = wb.addWorksheet('คำอธิบาย');
+  const keys = Object.keys(COLUMNS) as (keyof typeof COLUMNS)[];
+  ws.columns = keys.map((k) => ({ header: COLUMNS[k], key: k, width: k === 'name' || k === 'storage' ? 40 : 18 }));
+  ws.getRow(1).font = { bold: true };
+
+  // Header text is what the import looks for; values below fill the lookups (departments, buildings...).
+  const listCols: [string, string[]][] = [
+    ['ประเภทอุปกรณ์', Object.keys(CODE_PREFIX)],
+    ['สถานะการเบิก', ['ยังไม่เบิก', WITHDRAWN]],
+    ['หน่วยงานหลัก', []],
+    ['หน่วยงานย่อย', []],
+    ['อาคาร', []],
+    ['ชั้น', [...FLOORS]],
+    ['สถานที่เก็บของ', []],
+  ];
+  listCols.forEach(([header, values], i) => {
+    lists.getColumn(i + 1).values = [header, ...values];
+    lists.getColumn(i + 1).width = 30;
+  });
+  lists.getRow(1).font = { bold: true };
+  const dropdown: Partial<Record<keyof typeof COLUMNS, string>> = {
+    type: 'ประเภทอุปกรณ์',
+    status: 'สถานะการเบิก',
+    building: 'อาคาร',
+    floor: 'ชั้น',
+    storage: 'สถานที่เก็บของ',
+  };
+  for (const [key, header] of Object.entries(dropdown)) {
+    const listCol = lists.getColumn(listCols.findIndex(([h]) => h === header) + 1).letter;
+    const col = ws.getColumn(key).letter;
+    for (let r = 2; r <= 1000; r++) {
+      ws.getCell(`${col}${r}`).dataValidation = { type: 'list', allowBlank: true, formulae: [`Dropdowndata!$${listCol}$2:$${listCol}$500`] };
+    }
+  }
+
+  help.columns = [{ header: 'คอลัมน์ (ชีต "รายการ")', width: 30 }, { header: 'วิธีกรอก', width: 100 }];
+  help.getRow(1).font = { bold: true };
+  for (const k of keys) help.addRow([COLUMNS[k], INITIAL_HELP[k]]);
+  help.addRow([]);
+  help.addRow(['ชีต "Dropdowndata"', 'ใส่รายชื่อหน่วยงานหลัก/ย่อย อาคาร และสถานที่เก็บของใต้หัวคอลัมน์ (ห้ามเปลี่ยนชื่อหัวคอลัมน์) ระบบสร้างข้อมูลเหล่านี้จากชีตนี้']);
+  help.addRow(['ชื่อชีต', 'ต้องเป็น "รายการ" และ "Dropdowndata" · ลำดับคอลัมน์สลับได้ แต่ชื่อหัวคอลัมน์ต้องตรง']);
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
 // Exposed for tests.
 export const _internal = { fiscalYearStart, assignSerials, serialCounts };

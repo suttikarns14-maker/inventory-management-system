@@ -6,6 +6,9 @@
     <strong>"Dropdowndata"</strong> ตามรูปแบบ IT_Inventory.xlsx · ของที่ซื้อเพิ่มภายหลังให้นำเข้าจากหน้า
     <a routerLink="/inventory/receive">รับเข้า</a>
   </p>
+  <button mat-stroked-button (click)="imports.downloadTemplate('initial')">
+    <mat-icon>download</mat-icon> ดาวน์โหลดไฟล์ตัวอย่าง
+  </button>
   <button mat-flat-button (click)="file.click()" [disabled]="busy()">
     <mat-icon>upload_file</mat-icon> {{ fileName() || 'เลือกไฟล์ .xlsx' }}
   </button>
