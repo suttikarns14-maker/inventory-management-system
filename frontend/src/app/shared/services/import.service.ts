@@ -31,7 +31,9 @@ export class ImportService {
 
   previewReceipt(file: File) {
     return this.http
-      .post<ApiSuccess<ReceiptImportPreview>>(`${API}/import/receipt/preview`, file, asFile)
+      .post<ApiSuccess<ReceiptImportPreview>>(`${API}/import/receipt/preview`, file, {
+        headers: asFile.headers.set('X-File-Name', encodeURIComponent(file.name)),
+      })
       .pipe(unwrap());
   }
 

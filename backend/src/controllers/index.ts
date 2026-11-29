@@ -245,6 +245,17 @@ function uploadedFile(req: Request): Buffer {
   return req.body;
 }
 
+/** The browser sends the original file name URI-encoded (headers are ASCII only); kept for the receipt note. */
+function uploadedFileName(req: Request): string {
+  let name = '';
+  try {
+    name = decodeURIComponent(req.get('x-file-name') ?? '');
+  } catch {
+    // malformed encoding: treat as unnamed
+  }
+  return name.replace(/[\r\n"]/g, '').trim().slice(0, 200) || 'ไม่ระบุชื่อ';
+}
+
 export const imports = {
   async previewInitial(req: Request, res: Response) {
     ok(res, await importer.previewInitialImport(currentUser(req), uploadedFile(req)));
@@ -253,7 +264,7 @@ export const imports = {
     ok(res, await importer.commitInitialImport(currentUser(req), dto.commitInitialImportSchema.parse(req.body)), 201);
   },
   async previewReceipt(req: Request, res: Response) {
-    ok(res, await importer.previewReceiptImport(currentUser(req), uploadedFile(req)));
+    ok(res, await importer.previewReceiptImport(currentUser(req), uploadedFile(req), uploadedFileName(req)));
   },
   async commitReceipt(req: Request, res: Response) {
     ok(res, await importer.commitReceiptImport(currentUser(req), dto.commitReceiptImportSchema.parse(req.body)), 201);
