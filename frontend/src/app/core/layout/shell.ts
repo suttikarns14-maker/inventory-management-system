@@ -1,17 +1,20 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map, startWith, switchMap } from 'rxjs';
 import { Role, ROLE_LABELS } from '../../shared/models/user';
 import { AuthService } from '../auth/auth.service';
 import { MockBackend, USE_MOCK_API } from '../mock/mock-backend';
+import { RequestService } from '../../features/inventory/request.service';
+import { CartService } from '../../features/inventory/cart.service';
+import { MatBadgeModule } from '@angular/material/badge';
 
 interface NavItem {
   path: string;
@@ -23,10 +26,16 @@ interface NavItem {
 const NAV: NavItem[] = [
   { path: '/dashboard', label: 'ภาพรวมคลัง', icon: 'dashboard', roles: ['ADMIN', 'STAFF'] },
   { path: '/materials', label: 'รายการวัสดุ', icon: 'inventory_2' },
-  { path: '/inventory/transactions', label: 'รับเข้า / เบิกจ่าย', icon: 'swap_horiz' },
+  { path: '/inventory/receive', label: 'รับเข้า', icon: 'add_box', roles: ['ADMIN', 'STAFF'] },
+  { path: '/inventory/requests', label: 'คำขอเบิก', icon: 'approval' },
   { path: '/inventory/history', label: 'ประวัติรับ-จ่าย', icon: 'history' },
+  { path: '/units', label: 'ค้นหา S/N', icon: 'qr_code_2', roles: ['ADMIN', 'STAFF'] },
+  { path: '/units/moves', label: 'ประวัติการย้าย', icon: 'swap_horiz', roles: ['ADMIN', 'STAFF'] },
   { path: '/settings/categories', label: 'หมวดหมู่วัสดุ', icon: 'category', roles: ['ADMIN'] },
+  { path: '/settings/lookups', label: 'ข้อมูลอ้างอิง', icon: 'list_alt', roles: ['ADMIN'] },
   { path: '/settings/users', label: 'จัดการผู้ใช้', icon: 'group', roles: ['ADMIN'] },
+  { path: '/settings/import', label: 'นำเข้าข้อมูล', icon: 'upload_file', roles: ['ADMIN'] },
+  { path: '/settings/deletion-logs', label: 'ประวัติการลบ', icon: 'delete_sweep', roles: ['ADMIN'] },
 ];
 
 @Component({
@@ -41,6 +50,7 @@ const NAV: NavItem[] = [
     MatIconModule,
     MatButtonModule,
     MatMenuModule,
+    MatBadgeModule,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
@@ -49,21 +59,36 @@ const NAV: NavItem[] = [
 export class Shell {
   private auth = inject(AuthService);
   private router = inject(Router);
-  private mock = inject(MockBackend);
+  // Only create the mock store when the mock is on; otherwise it would seed localStorage for nothing.
+  private mock = USE_MOCK_API ? inject(MockBackend) : null;
 
   protected readonly useMock = USE_MOCK_API;
   protected readonly user = this.auth.user;
+  /** D21: materials in the withdrawal cart. */
+  protected readonly cartCount = inject(CartService).count;
+  /** STAFF/ADMIN: requests waiting for approval (D17), refreshed on every navigation. */
+  protected readonly pending = signal(0);
+
+  constructor() {
+    if (!this.auth.hasRole('ADMIN', 'STAFF')) return;
+    const requests = inject(RequestService);
+    this.router.events
+      .pipe(
+        filter((e) => e instanceof NavigationEnd),
+        startWith(null),
+        switchMap(() => requests.pendingCount()),
+        takeUntilDestroyed(),
+      )
+      .subscribe({ next: (n) => this.pending.set(n), error: () => this.pending.set(0) });
+  }
+
   protected readonly roleLabel = computed(() => {
     const role = this.auth.role();
     return role ? ROLE_LABELS[role] : '';
   });
   protected readonly nav = computed(() => {
     const role = this.auth.role();
-    return NAV.filter((item) => !item.roles || (role && item.roles.includes(role))).map((item) =>
-      item.path === '/inventory/transactions' && role === 'USER'
-        ? { ...item, label: 'เบิกวัสดุ' }
-        : item,
-    );
+    return NAV.filter((item) => !item.roles || (role && item.roles.includes(role)));
   });
   protected readonly isMobile = toSignal(
     inject(BreakpointObserver)
@@ -79,7 +104,7 @@ export class Shell {
 
   protected resetData(): void {
     if (confirm('ล้างข้อมูลทั้งหมดและกลับไปใช้ข้อมูลตัวอย่างเริ่มต้น?')) {
-      this.mock.reset();
+      this.mock?.reset();
       location.reload();
     }
   }

@@ -1,0 +1,304 @@
+import type { Request, Response } from 'express';
+import * as dto from '../dtos/index.js';
+import {
+  clearSessionCookie,
+  currentUser,
+  setSessionCookie,
+} from '../middlewares/auth.middleware.js';
+import * as categories from '../services/category.service.js';
+import * as dashboard from '../services/dashboard.service.js';
+import * as deletions from '../services/deletion.service.js';
+import * as images from '../services/image.service.js';
+import * as importer from '../services/import.service.js';
+import * as lookups from '../services/lookup.service.js';
+import * as units from '../services/unit.service.js';
+import * as withdrawals from '../services/request.service.js';
+import * as materials from '../services/material.service.js';
+import * as transactions from '../services/transaction.service.js';
+import * as users from '../services/user.service.js';
+import { AppError } from '../utils/app-error.js';
+import { bangkokDate } from '../utils/date.js';
+import { ok, pageQuery, sendPage } from '../utils/http.js';
+
+// Controllers only parse input (Zod DTOs; a ZodError becomes VALIDATION_ERROR in the error
+// middleware) and shape the HTTP response. Business rules live in the services.
+
+const id = (req: Request) => String(req.params['id']);
+
+export const auth = {
+  async login(req: Request, res: Response) {
+    const user = await users.login(dto.loginSchema.parse(req.body));
+    setSessionCookie(res, user.id);
+    ok(res, user);
+  },
+  logout(_req: Request, res: Response) {
+    clearSessionCookie(res);
+    ok(res, null);
+  },
+  me(req: Request, res: Response) {
+    ok(res, currentUser(req));
+  },
+};
+
+export const user = {
+  async list(req: Request, res: Response) {
+    const q = dto.listUsersSchema.parse(req.query);
+    sendPage(res, await users.listUsers(q), q);
+  },
+  async options(_req: Request, res: Response) {
+    ok(res, await users.userOptions());
+  },
+  async create(req: Request, res: Response) {
+    ok(res, await users.createUser(dto.createUserSchema.parse(req.body)), 201);
+  },
+  async update(req: Request, res: Response) {
+    ok(res, await users.updateUser(currentUser(req), id(req), dto.updateUserSchema.parse(req.body)));
+  },
+  async resetPassword(req: Request, res: Response) {
+    await users.resetPassword(id(req), dto.resetPasswordSchema.parse(req.body).password);
+    ok(res, null);
+  },
+};
+
+export const category = {
+  async list(_req: Request, res: Response) {
+    ok(res, await categories.listCategories());
+  },
+  async create(req: Request, res: Response) {
+    ok(res, await categories.createCategory(dto.categorySchema.parse(req.body)), 201);
+  },
+  async update(req: Request, res: Response) {
+    ok(res, await categories.updateCategory(id(req), dto.categorySchema.parse(req.body)));
+  },
+};
+
+export const material = {
+  async list(req: Request, res: Response) {
+    const q = dto.listMaterialsSchema.parse(req.query);
+    sendPage(res, await materials.listMaterials(q), q);
+  },
+  async get(req: Request, res: Response) {
+    ok(res, await materials.getMaterial(id(req)));
+  },
+  async create(req: Request, res: Response) {
+    ok(res, await materials.createMaterial(dto.createMaterialSchema.parse(req.body)), 201);
+  },
+  async nextSku(req: Request, res: Response) {
+    ok(res, await materials.previewSku(dto.nextSkuSchema.parse(req.query).categoryId));
+  },
+  async update(req: Request, res: Response) {
+    ok(res, await materials.updateMaterial(id(req), dto.updateMaterialSchema.parse(req.body)));
+  },
+  async deletionPreview(req: Request, res: Response) {
+    ok(res, await deletions.deletionPreview(id(req)));
+  },
+  /** D20: the URL carries ?v=<imageUpdatedAt>, so a cached copy never goes stale. */
+  async image(req: Request, res: Response) {
+    const img = await images.getImage(id(req));
+    res.type('image/jpeg').set('Cache-Control', 'private, max-age=31536000, immutable').send(Buffer.from(img.data));
+  },
+  async putImage(req: Request, res: Response) {
+    const body = Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : new Uint8Array();
+    ok(res, await images.saveImage(currentUser(req), id(req), body));
+  },
+  async removeImage(req: Request, res: Response) {
+    await images.removeImage(id(req));
+    ok(res, null);
+  },
+  async remove(req: Request, res: Response) {
+    ok(res, await deletions.deleteMaterial(currentUser(req), id(req), dto.deleteMaterialSchema.parse(req.body)));
+  },
+};
+
+export const deletionLogs = {
+  async list(req: Request, res: Response) {
+    const q = pageQuery.parse(req.query);
+    sendPage(res, await deletions.listDeletionLogs(q), q);
+  },
+  async get(req: Request, res: Response) {
+    ok(res, await deletions.getDeletionLog(id(req)));
+  },
+  async restore(req: Request, res: Response) {
+    ok(res, await deletions.restoreDeletion(currentUser(req), id(req), dto.restoreDeletionSchema.parse(req.body).reason));
+  },
+};
+
+export const inventory = {
+  async create(req: Request, res: Response) {
+    const input = dto.createTransactionSchema.parse(req.body);
+    ok(res, await transactions.createTransaction(currentUser(req), input), 201);
+  },
+  async get(req: Request, res: Response) {
+    ok(res, await transactions.getTransaction(currentUser(req), id(req)));
+  },
+  async document(req: Request, res: Response) {
+    ok(res, await withdrawals.withdrawalDocument(currentUser(req), id(req)));
+  },
+  async reverse(req: Request, res: Response) {
+    const { note } = dto.reverseTransactionSchema.parse(req.body);
+    ok(res, await transactions.reverseTransaction(currentUser(req), id(req), note), 201);
+  },
+  async returnable(req: Request, res: Response) {
+    ok(res, await transactions.returnable(id(req)));
+  },
+  async returnItems(req: Request, res: Response) {
+    const input = dto.returnSchema.parse(req.body);
+    ok(res, await transactions.returnTransaction(currentUser(req), id(req), input), 201);
+  },
+  async fillDepartments(req: Request, res: Response) {
+    const input = dto.fillDepartmentsSchema.parse(req.body);
+    ok(res, await transactions.fillDepartments(currentUser(req), id(req), input));
+  },
+  async history(req: Request, res: Response) {
+    const q = dto.historySchema.parse(req.query);
+    sendPage(res, await transactions.history(currentUser(req), q), q);
+  },
+};
+
+/** Withdrawal requests (D17). */
+export const requests = {
+  async create(req: Request, res: Response) {
+    ok(res, await withdrawals.createRequest(currentUser(req), dto.createRequestSchema.parse(req.body)), 201);
+  },
+  async list(req: Request, res: Response) {
+    const q = dto.listRequestsSchema.parse(req.query);
+    sendPage(res, await withdrawals.listRequests(currentUser(req), q), q);
+  },
+  async get(req: Request, res: Response) {
+    ok(res, await withdrawals.getRequest(currentUser(req), id(req)));
+  },
+  async cancel(req: Request, res: Response) {
+    ok(res, await withdrawals.cancelRequest(currentUser(req), id(req)));
+  },
+  async approve(req: Request, res: Response) {
+    ok(res, await withdrawals.approveRequest(currentUser(req), id(req), dto.approveRequestSchema.parse(req.body)));
+  },
+  async reject(req: Request, res: Response) {
+    const { reason } = dto.rejectRequestSchema.parse(req.body);
+    ok(res, await withdrawals.rejectRequest(currentUser(req), id(req), reason));
+  },
+};
+
+export const unit = {
+  async listForMaterial(req: Request, res: Response) {
+    const q = dto.listUnitsSchema.parse(req.query);
+    sendPage(res, await units.listUnits(q, id(req)), q);
+  },
+  async search(req: Request, res: Response) {
+    const q = dto.listUnitsSchema.parse(req.query);
+    sendPage(res, await units.listUnits(q), q);
+  },
+  async update(req: Request, res: Response) {
+    ok(res, await units.updateSerial(id(req), dto.updateUnitSchema.parse(req.body).serialNumber));
+  },
+  async move(req: Request, res: Response) {
+    ok(res, await units.moveUnits(currentUser(req), dto.moveUnitsSchema.parse(req.body)), 201);
+  },
+  async moves(req: Request, res: Response) {
+    const q = dto.listMovesSchema.parse(req.query);
+    sendPage(res, await units.listMoves(q), q);
+  },
+};
+
+export const lookup = {
+  async all(_req: Request, res: Response) {
+    ok(res, await lookups.getLookups());
+  },
+  async createDepartment(req: Request, res: Response) {
+    ok(res, await lookups.createDepartment(dto.departmentSchema.parse(req.body)), 201);
+  },
+  async updateDepartment(req: Request, res: Response) {
+    ok(res, await lookups.updateDepartment(id(req), dto.departmentSchema.parse(req.body)));
+  },
+  async createBuilding(req: Request, res: Response) {
+    ok(res, await lookups.createBuilding(dto.lookupSchema.parse(req.body)), 201);
+  },
+  async updateBuilding(req: Request, res: Response) {
+    ok(res, await lookups.updateBuilding(id(req), dto.lookupSchema.parse(req.body)));
+  },
+  async createStorageLocation(req: Request, res: Response) {
+    ok(res, await lookups.createStorageLocation(dto.lookupSchema.parse(req.body)), 201);
+  },
+  async updateStorageLocation(req: Request, res: Response) {
+    ok(res, await lookups.updateStorageLocation(id(req), dto.lookupSchema.parse(req.body)));
+  },
+  async deleteDepartment(req: Request, res: Response) {
+    await lookups.deleteDepartment(id(req));
+    ok(res, null);
+  },
+  async deleteBuilding(req: Request, res: Response) {
+    await lookups.deleteBuilding(id(req));
+    ok(res, null);
+  },
+  async deleteStorageLocation(req: Request, res: Response) {
+    await lookups.deleteStorageLocation(id(req));
+    ok(res, null);
+  },
+};
+
+/** The upload arrives as the raw request body (express.raw on these routes). */
+function uploadedFile(req: Request): Buffer {
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'กรุณาเลือกไฟล์ Excel');
+  }
+  return req.body;
+}
+
+export const imports = {
+  async previewInitial(req: Request, res: Response) {
+    ok(res, await importer.previewInitialImport(currentUser(req), uploadedFile(req)));
+  },
+  async commitInitial(req: Request, res: Response) {
+    ok(res, await importer.commitInitialImport(currentUser(req), dto.commitInitialImportSchema.parse(req.body)), 201);
+  },
+  async previewReceipt(req: Request, res: Response) {
+    ok(res, await importer.previewReceiptImport(currentUser(req), uploadedFile(req)));
+  },
+  async commitReceipt(req: Request, res: Response) {
+    ok(res, await importer.commitReceiptImport(currentUser(req), dto.commitReceiptImportSchema.parse(req.body)), 201);
+  },
+  async template(_req: Request, res: Response) {
+    res
+      .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .attachment('receipt-template.xlsx')
+      .send(await importer.receiptTemplate());
+  },
+};
+
+export const dashboards = {
+  async summary(_req: Request, res: Response) {
+    ok(res, await dashboard.summary());
+  },
+  async reorder(_req: Request, res: Response) {
+    ok(res, await dashboard.reorderSuggestions());
+  },
+  async topWithdrawn(req: Request, res: Response) {
+    ok(res, await dashboard.topWithdrawn(dto.topWithdrawnSchema.parse(req.query)));
+  },
+  async unused(req: Request, res: Response) {
+    ok(res, await dashboard.unused(dto.daysSchema.parse(req.query).days));
+  },
+  async procurement(_req: Request, res: Response) {
+    ok(res, await dashboard.procurement());
+  },
+  async monthlyWithdrawals(_req: Request, res: Response) {
+    ok(res, await dashboard.monthlyWithdrawals());
+  },
+  async byDepartment(req: Request, res: Response) {
+    ok(res, await dashboard.byDepartment(dto.daysSchema.parse(req.query).days));
+  },
+  async byLocation(_req: Request, res: Response) {
+    ok(res, await dashboard.byLocation());
+  },
+  /** `:id` = "none" for stock with no location. */
+  async locationMaterials(req: Request, res: Response) {
+    const id = String(req.params['id']);
+    ok(res, await dashboard.locationMaterials(id === 'none' ? null : id));
+  },
+  async exportXlsx(_req: Request, res: Response) {
+    res
+      .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .attachment(`dashboard-${bangkokDate()}.xlsx`)
+      .send(await dashboard.exportWorkbook());
+  },
+};

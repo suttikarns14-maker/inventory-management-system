@@ -18,6 +18,14 @@ export const routes: Routes = [
     loadComponent: () => import('./features/errors/forbidden-page').then((m) => m.ForbiddenPage),
   },
   {
+    // Printable withdrawal form, outside the shell so only the sheet prints (D17).
+    path: 'inventory/transactions/:id/document',
+    title: 'ใบเบิกวัสดุ',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/inventory/withdrawal-document-page').then((m) => m.WithdrawalDocumentPage),
+  },
+  {
     path: '',
     component: Shell,
     canActivate: [authGuard],
@@ -51,10 +59,52 @@ export const routes: Routes = [
           import('./features/materials/material-form-page').then((m) => m.MaterialFormPage),
       },
       {
-        path: 'inventory/transactions',
-        title: 'รับเข้า / เบิกจ่าย',
+        path: 'materials/:id',
+        title: 'รายละเอียดวัสดุ',
         loadComponent: () =>
-          import('./features/inventory/transaction-form-page').then((m) => m.TransactionFormPage),
+          import('./features/materials/material-detail-page').then((m) => m.MaterialDetailPage),
+      },
+      {
+        path: 'units',
+        title: 'ค้นหา Serial Number',
+        data: { roles: ['ADMIN', 'STAFF'] },
+        loadComponent: () => import('./features/inventory/units-page').then((m) => m.UnitsPage),
+      },
+      {
+        path: 'units/moves',
+        title: 'ประวัติการย้าย',
+        data: { roles: ['ADMIN', 'STAFF'] },
+        loadComponent: () => import('./features/inventory/move-history-page').then((m) => m.MoveHistoryPage),
+      },
+      {
+        path: 'cart',
+        title: 'ตะกร้าเบิกวัสดุ',
+        loadComponent: () => import('./features/inventory/cart-page').then((m) => m.CartPage),
+      },
+      {
+        path: 'inventory/receive',
+        title: 'รับเข้าวัสดุ',
+        data: { roles: ['ADMIN', 'STAFF'] },
+        loadComponent: () => import('./features/inventory/receive-page').then((m) => m.ReceivePage),
+      },
+      {
+        // D21: the old combined page; bookmarks land on its replacement.
+        path: 'inventory/transactions',
+        pathMatch: 'full',
+        redirectTo: () => (inject(AuthService).hasRole('ADMIN', 'STAFF') ? '/inventory/receive' : '/materials'),
+      },
+      {
+        path: 'inventory/requests',
+        title: 'คำขอเบิก',
+        loadComponent: () =>
+          import('./features/inventory/request-list-page').then((m) => m.RequestListPage),
+      },
+      {
+        path: 'inventory/requests/:id/approve',
+        title: 'อนุมัติคำขอเบิก',
+        data: { roles: ['ADMIN', 'STAFF'] },
+        loadComponent: () =>
+          import('./features/inventory/request-approve-page').then((m) => m.RequestApprovePage),
       },
       {
         path: 'inventory/history',
@@ -74,6 +124,25 @@ export const routes: Routes = [
         data: { roles: ['ADMIN'] },
         loadComponent: () =>
           import('./features/settings/categories-page').then((m) => m.CategoriesPage),
+      },
+      {
+        path: 'settings/lookups',
+        title: 'ข้อมูลอ้างอิง',
+        data: { roles: ['ADMIN'] },
+        loadComponent: () => import('./features/settings/lookups-page').then((m) => m.LookupsPage),
+      },
+      {
+        path: 'settings/import',
+        title: 'นำเข้าข้อมูล',
+        data: { roles: ['ADMIN'] },
+        loadComponent: () => import('./features/settings/import-page').then((m) => m.ImportPage),
+      },
+      {
+        path: 'settings/deletion-logs',
+        title: 'ประวัติการลบ',
+        data: { roles: ['ADMIN'] },
+        loadComponent: () =>
+          import('./features/settings/deletion-logs-page').then((m) => m.DeletionLogsPage),
       },
       { path: '', pathMatch: 'full', redirectTo: () => homeFor(inject(AuthService).role()) },
     ],

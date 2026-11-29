@@ -1,0 +1,393 @@
+// Data model: spec §3. Extra constraints Prisma cannot express (CHECKs, lower(username) index)
+// live in the migration SQL.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  STAFF
+  USER
+}
+
+enum TransactionType {
+  IN
+  OUT
+}
+
+/// Spec v2.2 D9: total count only, or one row per serial number.
+enum TrackingType {
+  QUANTITY
+  SERIAL
+}
+
+enum UnitStatus {
+  IN_STOCK
+  ISSUED
+  /// Came from a receipt that was later reversed.
+  VOID
+}
+
+/// MAIN can be the requesting or the using department; SUB only the using one (D11).
+enum DepartmentKind {
+  MAIN
+  SUB
+}
+
+model User {
+  id                String              @id @default(uuid())
+  /// Login name. Unique case-insensitively via the users_username_lower_key index.
+  username          String              @unique
+  passwordHash      String              @map("password_hash")
+  fullName          String              @map("full_name")
+  role              Role                @default(USER)
+  isActive          Boolean             @default(true) @map("is_active")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  stockTransactions StockTransaction[]
+  requests          StockTransaction[]  @relation("Requester")
+  createdRequests   WithdrawalRequest[] @relation("RequestCreatedBy")
+  requestedRequests WithdrawalRequest[] @relation("RequestRequester")
+  decidedRequests   WithdrawalRequest[] @relation("RequestDecidedBy")
+  deletionLogs      DeletionLog[]
+  deletionRestores  DeletionRestore[]
+  materialImages    MaterialImage[]
+  unitMoves         UnitMove[]
+
+  @@map("users")
+}
+
+model Category {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  description String?
+  /// D23: SKU prefix (CON-001 -> CON); new materials get the next number of it.
+  codePrefix  String?    @unique @map("code_prefix")
+  materials   Material[]
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("categories")
+}
+
+model Material {
+  id                String                  @id @default(uuid())
+  code              String                  @unique
+  name              String
+  categoryId        String                  @map("category_id")
+  category          Category                @relation(fields: [categoryId], references: [id])
+  unit              String
+  currentQuantity   Int                     @default(0) @map("current_quantity")
+  minStock          Int                     @default(0) @map("min_stock")
+  brand             String?
+  model             String?
+  trackingType      TrackingType            @default(QUANTITY) @map("tracking_type")
+  storageLocationId String?                 @map("storage_location_id")
+  storageLocation   StorageLocation?        @relation(fields: [storageLocationId], references: [id])
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  transactionItems  StockTransactionItem[]
+  units             MaterialUnit[]
+  requestItems      WithdrawalRequestItem[]
+  image             MaterialImage?
+
+  @@index([categoryId])
+  @@map("materials")
+}
+
+model StockTransaction {
+  id           String                 @id @default(uuid())
+  type         TransactionType
+  referenceNo  String                 @unique @map("reference_no")
+  createdById  String                 @map("created_by_id")
+  createdBy    User                   @relation(fields: [createdById], references: [id])
+  note         String?
+  reversalOfId String?                @unique @map("reversal_of_id")
+  reversalOf   StockTransaction?      @relation("Reversal", fields: [reversalOfId], references: [id])
+  reversedBy   StockTransaction?      @relation("Reversal")
+  /// D18: an IN that takes back items of this earlier OUT (partial and repeated returns allowed).
+  returnOfId   String?                @map("return_of_id")
+  returnOf     StockTransaction?      @relation("Return", fields: [returnOfId], references: [id])
+  returns      StockTransaction[]     @relation("Return")
+  createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  items        StockTransactionItem[]
+  units        TransactionUnit[]
+  request      WithdrawalRequest?
+  unitMoves    UnitMove[]
+
+  // Receipt (IN)
+  fiscalYear  Int?    @map("fiscal_year") /// Thai fiscal year (B.E.), e.g. 2568
+  projectName String? @map("project_name") /// procurement project (TOR)
+
+  // Withdrawal (OUT). Departments are nullable only for imported history that could not be matched.
+  requesterId            String?     @map("requester_id")
+  requester              User?       @relation("Requester", fields: [requesterId], references: [id])
+  /// Always stored, so history keeps the name even if the user is renamed or was typed by staff.
+  requesterName          String      @map("requester_name")
+  requestingDepartmentId String?     @map("requesting_department_id")
+  requestingDepartment   Department? @relation("RequestingDepartment", fields: [requestingDepartmentId], references: [id])
+  usingDepartmentId      String?     @map("using_department_id")
+  usingDepartment        Department? @relation("UsingDepartment", fields: [usingDepartmentId], references: [id])
+  buildingId             String?     @map("building_id")
+  building               Building?   @relation(fields: [buildingId], references: [id])
+  floor                  String?
+  /// "ระบบงานที่ใช้"
+  purpose                String?
+
+  @@index([type, createdAt])
+  @@index([createdById])
+  @@index([returnOfId])
+  @@map("stock_transactions")
+}
+
+model StockTransactionItem {
+  id            String           @id @default(uuid())
+  transactionId String           @map("transaction_id")
+  transaction   StockTransaction @relation(fields: [transactionId], references: [id])
+  materialId    String           @map("material_id")
+  material      Material         @relation(fields: [materialId], references: [id])
+  quantity      Int
+  unitPrice     Decimal?         @map("unit_price") @db.Decimal(10, 2)
+
+  @@unique([transactionId, materialId])
+  @@index([materialId])
+  @@map("stock_transaction_items")
+}
+
+model ReferenceCounter {
+  /// YYYYMMDD in Asia/Bangkok
+  date      String @id
+  lastValue Int    @map("last_value")
+
+  @@map("reference_counters")
+}
+
+model Department {
+  id                 String              @id @default(uuid())
+  name               String              @unique
+  kind               DepartmentKind
+  isActive           Boolean             @default(true) @map("is_active")
+  /// Usual place of a using department; pre-fills building/floor on a withdrawal.
+  buildingId         String?             @map("building_id")
+  building           Building?           @relation(fields: [buildingId], references: [id])
+  floor              String?
+  requesting         StockTransaction[]  @relation("RequestingDepartment")
+  using              StockTransaction[]  @relation("UsingDepartment")
+  requestingRequests WithdrawalRequest[] @relation("RequestRequestingDepartment")
+  usingRequests      WithdrawalRequest[] @relation("RequestUsingDepartment")
+
+  @@map("departments")
+}
+
+model Building {
+  id           String              @id @default(uuid())
+  name         String              @unique
+  isActive     Boolean             @default(true) @map("is_active")
+  transactions StockTransaction[]
+  requests     WithdrawalRequest[]
+  departments  Department[]
+
+  @@map("buildings")
+}
+
+model StorageLocation {
+  id        String         @id @default(uuid())
+  name      String         @unique
+  isActive  Boolean        @default(true) @map("is_active")
+  materials Material[]
+  units     MaterialUnit[]
+  movesTo   UnitMove[]
+  movesFrom UnitMoveItem[]
+
+  @@map("storage_locations")
+}
+
+/// One physical item of a SERIAL material. For those materials currentQuantity always equals
+/// the number of IN_STOCK units (kept in sync inside the same DB transaction).
+model MaterialUnit {
+  id                String            @id @default(uuid())
+  materialId        String            @map("material_id")
+  material          Material          @relation(fields: [materialId], references: [id])
+  /// Unique case-insensitively via the material_units_serial_lower_key index.
+  serialNumber      String            @map("serial_number")
+  /// Placeholder created by the import (…-TEMP-SN-NN); an admin replaces it with the real one.
+  isTempSerial      Boolean           @default(false) @map("is_temp_serial")
+  status            UnitStatus        @default(IN_STOCK)
+  storageLocationId String?           @map("storage_location_id")
+  storageLocation   StorageLocation?  @relation(fields: [storageLocationId], references: [id])
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  movements         TransactionUnit[]
+  moves             UnitMoveItem[]
+
+  @@index([materialId, status])
+  @@index([isTempSerial])
+  @@map("material_units")
+}
+
+/// Which units moved in which transaction.
+model TransactionUnit {
+  transactionId String           @map("transaction_id")
+  transaction   StockTransaction @relation(fields: [transactionId], references: [id])
+  unitId        String           @map("unit_id")
+  unit          MaterialUnit     @relation(fields: [unitId], references: [id])
+  /// Per-unit note, e.g. the device it was installed in ("VJRNB0300").
+  remark        String?
+
+  @@id([transactionId, unitId])
+  @@index([unitId])
+  @@map("transaction_units")
+}
+
+/// D17: every withdrawal starts as a signed request; STAFF/ADMIN (not the requester) approve it.
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+/// Approval moves stock through applyTransaction and links the OUT transaction here.
+model WithdrawalRequest {
+  id                     String                  @id @default(uuid())
+  /// REQ-YYYYMMDD-NNN
+  requestNo              String                  @unique @map("request_no")
+  status                 RequestStatus           @default(PENDING)
+  createdById            String                  @map("created_by_id")
+  createdBy              User                    @relation("RequestCreatedBy", fields: [createdById], references: [id])
+  requesterId            String?                 @map("requester_id")
+  requester              User?                   @relation("RequestRequester", fields: [requesterId], references: [id])
+  requesterName          String                  @map("requester_name")
+  requestingDepartmentId String                  @map("requesting_department_id")
+  requestingDepartment   Department              @relation("RequestRequestingDepartment", fields: [requestingDepartmentId], references: [id])
+  usingDepartmentId      String                  @map("using_department_id")
+  usingDepartment        Department              @relation("RequestUsingDepartment", fields: [usingDepartmentId], references: [id])
+  buildingId             String?                 @map("building_id")
+  building               Building?               @relation(fields: [buildingId], references: [id])
+  floor                  String?
+  purpose                String?
+  note                   String?
+  /// PNG data URL
+  requesterSignature     String                  @map("requester_signature")
+  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedById            String?                 @map("decided_by_id")
+  decidedBy              User?                   @relation("RequestDecidedBy", fields: [decidedById], references: [id])
+  decidedAt              DateTime?               @map("decided_at") @db.Timestamptz(3)
+  rejectReason           String?                 @map("reject_reason")
+  /// PNG data URL
+  approverSignature      String?                 @map("approver_signature")
+  transactionId          String?                 @unique @map("transaction_id")
+  transaction            StockTransaction?       @relation(fields: [transactionId], references: [id])
+  items                  WithdrawalRequestItem[]
+
+  @@index([status, createdAt])
+  @@index([createdById])
+  @@index([requesterId])
+  @@map("withdrawal_requests")
+}
+
+model WithdrawalRequestItem {
+  id               String            @id @default(uuid())
+  requestId        String            @map("request_id")
+  request          WithdrawalRequest @relation(fields: [requestId], references: [id])
+  materialId       String            @map("material_id")
+  material         Material          @relation(fields: [materialId], references: [id])
+  quantity         Int
+  approvedQuantity Int?              @map("approved_quantity")
+
+  @@unique([requestId, materialId])
+  @@index([materialId])
+  @@map("withdrawal_request_items")
+}
+
+/// D19: an ADMIN deleted a (test) material with its own transactions and requests. Rows are never
+/// updated or deleted (a DB trigger refuses it); snapshot holds every deleted row for audit or restore.
+model DeletionLog {
+  id           String           @id @default(uuid())
+  materialCode String           @map("material_code")
+  materialName String           @map("material_name")
+  reason       String
+  unitCount    Int              @map("unit_count")
+  referenceNos String[]         @map("reference_nos")
+  requestNos   String[]         @map("request_nos")
+  snapshot     Json
+  deletedById  String           @map("deleted_by_id")
+  deletedBy    User             @relation(fields: [deletedById], references: [id])
+  deletedAt    DateTime         @default(now()) @map("deleted_at") @db.Timestamptz(3)
+  restore      DeletionRestore?
+
+  @@index([deletedAt])
+  @@map("deletion_logs")
+}
+
+/// D19: an ADMIN put a deleted material back from its log snapshot. Append-only, one per log.
+model DeletionRestore {
+  id           String      @id @default(uuid())
+  logId        String      @unique @map("log_id")
+  log          DeletionLog @relation(fields: [logId], references: [id])
+  reason       String
+  restoredById String      @map("restored_by_id")
+  restoredBy   User        @relation(fields: [restoredById], references: [id])
+  restoredAt   DateTime    @default(now()) @map("restored_at") @db.Timestamptz(3)
+
+  @@map("deletion_restores")
+}
+
+/// D20: one photo per material (800x800 JPEG shrunk in the browser). Separate table so material queries never load the bytes.
+model MaterialImage {
+  materialId  String   @id @map("material_id")
+  material    Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  data        Bytes
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedById String   @map("updated_by_id")
+  updatedBy   User     @relation(fields: [updatedById], references: [id])
+
+  @@map("material_images")
+}
+
+enum MoveSource {
+  MOVE
+  RETURN
+}
+
+/// D23: a unit changed storage room. Append-only: never edited or deleted (except with D19).
+model UnitMove {
+  id                  String            @id @default(uuid())
+  /// MOV-YYYYMMDD-NNN from ReferenceCounter key MOV-YYYYMMDD
+  moveNo              String            @unique @map("move_no")
+  toStorageLocationId String            @map("to_storage_location_id")
+  toStorageLocation   StorageLocation   @relation(fields: [toStorageLocationId], references: [id])
+  movedById           String            @map("moved_by_id")
+  movedBy             User              @relation(fields: [movedById], references: [id])
+  note                String?
+  source              MoveSource        @default(MOVE)
+  /// RETURN: the return (IN) that put the units in this room
+  returnTransactionId String?           @map("return_transaction_id")
+  returnTransaction   StockTransaction? @relation(fields: [returnTransactionId], references: [id])
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  items               UnitMoveItem[]
+
+  @@index([createdAt])
+  @@map("unit_moves")
+}
+
+model UnitMoveItem {
+  moveId                String           @map("move_id")
+  move                  UnitMove         @relation(fields: [moveId], references: [id])
+  unitId                String           @map("unit_id")
+  unit                  MaterialUnit     @relation(fields: [unitId], references: [id])
+  fromStorageLocationId String?          @map("from_storage_location_id")
+  fromStorageLocation   StorageLocation? @relation(fields: [fromStorageLocationId], references: [id])
+
+  @@id([moveId, unitId])
+  @@index([unitId])
+  @@map("unit_move_items")
+}

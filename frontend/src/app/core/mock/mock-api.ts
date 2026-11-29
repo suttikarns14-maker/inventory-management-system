@@ -1,6 +1,6 @@
 import { ErrorCode, FieldError, PageMeta } from '../../shared/models/api';
-import { Role, User } from '../../shared/models/user';
-import { Category, Material, MaterialStatus } from '../../shared/models/material';
+import { Role, User, USERNAME_PATTERN } from '../../shared/models/user';
+import { Category, Material } from '../../shared/models/material';
 import { StockTransaction, TransactionType } from '../../shared/models/transaction';
 import {
   DashboardSummary,
@@ -9,7 +9,8 @@ import {
   UnusedMaterial,
 } from '../../shared/models/dashboard';
 import { bangkokDate, bangkokDayStart, DAY_MS } from '../../shared/utils/date';
-import { MaterialRow, MockStore, TransactionRow, UserRow } from './mock-db';
+import { FLOORS } from '../../shared/models/lookup';
+import { DepartmentRow, LookupRow, MaterialRow, MaterialStatus, MockStore, TransactionRow, UserRow } from './mock-db';
 
 // In-browser stand-in for the Part 2 back-end. It follows spec §4 (routes, roles, error codes,
 // response envelope) so the Angular app cannot tell the difference. Business logic here only
@@ -31,6 +32,8 @@ export interface MockResponse {
 export const USAGE_WINDOW_DAYS = 90;
 export const ALERT_DAYS = 14;
 export const COVERAGE_DAYS = 30;
+/** Same as the back-end's IMPORT_DEFAULT_MIN_STOCK (decision D13). */
+const IMPORT_DEFAULT_MIN_STOCK = 5;
 
 class MockError extends Error {
   constructor(
@@ -132,6 +135,20 @@ export class MockApi {
     r('POST', '/inventory/transactions/:id/reverse', (c, [id]) => this.reverse(c, id));
     r('GET', '/inventory/history', (c) => this.history(c));
 
+    r('GET', '/users/options', (c) => (this.auth(c, 'ADMIN', 'STAFF'), ok(this.db.users.filter((u) => u.isActive).map(({ id, username, fullName }) => ({ id, username, fullName })))));
+    r('GET', '/lookups', (c) => (this.auth(c), ok({ departments: this.db.departments, buildings: this.db.buildings, storageLocations: this.db.storageLocations, floors: FLOORS })));
+    r('POST', '/lookups/:kind', (c, [kind]) => this.saveLookup(c, kind!));
+    r('PUT', '/lookups/:kind/:id', (c, [kind, id]) => this.saveLookup(c, kind!, id));
+    // ponytail: serial numbers and Excel import need the real back-end.
+    r('GET', '/materials/:id/units', (c) => (this.auth(c), paged([], c.req.query)));
+    r('GET', '/units', (c) => (this.auth(c, 'ADMIN', 'STAFF'), paged([], c.req.query)));
+    for (const path of ['/import/initial/preview', '/import/initial/commit', '/import/receipt/preview', '/import/receipt/commit', '/import/receipt/template']) {
+      r(path.endsWith('template') ? 'GET' : 'POST', path, (c) => {
+        this.auth(c, 'ADMIN');
+        throw new MockError(400, 'VALIDATION_ERROR', 'การนำเข้าจาก Excel ต้องใช้กับ back-end จริง (ปิดโหมดข้อมูลจำลอง)');
+      });
+    }
+
     r('GET', '/dashboard/summary', (c) => this.summary(c));
     r('GET', '/dashboard/reorder-suggestions', (c) => (this.auth(c, 'ADMIN', 'STAFF'), ok(this.reorder())));
     r('GET', '/dashboard/top-withdrawn', (c) => this.topWithdrawn(c));
@@ -182,12 +199,12 @@ export class MockApi {
 
   private login(c: Ctx): MockResponse {
     const v = new Validator(c.body);
-    const email = v.str('email', 'อีเมล');
+    const username = v.str('username', 'ชื่อผู้ใช้');
     const password = v.str('password', 'รหัสผ่าน');
     v.check();
-    const user = this.db.users.find((u) => u.email.toLowerCase() === email!.toLowerCase());
+    const user = this.findByUsername(username!);
     if (!user || user.password !== password) {
-      throw new MockError(401, 'INVALID_CREDENTIALS', 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+      throw new MockError(401, 'INVALID_CREDENTIALS', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
     }
     if (!user.isActive) throw new MockError(403, 'USER_INACTIVE', 'บัญชีนี้ถูกปิดการใช้งาน');
     this.store.session = user.id;
@@ -201,6 +218,11 @@ export class MockApi {
 
   // ---- users ----
 
+  /** Usernames are unique case-insensitively ("Admin" and "admin" are the same account). */
+  private findByUsername(username: string): UserRow | undefined {
+    return this.db.users.find((u) => u.username.toLowerCase() === username.toLowerCase());
+  }
+
   private toUser({ password: _, ...user }: UserRow): User {
     return user;
   }
@@ -212,7 +234,7 @@ export class MockApi {
     const role = q.get('role');
     const isActive = q.get('isActive');
     const users = this.db.users
-      .filter((u) => !search || u.email.toLowerCase().includes(search) || u.fullName.toLowerCase().includes(search))
+      .filter((u) => !search || u.username.toLowerCase().includes(search) || u.fullName.toLowerCase().includes(search))
       .filter((u) => !role || u.role === role)
       .filter((u) => isActive === null || String(u.isActive) === isActive)
       .sort((a, b) => a.fullName.localeCompare(b.fullName, 'th'))
@@ -223,19 +245,23 @@ export class MockApi {
   private createUser(c: Ctx): MockResponse {
     this.auth(c, 'ADMIN');
     const v = new Validator(c.body);
-    const email = v.str('email', 'อีเมล');
-    if (email && !/^\S+@\S+\.\S+$/.test(email)) v.errors.push({ field: 'email', message: 'รูปแบบอีเมลไม่ถูกต้อง' });
+    const username = v.str('username', 'ชื่อผู้ใช้', { max: 50 });
+    if (username && !USERNAME_PATTERN.test(username)) {
+      v.errors.push({ field: 'username', message: 'ใช้ได้เฉพาะ A-Z, 0-9 และ . _ - ความยาว 3-50 ตัวอักษร' });
+    }
     const fullName = v.str('fullName', 'ชื่อ-นามสกุล');
     const role = v.oneOf('role', 'สิทธิ์', ['ADMIN', 'STAFF', 'USER'] as const);
     const password = this.password(v);
     v.check();
-    if (this.db.users.some((u) => u.email.toLowerCase() === email!.toLowerCase())) {
-      throw new MockError(409, 'DUPLICATE_CODE', 'อีเมลนี้ถูกใช้แล้ว', [{ field: 'email', message: 'อีเมลนี้ถูกใช้แล้ว' }]);
+    if (this.findByUsername(username!)) {
+      throw new MockError(409, 'DUPLICATE_CODE', 'ชื่อผู้ใช้นี้ถูกใช้แล้ว', [
+        { field: 'username', message: 'ชื่อผู้ใช้นี้ถูกใช้แล้ว' },
+      ]);
     }
     const now = new Date().toISOString();
     const user: UserRow = {
       id: crypto.randomUUID(),
-      email: email!,
+      username: username!,
       password,
       fullName: fullName!,
       role,
@@ -283,7 +309,8 @@ export class MockApi {
 
   private listCategories(c: Ctx): MockResponse {
     this.auth(c);
-    return ok([...this.db.categories].sort((a, b) => a.name.localeCompare(b.name, 'th')) satisfies Category[]);
+    // Mock frozen since 2026-10-14: no SKU prefixes (D23 needs the real back-end).
+    return ok([...this.db.categories].sort((a, b) => a.name.localeCompare(b.name, 'th')).map((x) => ({ ...x, codePrefix: null })) satisfies Category[]);
   }
 
   private saveCategory(c: Ctx, id?: string): MockResponse {
@@ -314,7 +341,14 @@ export class MockApi {
 
   private toMaterial(m: MaterialRow): Material {
     const category = this.db.categories.find((c) => c.id === m.categoryId)!;
-    return { ...m, category: { id: category.id, name: category.name } };
+    const loc = this.db.storageLocations.find((l) => l.id === m.storageLocationId);
+    return {
+      ...m,
+      category: { id: category.id, name: category.name },
+      storageLocation: loc ? { id: loc.id, name: loc.name } : null,
+      pendingQuantity: 0, // mock is frozen (no requests)
+      imageUpdatedAt: null, // nor photos (D20)
+    };
   }
 
   private listMaterials(c: Ctx): MockResponse {
@@ -333,7 +367,9 @@ export class MockApi {
       .filter((m) => m.status === status)
       .filter((m) => !categoryId || m.categoryId === categoryId)
       .filter((m) => !lowStock || m.currentQuantity <= m.minStock)
-      .filter((m) => !search || m.code.toLowerCase().includes(search) || m.name.toLowerCase().includes(search))
+      .filter((m) => !q.get('storageLocationId') || m.storageLocationId === q.get('storageLocationId'))
+      .filter((m) => !q.get('trackingType') || m.trackingType === q.get('trackingType'))
+      .filter((m) => !search || [m.code, m.name, m.brand ?? '', m.model ?? ''].some((x) => x.toLowerCase().includes(search)))
       .sort((a, b) => {
         const x = a[sortBy];
         const y = b[sortBy];
@@ -350,19 +386,37 @@ export class MockApi {
     const code = v.str('code', 'รหัสวัสดุ', { max: 50 });
     const name = v.str('name', 'ชื่อวัสดุ');
     const unit = v.str('unit', 'หน่วยนับ', { max: 30 });
-    const location = v.str('location', 'ตำแหน่งจัดเก็บ', { required: false, max: 50 });
+    const brand = v.str('brand', 'ยี่ห้อ', { required: false, max: 100 });
+    const model = v.str('model', 'รุ่น', { required: false, max: 100 });
+    const storageLocationId = v.str('storageLocationId', 'สถานที่เก็บ', { required: false });
+    // ponytail: the mock has no serial units; SERIAL materials need the real back-end.
+    if (c.body['trackingType'] === 'SERIAL') {
+      v.errors.push({ field: 'trackingType', message: 'โหมดข้อมูลจำลองรองรับเฉพาะแบบยอดรวม (รายชิ้นต้องใช้ back-end จริง)' });
+    }
     const minStock = v.int('minStock', 'จุดสั่งซื้อ', 0);
     const categoryId = v.str('categoryId', 'หมวดหมู่');
     if (categoryId && !this.db.categories.some((x) => x.id === categoryId)) {
       v.errors.push({ field: 'categoryId', message: 'ไม่พบหมวดหมู่ที่เลือก' });
     }
-    const status = existing ? v.oneOf('status', 'สถานะ', ['ACTIVE', 'INACTIVE'] as const) : 'ACTIVE';
+    const status = existing?.status ?? 'ACTIVE';
     v.check();
     if (this.db.materials.some((m) => m.id !== id && m.code.toLowerCase() === code!.toLowerCase())) {
       throw new MockError(409, 'DUPLICATE_CODE', 'รหัสวัสดุนี้มีอยู่แล้ว', [{ field: 'code', message: 'รหัสวัสดุนี้มีอยู่แล้ว' }]);
     }
     const now = new Date().toISOString();
-    const fields = { code: code!, name: name!, unit: unit!, location, minStock, categoryId: categoryId!, status, updatedAt: now };
+    const fields = {
+      code: code!,
+      name: name!,
+      brand,
+      model,
+      unit: unit!,
+      storageLocationId,
+      trackingType: 'QUANTITY' as const,
+      minStock,
+      categoryId: categoryId!,
+      status,
+      updatedAt: now,
+    };
     if (existing) {
       Object.assign(existing, fields); // currentQuantity is deliberately untouched
       return ok(this.toMaterial(existing));
@@ -385,12 +439,28 @@ export class MockApi {
       note: t.note,
       reversalOf: ref(this.db.transactions.find((x) => x.id === t.reversalOfId)),
       reversedBy: ref(this.db.transactions.find((x) => x.reversalOfId === t.id)),
+      returnOf: null, // mock frozen: no returns (D18)
+      returns: [],
       createdAt: t.createdAt,
+      fiscalYear: t.fiscalYear,
+      projectName: t.projectName,
+      requesterName: t.requesterName,
+      requester: t.requesterId ? { id: t.requesterId, fullName: this.db.users.find((u) => u.id === t.requesterId)?.fullName ?? t.requesterName } : null,
+      requestingDepartment: this.refOf(this.db.departments, t.requestingDepartmentId),
+      usingDepartment: this.refOf(this.db.departments, t.usingDepartmentId),
+      building: this.refOf(this.db.buildings, t.buildingId),
+      floor: t.floor,
+      purpose: t.purpose,
       items: t.items.map((i) => {
         const m = this.material(i.materialId);
-        return { ...i, material: { id: m.id, code: m.code, name: m.name, unit: m.unit } };
+        return { ...i, units: [], material: { id: m.id, code: m.code, name: m.name, unit: m.unit, trackingType: m.trackingType } };
       }),
     };
+  }
+
+  private refOf(rows: LookupRow[], id: string | null) {
+    const row = id ? rows.find((r) => r.id === id) : undefined;
+    return row ? { id: row.id, name: row.name } : null;
   }
 
   private createTransaction(c: Ctx): MockResponse {
@@ -418,7 +488,48 @@ export class MockApi {
     }
     v.check();
     if (type === 'IN' && user.role === 'USER') throw new MockError(403, 'FORBIDDEN', 'ไม่มีสิทธิ์บันทึกรับเข้า');
-    return ok(this.toTransaction(this.applyTransaction(user, type, note, items, null)), 201);
+    const header = type === 'IN' ? this.receiptHeader(user, c.body) : this.withdrawalHeader(user, c.body);
+    return ok(this.toTransaction(this.applyTransaction(user, type, note, items, null, header)), 201);
+  }
+
+  private receiptHeader(user: UserRow, body: Body): Partial<TransactionRow> {
+    const fy = body['fiscalYear'];
+    const project = body['projectName'];
+    return {
+      fiscalYear: typeof fy === 'number' ? fy : null,
+      projectName: typeof project === 'string' && project.trim() ? project.trim() : null,
+      requesterName: user.fullName,
+    };
+  }
+
+  /** Spec v2.2 D10/D11/Q2: same rules as the back-end. */
+  private withdrawalHeader(user: UserRow, body: Body): Partial<TransactionRow> {
+    const v = new Validator(body);
+    let requesterId: string | null = user.id;
+    let requesterName = user.fullName;
+    if (user.role !== 'USER') {
+      const picked = this.db.users.find((u) => u.id === body['requesterId'] && u.isActive);
+      const typed = typeof body['requesterName'] === 'string' ? body['requesterName'].trim() : '';
+      if (picked) ({ id: requesterId, fullName: requesterName } = picked);
+      else if (typed) [requesterId, requesterName] = [null, typed];
+      else v.errors.push({ field: 'requesterName', message: 'กรุณาระบุผู้เบิก' });
+    }
+    const dept = (field: string) => this.db.departments.find((d) => d.id === body[field] && d.isActive);
+    const requesting = dept('requestingDepartmentId');
+    const using = dept('usingDepartmentId');
+    if (!requesting || requesting.kind !== 'MAIN') v.errors.push({ field: 'requestingDepartmentId', message: 'กรุณาเลือกหน่วยงานที่เบิก (หน่วยงานหลัก)' });
+    if (!using) v.errors.push({ field: 'usingDepartmentId', message: 'กรุณาเลือกหน่วยงานที่ใช้' });
+    v.check();
+    const text = (k: string) => (typeof body[k] === 'string' && (body[k] as string).trim()) || null;
+    return {
+      requesterId,
+      requesterName,
+      requestingDepartmentId: requesting!.id,
+      usingDepartmentId: using!.id,
+      buildingId: this.db.buildings.some((b) => b.id === body['buildingId']) ? (body['buildingId'] as string) : null,
+      floor: text('floor'),
+      purpose: text('purpose'),
+    };
   }
 
   /** Validates stock, then applies all lines at once (the mock is synchronous, so this is atomic). */
@@ -428,10 +539,10 @@ export class MockApi {
     note: string | null,
     items: { materialId: string; quantity: number; unitPrice?: number }[],
     reversalOfId: string | null,
+    header: Partial<TransactionRow> = {},
   ): TransactionRow {
     const materials = items.map((i) => this.material(i.materialId));
     for (const [i, m] of materials.entries()) {
-      if (m.status !== 'ACTIVE') throw new MockError(400, 'MATERIAL_INACTIVE', `วัสดุ "${m.name}" ถูกปิดใช้งาน`);
       if (type === 'OUT' && m.currentQuantity < items[i].quantity) {
         throw new MockError(
           400,
@@ -448,6 +559,16 @@ export class MockApi {
     const day = bangkokDate(now).replaceAll('-', '');
     this.db.counters[day] = (this.db.counters[day] ?? 0) + 1;
     const txn: TransactionRow = {
+      fiscalYear: null,
+      projectName: null,
+      requesterId: user.id,
+      requesterName: user.fullName,
+      requestingDepartmentId: null,
+      usingDepartmentId: null,
+      buildingId: null,
+      floor: null,
+      purpose: null,
+      ...header,
       id: crypto.randomUUID(),
       type,
       referenceNo: `TXN-${day}-${String(this.db.counters[day]).padStart(3, '0')}`,
@@ -469,7 +590,9 @@ export class MockApi {
   private visibleTransaction(c: Ctx, id: string): TransactionRow {
     const user = this.auth(c);
     const t = this.find(this.db.transactions, id, 'ไม่พบรายการ');
-    if (user.role === 'USER' && t.createdById !== user.id) throw new MockError(404, 'NOT_FOUND', 'ไม่พบรายการ');
+    if (user.role === 'USER' && t.createdById !== user.id && t.requesterId !== user.id) {
+      throw new MockError(404, 'NOT_FOUND', 'ไม่พบรายการ');
+    }
     return t;
   }
 
@@ -505,7 +628,10 @@ export class MockApi {
     const toMs = to ? bangkokDayStart(to) + DAY_MS : Infinity;
     const type = q.get('type');
     const materialId = q.get('materialId');
-    const createdById = user.role === 'USER' ? user.id : q.get('createdById');
+    const createdById = user.role === 'USER' ? null : q.get('createdById');
+    const requestingId = q.get('requestingDepartmentId');
+    const usingId = q.get('usingDepartmentId');
+    const serial = q.get('serial');
     const items = this.db.transactions
       .filter((t) => {
         const at = Date.parse(t.createdAt);
@@ -514,6 +640,10 @@ export class MockApi {
       .filter((t) => !type || t.type === type)
       .filter((t) => !materialId || t.items.some((i) => i.materialId === materialId))
       .filter((t) => !createdById || t.createdById === createdById)
+      .filter((t) => user.role !== 'USER' || t.createdById === user.id || t.requesterId === user.id)
+      .filter((t) => !requestingId || t.requestingDepartmentId === requestingId)
+      .filter((t) => !usingId || t.usingDepartmentId === usingId)
+      .filter(() => !serial) // the mock has no serial units
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return paged(items, q, (t) => this.toTransaction(t));
   }
@@ -536,6 +666,20 @@ export class MockApi {
     return last;
   }
 
+  /** Latest unit price per material from non-reversed IN lines that have one. */
+  private latestPrices(): Map<string, number> {
+    const reversed = new Set(this.db.transactions.map((t) => t.reversalOfId).filter(Boolean));
+    const latest = new Map<string, { at: string; price: number }>();
+    for (const t of this.db.transactions) {
+      if (t.type !== 'IN' || t.reversalOfId || reversed.has(t.id)) continue;
+      for (const i of t.items) {
+        if (i.unitPrice === null || (latest.get(i.materialId)?.at ?? '') > t.createdAt) continue;
+        latest.set(i.materialId, { at: t.createdAt, price: Number(i.unitPrice) });
+      }
+    }
+    return new Map([...latest].map(([id, p]) => [id, p.price]));
+  }
+
   private activeMaterials(): MaterialRow[] {
     return this.db.materials.filter((m) => m.status === 'ACTIVE');
   }
@@ -545,12 +689,32 @@ export class MockApi {
     const active = this.activeMaterials();
     const lastOut = this.lastOutByMaterial();
     const monthStart = bangkokDayStart(`${bangkokDate().slice(0, 7)}-01`);
+    const prices = this.latestPrices();
+    const valueByCategory = this.db.categories
+      .map((cat) => ({
+        id: cat.id,
+        name: cat.name,
+        value: active
+          .filter((m) => m.categoryId === cat.id)
+          .reduce((sum, m) => sum + m.currentQuantity * (prices.get(m.id) ?? 0), 0),
+      }))
+      .filter((cat) => active.some((m) => m.categoryId === cat.id))
+      .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
     const data: DashboardSummary = {
-      activeMaterials: active.length,
+      totalMaterials: active.length,
       reorderCount: this.reorder().length,
       outOfStockCount: active.filter((m) => m.currentQuantity === 0).length,
       neverWithdrawnCount: active.filter((m) => !lastOut.has(m.id)).length,
       withdrawalsThisMonth: this.realWithdrawals().filter((t) => Date.parse(t.createdAt) >= monthStart).length,
+      stockValue: valueByCategory.reduce((sum, cat) => sum + cat.value, 0),
+      unpricedCount: active.filter((m) => m.currentQuantity > 0 && !prices.has(m.id)).length,
+      valueByCategory,
+      dataQuality: {
+        tempSerials: 0, // the mock has no serial units
+        defaultMinStock: active.filter((m) => m.minStock === IMPORT_DEFAULT_MIN_STOCK).length,
+        missingDepartments: this.realWithdrawals().filter((t) => !t.requestingDepartmentId || !t.usingDepartmentId).length,
+        noImage: 0, // mock has no images (frozen since 2026-10-14)
+      },
     };
     return ok(data);
   }
@@ -570,6 +734,8 @@ export class MockApi {
           id: m.id,
           code: m.code,
           name: m.name,
+          brand: m.brand,
+          model: m.model,
           unit: m.unit,
           currentQuantity: m.currentQuantity,
           minStock: m.minStock,
@@ -604,7 +770,7 @@ export class MockApi {
       for (const i of t.items) {
         const m = active.get(i.materialId);
         if (!m) continue;
-        const s = stats.get(m.id) ?? { id: m.id, code: m.code, name: m.name, unit: m.unit, totalQuantity: 0, withdrawalCount: 0 };
+        const s = stats.get(m.id) ?? { id: m.id, code: m.code, name: m.name, brand: m.brand, model: m.model, unit: m.unit, totalQuantity: 0, withdrawalCount: 0 };
         s.totalQuantity += i.quantity;
         s.withdrawalCount += 1;
         stats.set(m.id, s);
@@ -619,19 +785,54 @@ export class MockApi {
     const days = c.req.query.get('days');
     const cutoff = days ? new Date(Date.now() - Number(days) * DAY_MS).toISOString() : null;
     const lastOut = this.lastOutByMaterial();
+    const prices = this.latestPrices();
     const data: UnusedMaterial[] = this.activeMaterials()
       .map((m) => ({
         id: m.id,
         code: m.code,
         name: m.name,
+        brand: m.brand,
+        model: m.model,
         unit: m.unit,
         currentQuantity: m.currentQuantity,
         createdAt: m.createdAt,
         lastOutAt: lastOut.get(m.id) ?? null,
+        unitPrice: prices.get(m.id) ?? null,
+        value: m.currentQuantity * (prices.get(m.id) ?? 0),
       }))
       .filter((m) => m.lastOutAt === null || (cutoff !== null && m.lastOutAt < cutoff))
-      .sort((a, b) => (a.lastOutAt ?? '').localeCompare(b.lastOutAt ?? '') || b.currentQuantity - a.currentQuantity);
+      .sort(
+        (a, b) =>
+          b.value - a.value ||
+          (a.lastOutAt ?? '').localeCompare(b.lastOutAt ?? '') ||
+          b.currentQuantity - a.currentQuantity,
+      );
     return ok(data);
+  }
+
+  // ---- lookups ----
+
+  private saveLookup(c: Ctx, kind: string, id?: string): MockResponse {
+    this.auth(c, 'ADMIN');
+    const rows: LookupRow[] =
+      kind === 'departments' ? this.db.departments : kind === 'buildings' ? this.db.buildings : kind === 'storage-locations' ? this.db.storageLocations : [];
+    if (!['departments', 'buildings', 'storage-locations'].includes(kind)) throw new MockError(404, 'NOT_FOUND', 'ไม่พบ API ที่เรียก');
+    const v = new Validator(c.body);
+    const name = v.str('name', 'ชื่อ');
+    const departmentKind = kind === 'departments' ? v.oneOf('kind', 'ประเภทหน่วยงาน', ['MAIN', 'SUB'] as const) : undefined;
+    v.check();
+    if (rows.some((r) => r.id !== id && r.name.toLowerCase() === name!.toLowerCase())) {
+      throw new MockError(409, 'DUPLICATE_CODE', 'ชื่อนี้มีอยู่แล้ว', [{ field: 'name', message: 'ชื่อนี้มีอยู่แล้ว' }]);
+    }
+    const fields = { name: name!, isActive: c.body['isActive'] !== false, ...(departmentKind && { kind: departmentKind }) };
+    if (id) {
+      const row = this.find(rows, id, 'ไม่พบข้อมูล');
+      Object.assign(row, fields);
+      return ok(row);
+    }
+    const row = { id: crypto.randomUUID(), ...fields } as DepartmentRow;
+    rows.push(row);
+    return ok(row, 201);
   }
 
   // ---- helpers ----

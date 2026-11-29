@@ -2,15 +2,17 @@
 
 ระบบฐานข้อมูลคลังวัสดุ (Inventory Management System): เว็บสำหรับจัดการข้อมูลวัสดุ บันทึกรับเข้า/เบิกจ่าย และแจ้งเตือนสต็อกต่ำ
 
-**สเปกหลัก: [docs/implementation-spec-v2.1.md](docs/implementation-spec-v2.1.md)** (ใช้แทน v2.0.0 และปรับตาม User Stories แล้ว) ผลการตรวจสเปกเดิมอยู่ที่ [docs/spec-review.md](docs/spec-review.md) ถ้าสเปกกับไฟล์นี้ขัดกัน ให้ถามผู้ใช้ก่อน
+**สเปกหลัก: [docs/implementation-spec-v2.1.md](docs/implementation-spec-v2.1.md)** (ใช้แทน v2.0.0 และปรับตาม User Stories แล้ว) + **[docs/spec-v2.2-it-inventory.md](docs/spec-v2.2-it-inventory.md)** (ข้อมูลคลัง IT จริง: S/N, หน่วยงาน, import Excel) ผลการตรวจสเปกเดิมอยู่ที่ [docs/spec-review.md](docs/spec-review.md) ถ้าสเปกกับไฟล์นี้ขัดกัน ให้ถามผู้ใช้ก่อน
 
 ## Status
 
 ความคืบหน้าและเรื่องที่รอยืนยันอยู่ที่ [docs/status.md](docs/status.md) ทำงานข้อไหนเสร็จแล้วให้อัปเดตไฟล์นั้นด้วย
 
-`frontend/` (Angular 22, zoneless) ทำครบทุกหน้าแล้ว และรันด้วย mock API (`USE_MOCK_API` ใน `src/app/core/mock/mock-backend.ts`) ส่วน `backend/` ยังมีแค่โครงโฟลเดอร์ (Part 2)
+**เริ่ม session ใหม่:** อ่าน [docs/handoff.md](docs/handoff.md) ก่อน (งานที่ค้าง, วิธีทำงานที่ผู้ใช้ต้องการ, ข้อควรรู้เรื่องเครื่องนี้) และอัปเดตไฟล์นั้นตอนจบ session
 
-**API contract:** รูปแบบ response ของแต่ละ entity อยู่ใน `frontend/src/app/shared/models/` back-end ต้องตอบให้ตรงกัน ถ้าต้องเปลี่ยน ให้แก้ model, mock และสเปกพร้อมกัน
+`frontend/` (Angular 22, zoneless) และ `backend/` (Express 5 + Prisma 7 + PostgreSQL) ทำครบแล้วและต่อกันจริง โค้ด mock API (`USE_MOCK_API` ใน `src/app/core/mock/mock-backend.ts`) **เลิกอัปเดตแล้วตั้งแต่ 2026-10-14** งานใหม่ทำที่ BE จริงอย่างเดียว ไม่ต้องแก้ mock
+
+**API contract:** รูปแบบ response ของแต่ละ entity อยู่ใน `frontend/src/app/shared/models/` back-end ต้องตอบให้ตรงกัน ถ้าต้องเปลี่ยน ให้แก้ model และสเปกพร้อมกัน
 
 ## Architecture
 
@@ -18,7 +20,7 @@ Decoupled front-end / back-end คุยกันผ่าน REST (JSON) ที
 
 ```
 frontend/   Angular + TypeScript, standalone components, Signals, Reactive Forms, Angular Material
-backend/    Node.js 24 + TypeScript, Express 5, Prisma, Zod, JWT (HttpOnly cookie), bcryptjs
+backend/    Node.js 24 + TypeScript (ESM), Express 5, Prisma 7 (driver adapter pg, client generated ใน src/generated/), Zod 4, JWT (HttpOnly cookie), bcryptjs
             PostgreSQL 16 รันผ่าน Docker (docker-compose)
 docs/       spec v2.1 และ spec review
 ```
@@ -39,13 +41,13 @@ docs/       spec v2.1 และ spec review
 Layered architecture: `routes → middlewares → controllers → services → Prisma`
 - controllers รับ request และ map response เท่านั้น ไม่มี business logic
 - services เก็บ business logic และ DB transaction ทั้งหมด
-- `dtos/` ใช้ Zod schema ตรวจ input ผ่าน `validate.middleware.ts`
+- controllers ตรวจ input ด้วย Zod schema ใน `dtos/index.ts` (`schema.parse(req.body)`) และ `ZodError` จะถูกแปลงเป็น `VALIDATION_ERROR` พร้อม `details[].field` (เช่น `items.0.quantity`) ใน error middleware
 - error ให้ throw `AppError(status, code, message)` (`utils/app-error.ts`) แล้วให้ `error.middleware.ts` แปลงเป็น response (รายการ code อยู่ในสเปก §4.2)
 - Prisma schema อยู่ที่ `backend/prisma/schema.prisma`
 
 ## Domain model
 
-`User` (role: ADMIN | STAFF | USER, `isActive`), `Category`, `Material` (code unique, `currentQuantity`, `minStock`, `location`, `status` enum ACTIVE/INACTIVE), `StockTransaction` (type IN/OUT, `referenceNo` unique เช่น `TXN-20260927-001`, `reversalOfId` ใช้ยกเลิกรายการ), `StockTransactionItem` (quantity, `unitPrice` Decimal(10,2) ใช้เฉพาะ IN), `ReferenceCounter` (ตัวนับเลขอ้างอิงรายวัน) ดู schema เต็มในสเปก §3
+`User` (`username` ใช้ login ไม่ใช่ email · ไม่สนตัวพิมพ์เล็กใหญ่ · role: ADMIN | STAFF | USER, `isActive`), `Department` (MAIN/SUB, อาคาร/ชั้นประจำใช้เติมตอนเบิก), `Building`, `StorageLocation` (หน่วยงาน/อาคาร/สถานที่: ลบได้เฉพาะที่ไม่เคยถูกใช้ ไม่งั้นปิดใช้งาน D22), `MaterialUnit` (S/N ของวัสดุ `SERIAL`, status IN_STOCK/ISSUED/VOID, `isTempSerial`, `storageLocationId` = ห้องที่ชิ้นอยู่จริง D23), `UnitMove` + `UnitMoveItem` (D23: ย้ายชิ้นไปห้องอื่น เลขที่ `MOV-YYYYMMDD-NNN`, `source` MOVE/RETURN, ห้องต้นทางต่อชิ้น · append-only), `TransactionUnit` (S/N ไหนอยู่ในรายการไหน + remark), `Category` (`codePrefix` = รหัสขึ้นต้น SKU D23), `Material` (`code` = **SKU** unique · สร้างใหม่ระบบรันเลข `<prefix>-NNN` จากหมวด · วัสดุใหม่เป็น `SERIAL` เสมอ ชิ้นที่ไม่มี S/N ได้ TEMP, `currentQuantity`, `minStock`, `storageLocationId` = ที่เก็บประจำ ใช้เป็นค่าเริ่มต้นตอนรับเข้า · ไม่มีสถานะเปิด/ปิดใช้งาน (D16)), `StockTransaction` (type IN/OUT, `referenceNo` unique เช่น `TXN-20260927-001`, `reversalOfId` ใช้ยกเลิกรายการ, `returnOfId` รายการรับคืนชี้ใบเบิกเดิม D18), `StockTransactionItem` (quantity, `unitPrice` Decimal(10,2) ใช้เฉพาะ IN), `ReferenceCounter` (ตัวนับเลขอ้างอิงรายวัน, คำขอใช้ key `REQ-YYYYMMDD`), `WithdrawalRequest` (คำขอเบิก D17: status PENDING/APPROVED/REJECTED/CANCELLED, ลายเซ็นผู้เบิก/ผู้อนุมัติเป็น PNG data URL, `transactionId` ของรายการ OUT ที่อนุมัติแล้ว) + `WithdrawalRequestItem` (`quantity`, `approvedQuantity`), `DeletionLog` (D19: ผู้ลบ, เหตุผล, เลขที่ที่ถูกลบ, `snapshot` JSON · append-only), `DeletionRestore` (กู้คืนจาก log: ผู้กู้, เหตุผล · 1 ต่อ log), `MaterialImage` (D20: รูปวัสดุ 1 ต่อ 1, JPEG 800×800 ที่เบราว์เซอร์ย่อแล้ว เก็บ bytea · response วัสดุส่งแค่ `imageUpdatedAt`) ดู schema เต็มในสเปก §3
 
 ## Roles
 
@@ -55,8 +57,13 @@ Layered architecture: `routes → middlewares → controllers → services → P
 | เพิ่มวัสดุ | ✅ | ✅ | ❌ |
 | แก้ไขวัสดุ / หมวดหมู่ / ผู้ใช้ | ✅ | ❌ | ❌ |
 | รับเข้า (IN) | ✅ | ✅ | ❌ |
-| เบิกจ่าย (OUT) | ✅ | ✅ | ✅ |
+| ขอเบิก (ตะกร้า + เซ็น, D21) | ✅ | ✅ | ✅ |
+| อนุมัติคำขอเบิก (ไม่ใช่ของตัวเอง) | ✅ | ✅ | ❌ |
+| รับคืน (D18) | ✅ | ✅ | ❌ |
+| ย้ายที่เก็บ / ดูประวัติการย้าย (D23) | ✅ | ✅ | ❌ |
 | ยกเลิกรายการ | ✅ | ❌ | ❌ |
+| ลบวัสดุทดสอบ / ดูประวัติการลบ / กู้คืน (D19) | ✅ | ❌ | ❌ |
+| ใส่ / เปลี่ยน / ลบรูปวัสดุ (D20) | ✅ | ✅ | ❌ |
 | ดูประวัติ | ทั้งหมด | ทั้งหมด | ของตัวเอง |
 | Dashboard | ✅ | ✅ | ❌ |
 
@@ -80,13 +87,19 @@ DB ใช้ snake_case (`@map`) ส่วนโค้ดใช้ camelCase
 - ห้ามแก้ `currentQuantity` ตรงๆ ผ่าน `PUT /materials/:id` ยอดต้องเปลี่ยนผ่าน transaction เท่านั้นเพื่อให้มีประวัติ
 - **OUT ต้องหักแบบมีเงื่อนไข** (`updateMany where currentQuantity >= qty` แล้วเช็ก `count`) ห้ามอ่านยอดก่อนแล้วค่อย `increment` เพราะเกิด race condition ได้ และ DB มี `CHECK (current_quantity >= 0)` เป็นด่านสุดท้าย
 - `quantity` ต้องเป็นจำนวนเต็มบวก และห้ามมีวัสดุซ้ำในรายการเดียว
-- **ห้ามลบหรือแก้รายการรับ-จ่ายเดิม** ให้แก้ด้วยรายการกลับ (reversal) โดย ADMIN เท่านั้น
-- วัสดุ `INACTIVE` ทำรายการไม่ได้ และไม่นับใน dashboard ส่วน dashboard ไม่นับรายการที่ถูกยกเลิกแล้ว
+- **ห้ามลบหรือแก้รายการรับ-จ่ายเดิม** ให้แก้ด้วยรายการกลับ (reversal) โดย ADMIN เท่านั้น · ข้อยกเว้น (D19): ADMIN ลบวัสดุทดสอบพร้อมรายการ/คำขอที่มีแค่วัสดุนั้น (`DELETE /materials/:id`) ต้องเขียน `deletion_logs` พร้อมสำเนาใน `$transaction` เดียวกัน และ log ห้ามแก้/ลบ · กู้คืนจาก log ได้ครั้งเดียว (`POST /deletion-logs/:id/restore`, บันทึกใน `deletion_restores`) · ข้อยกเว้น (D14): ADMIN เติมหน่วยงานที่เบิก/ที่ใช้ของรายการเบิกได้ **เฉพาะช่องที่ยังว่าง** (`PATCH /inventory/transactions/:id/departments`) ไม่กระทบยอดสต็อก
+- dashboard ไม่นับรายการที่ถูกยกเลิกแล้ว · วัสดุไม่มีการปิดใช้งาน (D16: เลิกใช้ ACTIVE/INACTIVE ตั้งแต่ 2026-10-26)
 - ผู้ใช้ห้ามลบ ใช้ `isActive = false` แทน
+- **วัสดุ `SERIAL`:** `currentQuantity` = จำนวน `MaterialUnit` ที่ `IN_STOCK` เสมอ อัปเดตใน DB transaction เดียวกัน · เปลี่ยนสถานะชิ้นแบบมีเงื่อนไข (`updateMany where status = ...` แล้วเช็ก `count`) · S/N ไม่ซ้ำแบบไม่สนตัวพิมพ์ (`DUPLICATE_SERIAL`) · เปลี่ยน `trackingType` ไม่ได้หลังมีรายการ
+- **เบิก = คำขอ + อนุมัติ (D17):** ผู้เบิกเซ็นส่งคำขอ (`/inventory/requests`) ยังไม่ตัดสต็อก · STAFF/ADMIN ที่ไม่ใช่ผู้ส่งและไม่ใช่ผู้เบิกอนุมัติพร้อมเซ็น · เปลี่ยนสถานะแบบมีเงื่อนไข (`updateMany where status = PENDING`) และ `applyTransaction(..., tx)` ใน `$transaction` เดียวกัน ถ้าสต็อกไม่พอคำขอยังรออยู่ · `POST /inventory/transactions` รับเฉพาะ IN · หน้าเว็บ (D21): หยิบวัสดุใส่ตะกร้าจากหน้ารายละเอียดวัสดุ แล้วส่งที่ `/cart` (ตะกร้าอยู่ใน memory ล้างเมื่อปิด/รีเฟรช/เปลี่ยนผู้ใช้) · รับเข้าที่ `/inventory/receive` (ADMIN/STAFF, เลือกจากการ์ดรูป)
+- **รับคืน (D18):** STAFF/ADMIN บันทึก `IN` ที่มี `returnOfId` ผ่าน `applyTransaction(..., tx)` หลังล็อกแถวใบเบิกเดิม (`FOR UPDATE`) · ยอดคืนรวมห้ามเกินที่เบิก, S/N ต้องอยู่ในใบเบิกนั้นและยังไม่คืน · ใบเบิกที่มีรับคืนห้ามยกเลิก (409 `HAS_RETURNS`) · ยกเลิกรับคืนแล้ว S/N กลับเป็น ISSUED · Dashboard ใช้ยอดสุทธิ (`NET_QTY`)
+- **เบิก (OUT):** ต้องมีหน่วยงานที่เบิกและหน่วยงานที่ใช้ (ทั้งสองช่องเลือกได้ทั้ง MAIN และ SUB ตั้งแต่ 2026-10-25) · USER เป็นผู้เบิกเอง ส่วน ADMIN/STAFF เลือกผู้ใช้หรือพิมพ์ชื่อ (`requesterName` เก็บเสมอ)
+- **ย้ายที่เก็บ (D23):** ผู้ใช้ติ๊กเลือกชิ้นเองเสมอ (ระบบไม่หยิบให้) · เฉพาะชิ้น `IN_STOCK` ล็อกแถว (`FOR UPDATE`) แล้วย้ายทั้งชุดหรือไม่เลย · ทุกครั้งที่ชิ้นเปลี่ยนห้องต้องมีแถวใน `unit_moves` (รวมรับคืนที่เลือกห้องใหม่) · การย้ายไม่แตะ `currentQuantity`
+- **Import:** นำเข้าครั้งแรกได้เฉพาะตอนระบบยังไม่มีวัสดุ · ของซื้อใหม่นำเข้าผ่านหน้ารับเข้า (ADMIN) ซึ่งใช้ `applyTransaction` ตัวเดียวกับหน้าเว็บ
 
 ## Pending decisions (ต้องถามผู้ใช้ก่อนเขียนส่วนที่เกี่ยวข้อง)
 
-ดูสเปก §10: เหลือแค่ S1 (Admin คนแรกและหมวดหมู่ตั้งต้น ใช้ใน Part 2) · จำนวนเป็นจำนวนเต็มเสมอ (D5) · ADMIN แก้ `code` วัสดุได้ถ้าไม่ซ้ำ (D6)
+ดู `docs/status.md` §1 · Admin คนแรก username `Admin` รหัสผ่านอยู่ใน `backend/.env` เท่านั้น ห้ามใส่ในโค้ดหรือเอกสาร (S1) · seed สร้างแค่ Admin ส่วนหมวดหมู่/หน่วยงาน/อาคาร/สถานที่มาจาก import · `docs/IT_Inventory.xlsx` เป็นข้อมูลจริง ห้ามใช้ใน test อัตโนมัติ (test สร้างไฟล์ตัวอย่างเอง) · จำนวนเป็นจำนวนเต็มเสมอ (D5) · ADMIN แก้ SKU (`code`) วัสดุได้ถ้าไม่ซ้ำ (D6) · หน้าจอเรียก `code` ว่า "SKU" เสมอ (ไม่ใช่ S/N)
 
 **ลำดับงาน:** Part 1 = Angular FE ที่รันด้วย mock API (interceptor ตอบตามสเปก §4.3 ห้ามคิดรูปแบบ API ขึ้นเอง) ส่วน Part 2 = BE จริงแล้วปิด mock รายละเอียดอยู่ใน `docs/status.md`
 
@@ -101,9 +114,15 @@ Secrets อยู่ใน `.env` เท่านั้น ห้าม commit `
 ## Commands
 
 Frontend (รันใน `frontend/`):
-- `npm start`: dev server ที่ http://localhost:4200 (บัญชีทดสอบ `admin@` / `staff@` / `user@example.com` รหัสผ่าน `password123`)
+- `npm start`: dev server ที่ http://localhost:4200 (ในโหมด mock มีบัญชีทดสอบ username `admin` / `staff` / `user` รหัสผ่าน `password123`)
 - `npm run build`: production build
-- `npm test -- --watch=false`: Vitest (ตอนนี้มี test ของ mock API)
+- `npm test -- --watch=false`: Vitest (test ของ mock API)
+- mock ไม่รองรับวัสดุ `SERIAL` และ import (ตอบ 400 ให้ใช้ back-end จริง)
 - ไฟล์ component ใช้รูปแบบ Angular 20+ (`login-page.ts` คลาส `LoginPage` ไม่มี suffix `.component`)
 
-Backend: _ยังไม่มี (Part 2)_
+Backend (รันใน `backend/`, ต้องเปิด Docker Desktop):
+- `npm run db:up`: เปิด PostgreSQL · `npm run dev`: API ที่ http://localhost:3000/api/v1
+- `npm test`: Vitest + Supertest กับ DB แยก `inventory_test` (ห้ามชี้ test ไปที่ DB จริง)
+- `npm run typecheck`, `npm run db:migrate`, `npm run db:seed`, `npm run db:studio`
+- วันเวลาทุกคอลัมน์เป็น `timestamptz` (container ตั้ง timezone เป็นเวลาไทย) ถ้าเพิ่มคอลัมน์ DateTime ใหม่ต้องใส่ `@db.Timestamptz(3)`
+- `prisma migrate reset` ต้องได้รับอนุญาตจากผู้ใช้ก่อนเสมอ

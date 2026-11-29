@@ -24,6 +24,7 @@
 | สร้างรายการสำเร็จ | 200 OK | 201 Created | m6 |
 | Secrets | hardcode ใน compose | `.env` (§9) | C7 |
 | Frontend | React / Next.js / Vite + TanStack Query + Zustand | **Angular** + Signals + Reactive Forms + Angular Material (§8) | M1 |
+| Login | email + password | **username** (ข้อความธรรมดา ไม่ต้องเป็น email) + password (§2, §3) | D8 |
 | Token | localStorage หรือ cookie | **HttpOnly cookie** + origin เดียวผ่าน proxy (§7) | C6, M12 |
 
 ---
@@ -35,7 +36,7 @@
 | Login / Logout / ดูข้อมูลตัวเอง | ✅ | ✅ | ✅ |
 | ดูและค้นหารายการวัสดุ | ✅ | ✅ | ✅ |
 | **เพิ่ม**วัสดุ | ✅ | ✅ | ❌ |
-| **แก้ไข**วัสดุ (รวมถึงเปิด/ปิดใช้งาน) | ✅ | ❌ | ❌ |
+| **แก้ไข**วัสดุ | ✅ | ❌ | ❌ |
 | ดูหมวดหมู่ | ✅ | ✅ | ✅ |
 | เพิ่ม/แก้ไขหมวดหมู่ | ✅ | ❌ | ❌ |
 | บันทึก**รับเข้า** (IN) | ✅ | ✅ | ❌ |
@@ -58,13 +59,16 @@
 ### Epic 0: การเข้าสู่ระบบและผู้ใช้งาน
 
 **🆕 US-0.1 เข้าสู่ระบบ / ออกจากระบบ** (ทุก role)
-- Login ด้วย email + password ถ้าผิดตอบ 401 `INVALID_CREDENTIALS` โดยไม่บอกว่าผิดที่ email หรือรหัสผ่าน
+- Login ด้วย **username** + password โดย username ไม่ต้องเป็น email (เช่น `Admin`) และตัวพิมพ์เล็กใหญ่ไม่มีผล ส่วนรหัสผ่านต้องตรงทุกตัว
+- ถ้าผิดตอบ 401 `INVALID_CREDENTIALS` โดยไม่บอกว่าผิดที่ username หรือรหัสผ่าน
 - บัญชีที่ถูกปิด (`isActive = false`) login ไม่ได้ ตอบ 403 `USER_INACTIVE`
 - จำกัดการ login ผิดไว้ที่ 5 ครั้ง / 15 นาที / IP
 - Token หมดอายุหรือไม่ถูกต้อง ให้กลับไปหน้า `/login` เข้าหน้าที่ไม่มีสิทธิ์ ให้ไปหน้า `/403`
 
 **🆕 US-0.2 จัดการบัญชีผู้ใช้** (ADMIN) ที่หน้า `/settings/users`
 - ดูรายชื่อ, เพิ่มผู้ใช้, แก้ชื่อหรือ role, ปิด/เปิดใช้งาน และตั้งรหัสผ่านใหม่
+- **username:** 3-50 ตัวอักษร ใช้ได้เฉพาะ `A-Z a-z 0-9 . _ -` ห้ามซ้ำกัน (ไม่สนตัวพิมพ์เล็กใหญ่) และ**เปลี่ยนภายหลังไม่ได้**
+- **รหัสผ่าน:** อย่างน้อย 8 ตัวอักษร
 - **ไม่มีการลบผู้ใช้** เพราะประวัติรับ-จ่ายต้องอ้างถึงผู้ทำรายการได้เสมอ
 - ADMIN ห้ามลด role หรือปิดบัญชีของตัวเอง เพื่อกันไม่ให้ระบบเหลือแต่คนที่ไม่มี ADMIN
 - Admin คนแรกสร้างจาก seed script
@@ -74,7 +78,7 @@
 **✏️ US-1.1 เพิ่มและจัดการรายการวัสดุ**
 - **ทุก role:** ดู ค้นหา (จาก `code` และ `name` ไม่สนตัวพิมพ์เล็กใหญ่) กรองตามหมวดหมู่หรือสต็อกต่ำ เรียงลำดับ และแบ่งหน้า
 - **ADMIN, STAFF:** เพิ่มวัสดุได้ `code` ห้ามซ้ำ ถ้าซ้ำตอบ 409 `DUPLICATE_CODE`
-- **ADMIN:** แก้ไขวัสดุ และเปิด/ปิดใช้งาน (`ACTIVE` / `INACTIVE`) ได้
+- **ADMIN:** แก้ไขวัสดุได้ · **ไม่มีการปิดใช้งานวัสดุแล้ว** (D16 (2026-10-26) เลิกใช้ `ACTIVE` / `INACTIVE` เพราะผู้ใช้สับสน) วัสดุที่ผิดหรือซ้ำให้แก้ชื่อหรือรหัสแทน
 - **ห้าม**กำหนดหรือแก้ `currentQuantity` ในฟอร์มวัสดุ ยอดเริ่มต้นต้องบันทึกผ่านรายการรับเข้า (IN) เพื่อให้มีประวัติ
 - Validation: `code`, `name`, `unit` ห้ามว่าง, `categoryId` ต้องมีอยู่จริง, `minStock` เป็นจำนวนเต็ม `>= 0`
 - Badge **สีแดง "เตือนสต็อกต่ำ"** เมื่อ `currentQuantity <= minStock` นอกนั้นเป็นสีเขียว
@@ -87,7 +91,6 @@
 **✏️ US-2.1 รับเข้าและเบิกจ่ายพร้อมตัดสต็อกอัตโนมัติ**
 - **IN:** ADMIN, STAFF · **OUT:** ทุก role โดย USER จะเห็นเฉพาะโหมดเบิกจ่าย
 - เพิ่มวัสดุได้หลายรายการในครั้งเดียว วัสดุหนึ่งตัวมีได้บรรทัดเดียว และจำนวนต้องเป็นจำนวนเต็มบวก
-- ทำรายการกับวัสดุ `INACTIVE` ไม่ได้
 - **Front-end:** โหมด OUT ถ้าจำนวน > ยอดคงเหลือ ให้แสดงข้อความเตือนสีแดงใต้ช่อง และปิดปุ่ม "ยืนยันรายการ"
 - **Back-end:** ตรวจซ้ำเสมอ ถ้าไม่พอตอบ 400 `INSUFFICIENT_STOCK` พร้อมชื่อวัสดุ และ rollback ทั้งรายการ
 - สำเร็จแล้วแสดง toast พร้อมเลขอ้างอิง (`TXN-YYYYMMDD-NNN`) และ reset ฟอร์ม
@@ -104,11 +107,11 @@
 **✏️ US-3.1 Dashboard ช่วยตัดสินใจสั่งซื้อ** (ADMIN, STAFF)
 > **As a** ผู้บริหารคลังหรือหัวหน้างาน **I want to** เห็นว่าวัสดุตัวไหนต้องสั่งซื้อ ตัวไหนใช้มากที่สุด และตัวไหนไม่เคยถูกใช้ **So that** วางแผนสั่งซื้อได้ทันเวลาและไม่ซื้อของที่ไม่ได้ใช้มาเก็บไว้
 
-- **KPI cards:** วัสดุที่ใช้งานอยู่, ต้องสั่งซื้อ, หมดสต็อก, ไม่เคยเบิก และจำนวนครั้งที่เบิกในเดือนนี้
+- **KPI cards:** วัสดุทั้งหมด, ต้องสั่งซื้อ, หมดสต็อก, ไม่เคยเบิก และจำนวนครั้งที่เบิกในเดือนนี้
 - **ตาราง "ควรสั่งซื้อ"** เรียงตามความเร่งด่วน แสดงยอดคงเหลือ, จุดสั่งซื้อ, อัตราการใช้ต่อวัน, จำนวนวันที่เหลือโดยประมาณ และ**จำนวนแนะนำให้สั่ง** (สูตรใน §6)
 - **อันดับวัสดุที่เบิกมากที่สุด** (Top 10) เลือกช่วงเวลาได้ (30 / 90 / 365 วัน) และสลับการเรียงระหว่าง "จำนวนที่เบิก" กับ "จำนวนครั้งที่เบิก" ได้
 - **วัสดุที่ไม่เคยเบิก**: เลือกได้ระหว่าง "ไม่เคยเบิกเลย" หรือ "ไม่ได้เบิกเกิน N วัน" แสดงยอดคงค้างและวันที่เบิกล่าสุด
-- ไม่นับรายการที่ถูกยกเลิกแล้ว และไม่นับวัสดุ `INACTIVE`
+- ไม่นับรายการที่ถูกยกเลิกแล้ว
 - ~~มูลค่าคลังรวม~~: ตัดออกจากขอบเขต
 
 ---
@@ -136,14 +139,9 @@ enum TransactionType {
   OUT
 }
 
-enum MaterialStatus {
-  ACTIVE
-  INACTIVE
-}
-
 model User {
   id                String             @id @default(uuid())
-  email             String             @unique
+  username          String             @unique
   passwordHash      String             @map("password_hash")
   fullName          String             @map("full_name")
   role              Role               @default(USER)
@@ -176,7 +174,6 @@ model Material {
   currentQuantity  Int                    @default(0) @map("current_quantity")
   minStock         Int                    @default(0) @map("min_stock")
   location         String?
-  status           MaterialStatus         @default(ACTIVE)
   createdAt        DateTime               @default(now()) @map("created_at")
   updatedAt        DateTime               @updatedAt @map("updated_at")
   transactionItems StockTransactionItem[]
@@ -234,12 +231,17 @@ ALTER TABLE materials
   ADD CONSTRAINT materials_min_stock_nonneg        CHECK (min_stock >= 0);
 ALTER TABLE stock_transaction_items
   ADD CONSTRAINT items_quantity_positive CHECK (quantity > 0);
+-- username ห้ามซ้ำแบบไม่สนตัวพิมพ์เล็กใหญ่ ("Admin" = "admin")
+CREATE UNIQUE INDEX users_username_lower_key ON users (lower(username));
 ```
+
+การค้นหา user ตอน login ใช้ `where: { username: { equals: input, mode: 'insensitive' } }` และเก็บ username ตามที่พิมพ์ไว้ตอนสร้าง
 
 **หมายเหตุ**
 - `@@unique([transactionId, materialId])` กันวัสดุซ้ำในรายการเดียวระดับ DB (C3)
 - `reversalOfId @unique` ทำให้รายการหนึ่งถูกยกเลิกได้ครั้งเดียว
 - ไม่ใช้ `onDelete: Cascade` เพราะรายการรับ-จ่ายจะไม่ถูกลบ
+- ทุกคอลัมน์ `DateTime` ใช้ `@db.Timestamptz(3)` เพื่อให้การเทียบเวลาใน SQL ถูกต้องไม่ว่า server จะตั้ง timezone อะไร
 - `unitPrice` เป็น optional ใช้บันทึกราคาตอนรับเข้าไว้อ้างอิงเท่านั้น ไม่ได้ใช้ใน Dashboard และไม่บันทึกในรายการ OUT
 - Prisma แปลง `Decimal` เป็น **string** ใน JSON ดังนั้นต้องกำหนด type ฝั่ง front-end ให้ตรงกัน
 
@@ -249,7 +251,9 @@ ALTER TABLE stock_transaction_items
 
 ### 4.1 โครงสร้าง (Layered)
 
-**Libraries:** `express` (v5, ส่ง error จาก async handler เข้า error middleware ให้เอง), `@prisma/client` + `prisma`, `zod`, `jsonwebtoken`, `cookie-parser`, `bcryptjs`, `helmet`, `express-rate-limit` · **Dev:** `typescript`, `tsx` (รันแบบ watch), `vitest` + `supertest`
+**Validation:** controller เรียก `schema.parse()` ของ Zod schema ใน `dtos/index.ts` โดยตรง และ `ZodError` จะถูกแปลงเป็น `VALIDATION_ERROR` ใน error middleware (ไม่มี validate middleware แยก)
+
+**Libraries:** `express` (v5, ส่ง error จาก async handler เข้า error middleware ให้เอง), `@prisma/client` + `prisma` 7 (ต้องใช้ driver adapter `@prisma/adapter-pg` และตั้งค่าใน `prisma.config.ts`), `zod`, `jsonwebtoken`, `cookie-parser`, `bcryptjs`, `helmet`, `express-rate-limit` · **Dev:** `typescript`, `tsx` (รันแบบ watch), `vitest` + `supertest`
 
 ```
 backend/
@@ -297,13 +301,12 @@ export class AppError extends Error {
 |---|---|---|
 | `VALIDATION_ERROR` | 400 | input ไม่ผ่าน Zod |
 | `INSUFFICIENT_STOCK` | 400 | เบิกเกินยอดคงเหลือ หรือยกเลิก IN แล้วทำให้ยอดติดลบ |
-| `MATERIAL_INACTIVE` | 400 | ทำรายการกับวัสดุที่ปิดใช้งาน |
-| `INVALID_CREDENTIALS` | 401 | email หรือรหัสผ่านผิด |
+| `INVALID_CREDENTIALS` | 401 | username หรือรหัสผ่านผิด |
 | `UNAUTHORIZED` | 401 | ไม่มี token, token ไม่ถูกต้อง หรือหมดอายุ |
 | `USER_INACTIVE` | 403 | บัญชีถูกปิด |
 | `FORBIDDEN` | 403 | role ไม่มีสิทธิ์ |
 | `NOT_FOUND` | 404 | ไม่พบข้อมูล |
-| `DUPLICATE_CODE` | 409 | `code` วัสดุ, ชื่อหมวดหมู่ หรือ email ซ้ำ |
+| `DUPLICATE_CODE` | 409 | `code` วัสดุ, ชื่อหมวดหมู่ หรือ username ซ้ำ |
 | `ALREADY_REVERSED` | 409 | ยกเลิกรายการซ้ำ หรือยกเลิกรายการกลับ |
 | `TOO_MANY_REQUESTS` | 429 | login ผิดเกินกำหนด |
 | `INTERNAL_ERROR` | 500 | error ที่ไม่ได้คาดไว้ ห้ามส่ง stack trace ออกไป |
@@ -319,21 +322,28 @@ export class AppError extends Error {
 | | POST | `/users` | ADMIN | 201 |
 | | PUT | `/users/:id` | ADMIN | `fullName`, `role`, `isActive` (ห้ามแก้ตัวเอง) |
 | | PUT | `/users/:id/password` | ADMIN | ตั้งรหัสผ่านใหม่ |
-| **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า |
+| **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า · มี `codePrefix` = ส่วนหน้า `-` ของรหัสวัสดุที่ใช้มากสุดในหมวด (null ถ้ายังไม่มีวัสดุ) |
 | | POST | `/categories` | ADMIN | 201 |
 | | PUT | `/categories/:id` | ADMIN | |
-| **Materials** | GET | `/materials` | ทุก role | `search`, `categoryId`, `status` (ค่าเริ่มต้น `ACTIVE`), `lowStock=true`, `sortBy` (`code`\|`name`\|`currentQuantity`\|`updatedAt`), `sortOrder`, `page`, `limit` |
+| **Materials** | GET | `/materials` | ทุก role | `search`, `categoryId`, `lowStock=true`, `outOfStock=true`, `inStock=true` (คงเหลือ > 0), `noImage=true`, `sortBy` (`code`\|`name`\|`currentQuantity`\|`updatedAt`), `sortOrder`, `page`, `limit` |
 | | GET | `/materials/:id` | ทุก role | |
 | | POST | `/materials` | ADMIN, STAFF | 201 · ไม่รับ `currentQuantity` |
 | | PUT | `/materials/:id` | ADMIN | ไม่รับ `currentQuantity` · แก้ `code` ได้ถ้าไม่ซ้ำ (D6) โดยประวัติอ้างถึงวัสดุด้วย `id` จึงไม่กระทบ แต่จะแสดงรหัสใหม่ |
 | **Inventory** | POST | `/inventory/transactions` | IN: ADMIN, STAFF · OUT: ทุก role | 201 |
 | | GET | `/inventory/transactions/:id` | ทุก role | USER ดูได้เฉพาะของตัวเอง |
+| | PATCH | `/inventory/transactions/:id/departments` | ADMIN | เติมหน่วยงานที่ยังว่างของรายการเบิก (D14) ช่องที่มีค่าแล้วตอบ 400 `VALIDATION_ERROR` · history รับ `missingDepartment=true` |
 | | POST | `/inventory/transactions/:id/reverse` | ADMIN | body: `{ note }` (บังคับ) · 201 |
-| | GET | `/inventory/history` | ทุก role | `from`, `to`, `type`, `materialId`, `createdById`, `page`, `limit` · USER ถูกบังคับเป็นของตัวเอง |
+| | GET | `/inventory/history` | ทุก role | `from`, `to`, `type`, `materialId`, `createdById`, `requestingDepartmentId`, `usingDepartmentId`, `serial`, `requester` (บางส่วนของชื่อผู้เบิก ไม่สนตัวพิมพ์), `missingDepartment`, `page`, `limit` · USER ถูกบังคับเป็นของตัวเอง |
 | **Dashboard** | GET | `/dashboard/summary` | ADMIN, STAFF | KPI |
 | | GET | `/dashboard/reorder-suggestions` | ADMIN, STAFF | |
 | | GET | `/dashboard/top-withdrawn` | ADMIN, STAFF | `from`, `to` (ค่าเริ่มต้น 30 วันล่าสุด), `sortBy` (`quantity`\|`count`), `limit` (ค่าเริ่มต้น 10) |
 | | GET | `/dashboard/unused` | ADMIN, STAFF | `days` ถ้าไม่ส่งหมายถึง "ไม่เคยเบิกเลย" |
+| | GET | `/dashboard/procurement` | ADMIN, STAFF | ไม่มี query · ดู §6.5 |
+| | GET | `/dashboard/monthly-withdrawals` | ADMIN, STAFF | ไม่มี query · ดู §6.6 |
+| | GET | `/dashboard/by-department` | ADMIN, STAFF | `days` ถ้าไม่ส่งหมายถึงทั้งหมด · ดู §6.7 |
+| | GET | `/dashboard/by-location` | ADMIN, STAFF | ไม่มี query · ดู §6.8 |
+| | GET | `/dashboard/by-location/:id/materials` | ADMIN, STAFF | `:id` = `none` สำหรับไม่ระบุสถานที่ · ดู §6.8 |
+| | GET | `/dashboard/export` | ADMIN, STAFF | ไฟล์ `.xlsx` · ดู §6.9 |
 
 Filter สต็อกต่ำเทียบสอง column จึงใช้ field reference ของ Prisma:
 `where: { currentQuantity: { lte: prisma.material.fields.minStock } }`
@@ -393,9 +403,6 @@ export class TransactionService {
       for (const item of items) {
         const m = byId.get(item.materialId);
         if (!m) throw new AppError(404, 'NOT_FOUND', 'ไม่พบวัสดุบางรายการ');
-        if (m.status !== 'ACTIVE') {
-          throw new AppError(400, 'MATERIAL_INACTIVE', `วัสดุ "${m.name}" ถูกปิดใช้งาน`);
-        }
       }
 
       for (const item of items) {
@@ -508,12 +515,17 @@ AND NOT EXISTS (SELECT 1 FROM stock_transactions r WHERE r.reversal_of_id = t.id
 ### 6.1 `GET /dashboard/summary`
 | Field | ความหมาย |
 |---|---|
-| `activeMaterials` | จำนวนวัสดุ `ACTIVE` |
+| `totalMaterials` | จำนวนวัสดุทั้งหมด |
 | `reorderCount` | จำนวนวัสดุในตาราง "ควรสั่งซื้อ" (§6.2) |
 | `outOfStockCount` | `ACTIVE` และ `currentQuantity = 0` |
 | `neverWithdrawnCount` | `ACTIVE` และไม่เคยมีรายการ OUT |
 | `withdrawalsThisMonth` | จำนวนรายการ OUT ในเดือนนี้ (Asia/Bangkok) |
+| `stockValue` | มูลค่าคลังคงเหลือ (บาท) = Σ `currentQuantity` × ราคาล่าสุด ของวัสดุ `ACTIVE` |
+| `unpricedCount` | วัสดุ `ACTIVE` ที่มีของ แต่ไม่เคยรับเข้าพร้อมราคา (นับมูลค่าเป็น 0) |
+| `valueByCategory` | `[{ id, name, value }]` มูลค่าแยกตามหมวดหมู่ เรียงมากไปน้อย |
+| `dataQuality` | `{ tempSerials, defaultMinStock, missingDepartments, noImage }`: S/N ชั่วคราวที่ไม่ใช่ VOID · วัสดุที่จุดสั่งซื้อยังเป็นค่าเริ่มต้นของ import (5) · รายการเบิกที่ไม่มีหน่วยงานที่เบิกหรือหน่วยงานที่ใช้ · วัสดุที่ยังไม่มีรูป (D20) |
 
+**ราคาล่าสุด** (P4-Q2) = `unit_price` ของรายการ IN ล่าสุดที่มีราคาและไม่ถูกยกเลิก
 ### 6.2 `GET /dashboard/reorder-suggestions`
 
 ค่าคงที่ใน `config/dashboard.ts` (D4):
@@ -546,7 +558,6 @@ FROM stock_transaction_items i
 JOIN stock_transactions t ON t.id = i.transaction_id
 JOIN materials m          ON m.id = i.material_id
 WHERE t.type = 'OUT' AND t.created_at >= $from AND t.created_at < $to
-  AND m.status = 'ACTIVE'
   AND <exclude reversed>
 GROUP BY m.id
 ORDER BY <total_quantity | withdrawal_count> DESC
@@ -566,12 +577,41 @@ LEFT JOIN LATERAL (
   JOIN stock_transactions t ON t.id = i.transaction_id
   WHERE i.material_id = m.id AND t.type = 'OUT' AND <exclude reversed>
 ) lo ON true
-WHERE m.status = 'ACTIVE'
-  AND (lo.last_out_at IS NULL OR ($days::int IS NOT NULL AND lo.last_out_at < now() - make_interval(days => $days::int)))
+WHERE (lo.last_out_at IS NULL OR ($days::int IS NOT NULL AND lo.last_out_at < now() - make_interval(days => $days::int)))
 ORDER BY lo.last_out_at NULLS FIRST, m.current_quantity DESC;
 ```
 
-ใช้ `prisma.$queryRaw` แบบ tagged template สำหรับ §6.3 และ §6.4 ห้ามต่อ string ของ SQL เอง ส่วน parameter ที่เป็น `null` ได้ต้อง cast type (`::int`) เพราะ Postgres อนุมาน type จาก `null` ไม่ได้
+### 6.5 `GET /dashboard/procurement` (จัดซื้อตามปีงบ / อายุสต็อก)
+
+1 แถวต่อ ปีงบ + ชื่อโครงการ (TOR) จากใบรับเข้า (IN) ที่ไม่ถูกยกเลิก เรียงปีงบใหม่ไปเก่า · **นับเป็นรายชิ้น** (`transaction_units` → `material_units`) จึงใช้ได้กับวัสดุ `SERIAL` เท่านั้น (ทุกวัสดุเป็น SERIAL ตาม D15) · มูลค่าของแต่ละชิ้นใช้ราคาในบรรทัดใบรับเข้าของชิ้นนั้น (ไม่ใช่ราคาล่าสุด) ชิ้นที่ไม่มีราคานับเป็น 0 · ใบรับเข้าที่ไม่ได้ระบุปีงบใช้ปีงบตามวันที่ (เริ่ม 1 ต.ค.)
+
+Response: `ProcurementRow[]` = `{ fiscalYear, projectName, receivedQty, receivedValue, unpricedQty, remainingQty, remainingValue }` โดย `remaining*` คือชิ้นที่ยัง `IN_STOCK`
+
+### 6.6 `GET /dashboard/monthly-withdrawals` (แนวโน้มการเบิกรายเดือน)
+
+12 เดือนล่าสุดตามเวลาไทย (เก่าไปใหม่) จำนวนชิ้นที่เบิกจริง (ไม่นับรายการที่ยกเลิก) เทียบกับเดือนเดียวกันของปีก่อน
+
+Response: `MonthlyWithdrawals[]` = `{ month: "YYYY-MM", quantity, previousYearQuantity }`
+
+### 6.7 `GET /dashboard/by-department` (การเบิกแยกตามหน่วยงานที่ใช้)
+
+รวมการเบิกจริงตาม `usingDepartment` ในช่วง `days` วันล่าสุด (ไม่ส่ง = ทั้งหมด ซึ่งก็คืออุปกรณ์ที่อยู่กับแต่ละหน่วยงาน) เรียงจำนวนชิ้นมากไปน้อย · มูลค่า = ชิ้น × ราคารับเข้าล่าสุด · แถวที่ไม่มีหน่วยงานมี `id: null` อยู่ท้าย
+
+Response: `DepartmentUsage[]` = `{ id, name, withdrawalCount, quantity, value }` · FE กดชื่อหน่วยงานไปที่ `/inventory/history?type=OUT&usingDepartmentId=`
+
+### 6.8 `GET /dashboard/by-location` (สต็อกแยกตามสถานที่เก็บ)
+
+ของในคลังแยกตามสถานที่: วัสดุ SERIAL ใช้สถานที่ของแต่ละชิ้น (`material_units.storage_location_id`) วัสดุ QUANTITY ใช้สถานที่ของวัสดุ · มูลค่าใช้ราคาล่าสุด รวมทุกแถวจึงเท่ากับ `stockValue` ใน summary · แถวไม่ระบุสถานที่ (`id: null`) อยู่ท้าย · สถานที่ที่ไม่มีของไม่แสดง
+
+Response: `LocationStock[]` = `{ id, name, materials, quantity, value }`
+
+`GET /dashboard/by-location/:id/materials` (`:id` = `none` สำหรับไม่ระบุสถานที่): วัสดุที่เก็บอยู่ที่สถานที่นั้น นับชิ้นแบบเดียวกัน เรียงจำนวนชิ้นมากไปน้อย รวมแล้วเท่ากับแถวของสถานที่นั้น · Response: `LocationMaterial[]` = `{ id, code, name, brand, model, unit, quantity, value }` · FE กดชื่อสถานที่แล้วกางรายการใต้แถว (เปิดได้ทีละสถานที่)
+
+### 6.9 `GET /dashboard/export` (ส่งออก Excel)
+
+ไฟล์ `dashboard-YYYY-MM-DD.xlsx` 7 ชีต: สรุป (KPI + มูลค่าตามประเภท), ควรสั่งซื้อ, จัดซื้อตามปีงบ, เบิกรายเดือน, แยกตามหน่วยงาน (365 วันล่าสุด), แยกตามสถานที่เก็บ, ไม่เคยถูกเบิก · ใช้ข้อมูลจาก §6.1–6.8 ชุดเดียวกับหน้าเว็บ · FE ใช้ลิงก์ `<a href download>` ธรรมดา (origin เดียวกัน cookie ส่งไปเอง)
+
+ใช้ `prisma.$queryRaw` แบบ tagged template สำหรับ §6.3–6.8 ห้ามต่อ string ของ SQL เอง ส่วน parameter ที่เป็น `null` ได้ต้อง cast type (`::int`) เพราะ Postgres อนุมาน type จาก `null` ไม่ได้
 
 ---
 
@@ -738,7 +778,7 @@ export const routes: Routes = [
 
 - `FormGroup { type, note, items: FormArray<FormGroup{ material, quantity, unitPrice }> }`
 - **Toggle IN/OUT** แสดงเฉพาะ ADMIN และ STAFF ส่วน USER ถูกกำหนดเป็น `OUT` ตายตัว
-- **ค้นหาวัสดุ:** `mat-autocomplete` + `valueChanges.pipe(debounceTime(300), distinctUntilChanged(), switchMap(...))` เรียก `GET /materials?search=&status=ACTIVE&limit=10`
+- **ค้นหาวัสดุ:** `mat-autocomplete` + `valueChanges.pipe(debounceTime(300), distinctUntilChanged(), switchMap(...))` เรียก `GET /materials?search=&limit=10`
 - ถ้าเลือกวัสดุที่อยู่ในรายการแล้ว **ให้ focus ที่บรรทัดเดิม** แทนการเพิ่มบรรทัดใหม่
 - ตอนเลือกวัสดุให้เก็บ `currentQuantity` ล่าสุดจากผลค้นหาไว้ในบรรทัดนั้น
 - **Validators ของ `quantity`:** `required`, `min(1)`, `pattern(/^\d+$/)` และในโหมด OUT มี validator `maxStock` ที่เทียบกับ `currentQuantity` ของบรรทัด โดยต้องเรียก `updateValueAndValidity()` ทุกบรรทัดเมื่อสลับ IN/OUT
@@ -763,6 +803,12 @@ export const routes: Routes = [
 | ตาราง "ควรสั่งซื้อ" | `/dashboard/reorder-suggestions` | ไฮไลต์หมดสต็อกเป็นสีแดง และ `daysLeft <= 7` เป็นสีส้ม |
 | อันดับเบิกมากที่สุด | `/dashboard/top-withdrawn` | แท่งแนวนอน CSS Top 10, ตัวเลือก 30/90/365 วัน, สลับจำนวน/ครั้งได้ |
 | วัสดุไม่เคยเบิก | `/dashboard/unused` | ตัวเลือก "ไม่เคยเลย / 90 / 180 วัน" แสดงยอดค้างและวันที่เบิกล่าสุด |
+| จัดซื้อตามปีงบ / อายุสต็อก | `/dashboard/procurement` | ตาราง ปีงบ/โครงการ · อายุ · รับเข้า · % ที่เบิกไป (แถบ CSS) · คงเหลือ · แถวที่อายุ ≥ 3 ปีและยังมีของเป็นสีส้ม |
+| แนวโน้มการเบิกรายเดือน | `/dashboard/monthly-withdrawals` | แท่งแนวตั้ง CSS 12 เดือน เดือนละ 2 แท่ง (ปีนี้ / ปีก่อน) |
+| การเบิกแยกตามหน่วยงานที่ใช้ | `/dashboard/by-department` | ตัวเลือก 90 วัน / 1 ปี / ทั้งหมด · กดชื่อหน่วยงานไปหน้าประวัติที่กรองไว้ |
+| สต็อกแยกตามสถานที่เก็บ | `/dashboard/by-location` | สถานที่ · จำนวนวัสดุ · ชิ้น · มูลค่า · กดชื่อสถานที่เพื่อกางรายการวัสดุ (`/dashboard/by-location/:id/materials`) |
+| ปุ่ม "ส่งออก Excel" | `/dashboard/export` | หัวหน้า Dashboard |
+| รายการเบิกล่าสุด | `/inventory/history?type=OUT&limit=10` | ใช้ endpoint ประวัติเดิม ตัดรายการยกเลิกรับเข้าออก · ลิงก์ "ดูทั้งหมด" ไปหน้าประวัติ |
 
 ### 8.7 Decimal และวันที่
 
@@ -773,8 +819,10 @@ export const routes: Routes = [
 
 ## 9. Infrastructure
 
+`backend/docker-compose.yml` (ย่อ ดูไฟล์จริงสำหรับ healthcheck และ DB สำหรับ test):
+
 ```yaml
-# docker-compose.yml
+# backend/docker-compose.yml
 services:
   postgres:
     image: postgres:16-alpine
@@ -797,12 +845,14 @@ POSTGRES_USER=postgres
 POSTGRES_PASSWORD=change-me
 POSTGRES_DB=inventory_db
 DATABASE_URL=postgresql://postgres:change-me@localhost:5432/inventory_db
+TEST_DATABASE_URL=postgresql://postgres:change-me@localhost:5432/inventory_test
 JWT_SECRET=change-me-to-a-long-random-string
-JWT_EXPIRES_IN=8h
+SESSION_HOURS=8
 PORT=3000
 NODE_ENV=development
-SEED_ADMIN_EMAIL=admin@example.com
+SEED_ADMIN_USERNAME=Admin
 SEED_ADMIN_PASSWORD=change-me
+SEED_ADMIN_NAME=ผู้ดูแลระบบ
 ```
 
 ---
@@ -819,6 +869,9 @@ SEED_ADMIN_PASSWORD=change-me
 | D5 | จำนวนเป็นจำนวนเต็มเสมอไหม | จำนวนเต็มเสมอ (`Int`) | ✅ ตัดสินใจแล้ว |
 | D6 | แก้ `code` วัสดุหลังสร้างแล้วได้ไหม | ได้ (ADMIN) ถ้าไม่ซ้ำ | ✅ ตัดสินใจแล้ว |
 
-ยังไม่ได้ตัดสินใจ: S1 email ของ Admin คนแรกและหมวดหมู่ตั้งต้น (ต้องใช้ใน Part 2)
+| D8 | Login ด้วยอะไร | username ข้อความธรรมดา (ไม่ใช้ email ในระบบเลย) | ✅ ตัดสินใจแล้ว |
+| S1 | Admin คนแรก | username `Admin` · รหัสผ่านกำหนดใน `backend/.env` (ไม่ขึ้น Git) ควรเปลี่ยนหลัง login ครั้งแรก | ✅ ตัดสินใจแล้ว |
+
+ยังไม่ได้ยืนยัน: หมวดหมู่ตั้งต้น (ข้อเสนอ: 5 หมวดเดียวกับข้อมูลจำลอง) ใช้ใน seed ของ Part 2
 
 *Document Version: 2.1.0 | 2026-09-28*

@@ -1,37 +1,104 @@
 <div class="page-header">
   <h1>ภาพรวมคลัง</h1>
+  <a mat-stroked-button [href]="exportUrl" download>
+    <mat-icon>download</mat-icon> ส่งออก Excel
+  </a>
 </div>
 
+@let s = summary();
 <div class="kpis">
-  @let s = summary();
-  <div class="kpi">
-    <span class="kpi-label">วัสดุที่ใช้งานอยู่</span>
-    <span class="kpi-value">{{ s?.activeMaterials ?? '-' }}</span>
-  </div>
-  <div class="kpi" [class.kpi-danger]="(s?.reorderCount ?? 0) > 0">
+  <a class="kpi" routerLink="/materials">
+    <span class="kpi-label">วัสดุทั้งหมด</span>
+    <span class="kpi-value">{{ s?.totalMaterials ?? '-' }}</span>
+  </a>
+  <button type="button" class="kpi" [class.kpi-danger]="(s?.reorderCount ?? 0) > 0" (click)="reorderCard.scrollIntoView({ behavior: 'smooth' })">
     <span class="kpi-label">ต้องสั่งซื้อ</span>
     <span class="kpi-value">{{ s?.reorderCount ?? '-' }}</span>
-  </div>
-  <div class="kpi" [class.kpi-danger]="(s?.outOfStockCount ?? 0) > 0">
+  </button>
+  <a class="kpi" [class.kpi-danger]="(s?.outOfStockCount ?? 0) > 0" routerLink="/materials" [queryParams]="{ outOfStock: true }">
     <span class="kpi-label">หมดสต็อก</span>
     <span class="kpi-value">{{ s?.outOfStockCount ?? '-' }}</span>
-  </div>
-  <div class="kpi">
+  </a>
+  <button type="button" class="kpi" (click)="unusedDays.set(null); unusedCard.scrollIntoView({ behavior: 'smooth' })">
     <span class="kpi-label">ไม่เคยถูกเบิก</span>
     <span class="kpi-value">{{ s?.neverWithdrawnCount ?? '-' }}</span>
-  </div>
-  <div class="kpi">
+  </button>
+  <a class="kpi" routerLink="/inventory/history" [queryParams]="{ type: 'OUT', from: monthStart }">
     <span class="kpi-label">รายการเบิกเดือนนี้</span>
     <span class="kpi-value">{{ s?.withdrawalsThisMonth ?? '-' }}</span>
-  </div>
+  </a>
 </div>
 
-<section class="card">
-  <h2>ควรสั่งซื้อ</h2>
+<div class="two-col spaced">
+  <section class="card">
+    <div class="card-head">
+      <h2>มูลค่าคลังคงเหลือ</h2>
+      <span class="total">{{ s ? (s.stockValue | number: '1.0-0') + ' บาท' : '-' }}</span>
+    </div>
+    <p class="muted hint">
+      คิดจากราคารับเข้าล่าสุดของแต่ละวัสดุ × คงเหลือ
+      @if (s?.unpricedCount) {
+        · <strong>{{ s!.unpricedCount }} วัสดุ</strong>ที่มีของแต่ไม่มีราคา นับเป็น 0
+      }
+    </p>
+    <ol class="bars">
+      @for (c of s?.valueByCategory ?? []; track c.id) {
+        <li>
+          <div class="bar-label">
+            <span>{{ c.name }}</span>
+            <span class="num">{{ c.value | number: '1.0-0' }} บาท</span>
+          </div>
+          <div class="bar-track"><div class="bar" [style.width]="valueWidth(c.value)"></div></div>
+        </li>
+      } @empty {
+        <li class="empty">{{ s === undefined ? 'กำลังโหลด...' : 'ยังไม่มีข้อมูล' }}</li>
+      }
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>งานค้างด้านคุณภาพข้อมูล</h2>
+    <ul class="todo">
+      @let q = s?.dataQuality;
+      <li [class.done]="q?.tempSerials === 0">
+        <span class="todo-count">{{ q?.tempSerials ?? '-' }}</span>
+        <span>
+          <a routerLink="/units" [queryParams]="{ tempOnly: true }">S/N ชั่วคราว</a>
+          <span class="muted">ที่ต้องเปลี่ยนเป็น S/N จริง</span>
+        </span>
+      </li>
+      <li [class.done]="q?.defaultMinStock === 0">
+        <span class="todo-count">{{ q?.defaultMinStock ?? '-' }}</span>
+        <span>
+          <a routerLink="/materials">วัสดุที่จุดสั่งซื้อยังเป็นค่าเริ่มต้น ({{ defaultMinStock }})</a>
+          <span class="muted">ควรตั้งตามการใช้งานจริง เพื่อให้รายการ "ควรสั่งซื้อ" แม่นขึ้น</span>
+        </span>
+      </li>
+      <li [class.done]="q?.missingDepartments === 0">
+        <span class="todo-count">{{ q?.missingDepartments ?? '-' }}</span>
+        <span>
+          <a routerLink="/inventory/history" [queryParams]="{ missingDepartment: true }">รายการเบิกที่ไม่มีหน่วยงาน</a>
+          <span class="muted">ประวัติเก่าที่จับคู่หน่วยงานไม่ได้ ชื่อเดิมอยู่ในหมายเหตุ · ADMIN กดเติมหน่วยงานได้</span>
+        </span>
+      </li>
+      <li [class.done]="q?.noImage === 0">
+        <span class="todo-count">{{ q?.noImage ?? '-' }}</span>
+        <span>
+          <a routerLink="/materials" [queryParams]="{ noImage: true }">วัสดุที่ยังไม่มีรูป</a>
+          <span class="muted">ใส่รูปได้ที่หน้ารายละเอียดวัสดุ</span>
+        </span>
+      </li>
+    </ul>
+  </section>
+</div>
+
+<section class="card" #reorderCard>
+  <h2>ควรสั่งซื้อ{{ reorder()?.length ? ' (' + reorder()!.length + ' รายการ)' : '' }}</h2>
   <p class="muted hint">
     เรียงตามความเร่งด่วน · อัตราการใช้คิดจากการเบิก 90 วันล่าสุด · จำนวนแนะนำให้พอใช้ 30 วัน
   </p>
-  <div class="table-wrap">
+  <!-- Fixed height (~8 rows) so the rest of the dashboard stays close; scroll inside. -->
+  <div class="table-wrap reorder-scroll">
     <table class="simple">
       <thead>
         <tr>
@@ -51,7 +118,7 @@
           >
             <td>
               <div>{{ r.name }}</div>
-              <div class="muted">{{ r.code }}</div>
+              <div class="muted">{{ detail(r) }}</div>
             </td>
             <td class="num">{{ r.currentQuantity }} {{ r.unit }}</td>
             <td class="num">{{ r.minStock }}</td>
@@ -76,6 +143,276 @@
     </table>
   </div>
 </section>
+
+<section class="card spaced">
+  <h2>จัดซื้อตามปีงบ / อายุสต็อก</h2>
+  <p class="muted hint">
+    นับเป็นรายชิ้น · มูลค่าคิดจากราคาในใบรับเข้าของชิ้นนั้น · ไม่นับใบรับเข้าที่ยกเลิกแล้ว
+  </p>
+  <div class="table-wrap scroll-box">
+    <table class="simple">
+      <thead>
+        <tr>
+          <th>ปีงบ / โครงการ</th>
+          <th class="num">อายุ</th>
+          <th class="num">รับเข้า</th>
+          <th class="num">มูลค่าที่ซื้อ (บาท)</th>
+          <th class="used-col">เบิกไปแล้ว</th>
+          <th class="num">คงเหลือ</th>
+          <th class="num">มูลค่าคงเหลือ (บาท)</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of procurement() ?? []; track p.fiscalYear + '|' + p.projectName) {
+          @let age = currentFiscalYear - p.fiscalYear;
+          <tr [class.row-warn]="age >= 3 && p.remainingQty > 0">
+            <td>
+              <div>ปีงบ {{ p.fiscalYear }}</div>
+              <div class="muted">{{ p.projectName ?? 'ไม่ระบุโครงการ' }}</div>
+            </td>
+            <td class="num nowrap">{{ age < 1 ? 'ปีนี้' : age + ' ปี' }}</td>
+            <td class="num">{{ p.receivedQty | number }} ชิ้น</td>
+            <td class="num">
+              @if (p.unpricedQty === p.receivedQty) {
+                <span class="muted">ไม่มีราคา</span>
+              } @else {
+                {{ p.receivedValue | number: '1.0-0' }}
+                @if (p.unpricedQty) {
+                  <div class="muted">ไม่มีราคา {{ p.unpricedQty | number }} ชิ้น</div>
+                }
+              }
+            </td>
+            <td class="used-col">
+              <div class="bar-label">
+                <span></span>
+                <span class="num">{{ usedPercent(p) }}%</span>
+              </div>
+              <div class="bar-track"><div class="bar" [style.width.%]="usedPercent(p)"></div></div>
+            </td>
+            <td class="num">{{ p.remainingQty | number }} ชิ้น</td>
+            <td class="num">
+              @if (p.unpricedQty === p.receivedQty) {
+                <span class="muted">-</span>
+              } @else {
+                {{ p.remainingValue | number: '1.0-0' }}
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="empty">
+              {{ procurement() === undefined ? 'กำลังโหลด...' : 'ยังไม่มีข้อมูลการรับเข้า' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="muted legend">แถวพื้นสีส้ม: ซื้อมาตั้งแต่ 3 ปีก่อนขึ้นไปและยังเหลือในคลัง อาจตกรุ่นหรือหมดประกัน</p>
+</section>
+
+<div class="two-col spaced">
+  <section class="card">
+    <div class="card-head">
+      <h2>แนวโน้มการเบิกรายเดือน</h2>
+      <span class="legend-keys">
+        <span><i class="key key-now"></i>12 เดือนล่าสุด</span>
+        <span><i class="key key-prev"></i>ปีก่อน</span>
+      </span>
+    </div>
+    <p class="muted hint">จำนวนชิ้นที่เบิก ไม่นับรายการที่ยกเลิก</p>
+    <div class="month-chart" role="list">
+      @for (m of monthly() ?? []; track m.month) {
+        <div
+          class="month"
+          role="listitem"
+          [attr.aria-label]="monthLabel(m.month) + ': ' + m.quantity + ' ชิ้น, ปีก่อน ' + m.previousYearQuantity + ' ชิ้น'"
+          [title]="monthLabel(m.month) + '\n' + m.quantity + ' ชิ้น (ปีก่อน ' + m.previousYearQuantity + ')'"
+        >
+          <span class="month-value">{{ m.quantity }}</span>
+          <div class="month-bars">
+            <div class="mbar key-prev" [style.height]="barHeight(m.previousYearQuantity)"></div>
+            <div class="mbar key-now" [style.height]="barHeight(m.quantity)"></div>
+          </div>
+          <!-- Month only, so 12 labels fit on a phone; the year shows where it starts. -->
+          <span class="month-label">
+            {{ monthLabel(m.month, false) }}
+            @if ($first || m.month.endsWith('-01')) {
+              <br />{{ (+m.month.slice(0, 4) + 543) % 100 }}
+            }
+          </span>
+        </div>
+      } @empty {
+        <p class="empty">{{ monthly() === undefined ? 'กำลังโหลด...' : 'ยังไม่มีข้อมูล' }}</p>
+      }
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>รายการเบิกล่าสุด</h2>
+      <a routerLink="/inventory/history" [queryParams]="{ type: 'OUT' }">ดูทั้งหมด</a>
+    </div>
+    <div class="table-wrap scroll-box">
+      <table class="simple">
+        <thead>
+          <tr>
+            <th class="nowrap">วันที่</th>
+            <th>ผู้เบิก / หน่วยงานที่ใช้</th>
+            <th>วัสดุ</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of recent() ?? []; track t.id) {
+            <tr [class.reversed]="t.reversedBy">
+              <td class="nowrap">
+                {{ t.createdAt | date: 'd MMM y' }}
+                <div class="muted">{{ t.referenceNo }}</div>
+              </td>
+              <td>
+                {{ t.requesterName }}
+                <div class="muted">{{ t.usingDepartment?.name ?? 'ไม่ระบุหน่วยงาน' }}</div>
+              </td>
+              <td>
+                {{ itemsText(t) }}
+                @if (t.reversedBy) {
+                  <div class="muted">ยกเลิกแล้ว ({{ t.reversedBy.referenceNo }})</div>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3" class="empty">
+                {{ recent() === undefined ? 'กำลังโหลด...' : 'ยังไม่มีรายการเบิก' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div class="two-col spaced">
+  <section class="card">
+    <div class="card-head">
+      <h2>การเบิกแยกตามหน่วยงานที่ใช้</h2>
+      <mat-button-toggle-group
+        [value]="deptDays()"
+        (change)="deptDays.set($event.value)"
+        hideSingleSelectionIndicator
+        aria-label="ช่วงเวลา"
+      >
+        <mat-button-toggle [value]="90">90 วัน</mat-button-toggle>
+        <mat-button-toggle [value]="365">1 ปี</mat-button-toggle>
+        <mat-button-toggle [value]="null">ทั้งหมด</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+    <p class="muted hint">
+      @if (deptDays() === null) {
+        "ทั้งหมด" คืออุปกรณ์ที่เบิกออกไปอยู่กับแต่ละหน่วยงาน · กดชื่อหน่วยงานเพื่อดู S/N และหมายเหตุ
+      } @else {
+        กดชื่อหน่วยงานเพื่อดูรายการเบิก · มูลค่าคิดจากราคารับเข้าล่าสุด
+      }
+    </p>
+    <div class="table-wrap scroll-box">
+      <table class="simple">
+        <thead>
+          <tr>
+            <th>หน่วยงานที่ใช้</th>
+            <th class="num">ครั้ง</th>
+            <th class="num">ชิ้น</th>
+            <th class="num">มูลค่า (บาท)</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of departments() ?? []; track d.id) {
+            <tr>
+              <td>
+                @if (d.id) {
+                  <a routerLink="/inventory/history" [queryParams]="{ type: 'OUT', usingDepartmentId: d.id }">{{ d.name }}</a>
+                } @else {
+                  <span class="muted">ไม่ระบุหน่วยงาน</span>
+                }
+              </td>
+              <td class="num">{{ d.withdrawalCount | number }}</td>
+              <td class="num">{{ d.quantity | number }}</td>
+              <td class="num">{{ d.value | number: '1.0-0' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="empty">
+                {{ departments() === undefined ? 'กำลังโหลด...' : 'ไม่มีการเบิกในช่วงนี้' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>สต็อกแยกตามสถานที่เก็บ</h2>
+    <p class="muted hint">ของที่อยู่ในคลัง · กดชื่อสถานที่เพื่อดูวัสดุที่เก็บอยู่ · มูลค่าคิดจากราคารับเข้าล่าสุด (รวมแล้วเท่ากับมูลค่าคลังคงเหลือ)</p>
+    <div class="table-wrap scroll-box">
+      <table class="simple">
+        <thead>
+          <tr>
+            <th>สถานที่เก็บ</th>
+            <th class="num">วัสดุ</th>
+            <th class="num">ชิ้น</th>
+            <th class="num">มูลค่า (บาท)</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of locations() ?? []; track l.id) {
+            @let open = openLocation() === l.id;
+            <tr [class.open-row]="open">
+              <td>
+                <button type="button" class="row-toggle" [attr.aria-expanded]="open" (click)="toggleLocation(l.id)">
+                  <mat-icon>{{ open ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                  @if (l.name) {
+                    {{ l.name }}
+                  } @else {
+                    <span class="muted">ไม่ระบุสถานที่</span>
+                  }
+                </button>
+              </td>
+              <td class="num">{{ l.materials | number }}</td>
+              <td class="num">{{ l.quantity | number }}</td>
+              <td class="num">{{ l.value | number: '1.0-0' }}</td>
+            </tr>
+            @if (open) {
+              @for (m of locationMaterials() ?? []; track m.id) {
+                <tr class="sub-row">
+                  <td>
+                    <a [routerLink]="['/materials', m.id]">{{ m.name }}</a>
+                    <div class="muted">{{ detail(m) }}</div>
+                  </td>
+                  <td></td>
+                  <td class="num nowrap">{{ m.quantity | number }} {{ m.unit }}</td>
+                  <td class="num">{{ m.value | number: '1.0-0' }}</td>
+                </tr>
+              } @empty {
+                <tr class="sub-row">
+                  <td colspan="4" class="empty">
+                    {{ locationMaterials() === undefined ? 'กำลังโหลด...' : 'ไม่มีของที่สถานที่นี้' }}
+                  </td>
+                </tr>
+              }
+            }
+          } @empty {
+            <tr>
+              <td colspan="4" class="empty">
+                {{ locations() === undefined ? 'กำลังโหลด...' : 'ยังไม่มีของในคลัง' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
 
 <div class="two-col">
   <section class="card">
@@ -103,12 +440,15 @@
       <mat-button-toggle value="count">ตามจำนวนครั้ง</mat-button-toggle>
     </mat-button-toggle-group>
 
-    <ol class="bars">
+    <ol class="bars scroll-box">
       @for (t of top() ?? []; track t.id) {
         @let value = topSort() === 'count' ? t.withdrawalCount : t.totalQuantity;
         <li>
           <div class="bar-label">
-            <span>{{ t.name }}</span>
+            <span>
+              {{ t.name }}
+              <span class="muted brand">{{ detail(t) }}</span>
+            </span>
             <span class="num">
               {{ value }} {{ topSort() === 'count' ? 'ครั้ง' : t.unit }}
             </span>
@@ -121,9 +461,14 @@
     </ol>
   </section>
 
-  <section class="card">
+  <section class="card" #unusedCard>
     <div class="card-head">
-      <h2>วัสดุที่ไม่ถูกเบิกใช้</h2>
+      <h2>
+        วัสดุที่ไม่ถูกเบิกใช้{{ unused()?.length ? ' (' + unused()!.length + ')' : '' }}
+        @if (unusedValue()) {
+          <span class="muted sub">มูลค่ารวม {{ unusedValue() | number: '1.0-0' }} บาท</span>
+        }
+      </h2>
       <mat-button-toggle-group
         [value]="unusedDays()"
         (change)="unusedDays.set($event.value)"
@@ -135,13 +480,14 @@
         <mat-button-toggle [value]="180">เกิน 180 วัน</mat-button-toggle>
       </mat-button-toggle-group>
     </div>
-    <div class="table-wrap">
+    <div class="table-wrap scroll-box">
       <table class="simple">
         <thead>
           <tr>
             <th>วัสดุ</th>
             <th class="num">ค้างในคลัง</th>
-            <th>เบิกล่าสุด</th>
+            <th class="num">มูลค่า (บาท)</th>
+            <th class="nowrap">เบิกล่าสุด</th>
           </tr>
         </thead>
         <tbody>
@@ -149,14 +495,21 @@
             <tr>
               <td>
                 <a [routerLink]="['/materials']" [queryParams]="{ search: u.code }">{{ u.name }}</a>
-                <div class="muted">{{ u.code }}</div>
+                <div class="muted">{{ detail(u) }}</div>
               </td>
               <td class="num">{{ u.currentQuantity }} {{ u.unit }}</td>
-              <td>{{ u.lastOutAt ? (u.lastOutAt | date: 'd MMM y') : 'ไม่เคยเบิก' }}</td>
+              <td class="num">
+                @if (u.unitPrice === null) {
+                  <span class="muted">ไม่มีราคา</span>
+                } @else {
+                  {{ u.value | number: '1.0-0' }}
+                }
+              </td>
+              <td class="nowrap">{{ u.lastOutAt ? (u.lastOutAt | date: 'd MMM y') : 'ไม่เคยเบิก' }}</td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="3" class="empty">
+              <td colspan="4" class="empty">
                 {{ unused() === undefined ? 'กำลังโหลด...' : 'ไม่มีวัสดุค้างสต็อกตามเงื่อนไขนี้' }}
               </td>
             </tr>

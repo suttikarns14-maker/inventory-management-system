@@ -1,0 +1,154 @@
+import type { z } from 'zod';
+import type { createMaterialSchema, listMaterialsSchema, updateMaterialSchema } from '../dtos/index.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { prisma, type Tx } from '../lib/prisma.js';
+import { AppError, duplicate, notFound } from '../utils/app-error.js';
+import { skipTake } from '../utils/http.js';
+
+/** Response shape: frontend/src/app/shared/models/material.ts */
+export const materialInclude = {
+  category: { select: { id: true, name: true } },
+  storageLocation: { select: { id: true, name: true } },
+  image: { select: { updatedAt: true } },
+} satisfies Prisma.MaterialInclude;
+
+/**
+ * Identity of a material for matching (spec v2.2 §2.2): name + brand + model, ignoring spaces and
+ * letter case. "-" counts as no value, as in the Excel data.
+ */
+export function materialKey(name: string, brand?: string | null, model?: string | null): string {
+  const norm = (s?: string | null) => (s && s.trim() !== '-' ? s.replace(/\s+/g, '').toLowerCase() : '');
+  return [norm(name), norm(brand), norm(model)].join('|');
+}
+
+/**
+ * Adds pendingQuantity (pieces in requests still waiting for approval, D17) and swaps the image
+ * relation for imageUpdatedAt (D20), so photo data never reaches a material response.
+ */
+async function withPending<T extends { id: string; image: { updatedAt: Date } | null }>(materials: T[]) {
+  const sums = await prisma.withdrawalRequestItem.groupBy({
+    by: ['materialId'],
+    where: { materialId: { in: materials.map((m) => m.id) }, request: { status: 'PENDING' } },
+    _sum: { quantity: true },
+  });
+  const pending = new Map(sums.map((s) => [s.materialId, s._sum.quantity ?? 0]));
+  return materials.map(({ image, ...m }) => ({
+    ...m,
+    imageUpdatedAt: image?.updatedAt ?? null,
+    pendingQuantity: pending.get(m.id) ?? 0,
+  }));
+}
+
+export async function listMaterials(q: z.infer<typeof listMaterialsSchema>) {
+  const where: Prisma.MaterialWhereInput = {
+    ...(q.categoryId && { categoryId: q.categoryId }),
+    ...(q.storageLocationId && { storageLocationId: q.storageLocationId }),
+    ...(q.trackingType && { trackingType: q.trackingType }),
+    // Low stock = currentQuantity <= minStock: a column-to-column comparison (field reference).
+    ...(q.lowStock && { currentQuantity: { lte: prisma.material.fields.minStock } }),
+    ...(q.outOfStock && { currentQuantity: 0 }),
+    // AND so it combines with lowStock, which also filters currentQuantity.
+    ...(q.inStock && { AND: [{ currentQuantity: { gt: 0 } }] }),
+    ...(q.noImage && { image: { is: null } }),
+    ...(q.search && {
+      OR: [
+        { code: { contains: q.search, mode: 'insensitive' } },
+        { name: { contains: q.search, mode: 'insensitive' } },
+        { brand: { contains: q.search, mode: 'insensitive' } },
+        { model: { contains: q.search, mode: 'insensitive' } },
+      ],
+    }),
+  };
+  const [items, total] = await Promise.all([
+    prisma.material.findMany({
+      where,
+      include: materialInclude,
+      // Secondary key keeps paging stable when many rows share the sort value.
+      orderBy: [{ [q.sortBy]: q.sortOrder }, { code: 'asc' }],
+      ...skipTake(q),
+    }),
+    prisma.material.count({ where }),
+  ]);
+  return { items: await withPending(items), total };
+}
+
+export async function getMaterial(id: string) {
+  const material = await prisma.material.findUnique({ where: { id }, include: materialInclude });
+  if (!material) throw notFound('ไม่พบวัสดุ');
+  // D23: where the pieces in stock are; null = no room recorded ("ไม่ระบุ")
+  const rooms = await prisma.$queryRaw<{ storageLocationId: string | null; name: string | null; count: number }[]>`
+    SELECT u.storage_location_id AS "storageLocationId", l.name, COUNT(*)::int AS count
+    FROM material_units u LEFT JOIN storage_locations l ON l.id = u.storage_location_id
+    WHERE u.material_id = ${id} AND u.status = 'IN_STOCK'
+    GROUP BY u.storage_location_id, l.name ORDER BY l.name NULLS LAST`;
+  return { ...(await withPending([material]))[0]!, stockByLocation: rooms };
+}
+
+type CreateInput = z.infer<typeof createMaterialSchema>;
+type UpdateInput = z.infer<typeof updateMaterialSchema>;
+
+/**
+ * D23: next SKU of a prefix = highest PREFIX-<digits> number + 1 (any letter case; SKUs edited into
+ * another shape are skipped), at least 3 digits: CON-083, then CON-1000 after CON-999.
+ */
+export async function nextSku(tx: Pick<Tx, '$queryRaw'>, prefix: string): Promise<string> {
+  const [{ max }] = await tx.$queryRaw<{ max: number | null }[]>`
+    SELECT max(substring(code from '-([0-9]+)$')::int) AS max
+    FROM materials
+    WHERE upper(code) ~ ('^' || ${prefix} || '-[0-9]+$')`;
+  return `${prefix}-${String((max ?? 0) + 1).padStart(3, '0')}`;
+}
+
+/** SKU the next material of this category would get (form preview); null = no prefix yet. */
+export async function previewSku(categoryId: string): Promise<{ sku: string | null }> {
+  const category = await prisma.category.findUnique({ where: { id: categoryId }, select: { codePrefix: true } });
+  return { sku: category?.codePrefix ? await nextSku(prisma, category.codePrefix) : null };
+}
+
+export async function createMaterial(input: CreateInput) {
+  await assertValid(input);
+  const material = await prisma.$transaction(async (tx) => {
+    // Locking the category serializes numbering, so two materials added at once never share a SKU.
+    const [category] = await tx.$queryRaw<{ code_prefix: string | null }[]>`
+      SELECT code_prefix FROM categories WHERE id = ${input.categoryId} FOR UPDATE`;
+    if (!category?.code_prefix) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'ข้อมูลไม่ถูกต้อง', [
+        { field: 'categoryId', message: 'หมวดหมู่นี้ยังไม่มีรหัสขึ้นต้น ตั้งที่หน้าหมวดหมู่วัสดุก่อน' },
+      ]);
+    }
+    const code = await nextSku(tx, category.code_prefix);
+    return tx.material.create({ data: { ...input, code, trackingType: 'SERIAL' }, include: materialInclude });
+  });
+  return (await withPending([material]))[0]!;
+}
+
+/** ADMIN only. The SKU may change (decision D6); history keeps pointing at the same id. */
+export async function updateMaterial(id: string, input: UpdateInput) {
+  await getMaterial(id);
+  await assertValid(input, id);
+  return (await withPending([await prisma.material.update({ where: { id }, data: input, include: materialInclude })]))[0]!;
+}
+
+async function assertValid(input: CreateInput & { code?: string }, exceptId?: string): Promise<void> {
+  const fieldError = (field: string, message: string) =>
+    new AppError(400, 'VALIDATION_ERROR', 'ข้อมูลไม่ถูกต้อง', [{ field, message }]);
+  if (!(await prisma.category.findUnique({ where: { id: input.categoryId } }))) {
+    throw fieldError('categoryId', 'ไม่พบหมวดหมู่ที่เลือก');
+  }
+  if (input.storageLocationId) {
+    const loc = await prisma.storageLocation.findUnique({ where: { id: input.storageLocationId } });
+    if (!loc?.isActive) throw fieldError('storageLocationId', 'ไม่พบสถานที่เก็บที่เลือก');
+  }
+  const notSelf = exceptId ? { id: exceptId } : undefined;
+  if (input.code && (await prisma.material.findFirst({ where: { code: { equals: input.code, mode: 'insensitive' }, NOT: notSelf } }))) {
+    throw duplicate('code', 'SKU นี้มีอยู่แล้ว');
+  }
+  // Same name + brand + model is the same material (ignoring spaces/case).
+  const key = materialKey(input.name, input.brand, input.model);
+  const sameName = await prisma.material.findMany({
+    where: { name: { contains: input.name.trim().split(/\s+/)[0] ?? '', mode: 'insensitive' }, NOT: notSelf },
+    select: { name: true, brand: true, model: true, code: true },
+  });
+  const clash = sameName.find((m) => materialKey(m.name, m.brand, m.model) === key);
+  if (clash) throw duplicate('name', `มีวัสดุชื่อ ยี่ห้อ และรุ่นนี้แล้ว (${clash.code})`);
+}

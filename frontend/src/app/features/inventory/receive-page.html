@@ -1,0 +1,164 @@
+<div class="page-header">
+  <h1>รับเข้าวัสดุ</h1>
+  @if (isAdmin) {
+    <button mat-stroked-button (click)="openImport()">
+      <mat-icon>upload_file</mat-icon>
+      นำเข้าจากไฟล์
+    </button>
+  }
+  <a mat-button routerLink="/inventory/history">
+    <mat-icon>history</mat-icon>
+    ดูประวัติ
+  </a>
+</div>
+
+<section class="card">
+  <h2>เลือกวัสดุ</h2>
+  <mat-form-field class="full" subscriptSizing="dynamic">
+    <mat-label>ค้นหา SKU ชื่อ ยี่ห้อ หรือรุ่น</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput [formControl]="search" />
+  </mat-form-field>
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  <div class="picker">
+    @for (m of cards()?.items ?? []; track m.id) {
+      <app-material-card [material]="m" [selected]="isPicked(m)" (picked)="add($event)" />
+    } @empty {
+      <p class="empty">{{ loading() ? 'กำลังโหลด...' : 'ไม่พบวัสดุ' }}</p>
+    }
+  </div>
+  <mat-paginator
+    [length]="cards()?.meta?.total ?? 0"
+    [pageIndex]="pageIndex()"
+    [pageSize]="cardsPerPage"
+    [hidePageSize]="true"
+    (page)="onPage($event)"
+  />
+  <p class="muted">กดการ์ดเพื่อเพิ่มในใบรับเข้า · ไม่มีวัสดุในระบบ ให้เพิ่มที่ <a routerLink="/materials/new">เพิ่มวัสดุ</a> ก่อน</p>
+</section>
+
+<form class="card" [formGroup]="form" (ngSubmit)="submit()">
+  <h2>ใบรับเข้า</h2>
+  <div class="form-grid header">
+    <mat-form-field>
+      <mat-label>ปีงบประมาณ (พ.ศ.)</mat-label>
+      <input matInput type="number" formControlName="fiscalYear" />
+      <mat-error>ปีงบประมาณต้องเป็นปี พ.ศ.</mat-error>
+    </mat-form-field>
+    <mat-form-field class="span-2">
+      <mat-label>ชื่อโครงการ (TOR)</mat-label>
+      <input matInput formControlName="projectName" placeholder="เช่น วัสดุปลายเปิดปี 2569" />
+    </mat-form-field>
+  </div>
+
+  @if (items.length) {
+    <div formArrayName="items" class="lines">
+      @for (line of items.controls; track line; let i = $index) {
+        @let m = line.controls.material.value;
+        <div class="line" [formGroupName]="i">
+          <div class="line-head">
+            <div class="line-title">
+              <span class="line-thumb">
+                @if (imageUrl(m); as src) {
+                  <img [src]="src" alt="" />
+                } @else {
+                  <mat-icon>image_not_supported</mat-icon>
+                }
+              </span>
+              <div>
+                <strong>{{ m.name }}</strong>
+                <span class="muted"> {{ m.code }} · คงเหลือ {{ m.currentQuantity }} {{ m.unit }}</span>
+                @if (m.trackingType === 'SERIAL') {
+                  <span class="badge badge-neutral">รายชิ้น (S/N)</span>
+                }
+              </div>
+            </div>
+            <button mat-icon-button type="button" (click)="remove(i)" aria-label="ลบรายการ">
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          </div>
+
+          <div class="line-fields">
+            <mat-form-field class="qty">
+              <mat-label>จำนวนรับเข้า</mat-label>
+              <input
+                matInput
+                type="number"
+                min="1"
+                step="1"
+                formControlName="quantity"
+                [id]="'line-' + m.id"
+                [errorStateMatcher]="errorMatcher"
+              />
+              <span matTextSuffix>{{ m.unit }}</span>
+              @let q = line.controls.quantity;
+              @if (q.hasError('server')) {
+                <mat-error>{{ q.getError('server') }}</mat-error>
+              } @else if (q.hasError('positiveInteger')) {
+                <mat-error>ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป</mat-error>
+              } @else if (q.hasError('max')) {
+                <mat-error>ครั้งละไม่เกิน 1,000 ชิ้น</mat-error>
+              } @else {
+                <mat-error>กรุณากรอกจำนวน</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field class="qty">
+              <mat-label>ราคาต่อหน่วย (บาท)</mat-label>
+              <input matInput type="number" min="0" step="0.01" formControlName="unitPrice" placeholder="ไม่บังคับ" />
+            </mat-form-field>
+            @if (m.trackingType === 'SERIAL') {
+              @let room = line.controls.storageLocationId;
+              <app-location-picker
+                class="room"
+                label="เก็บที่"
+                subscript="fixed"
+                [locations]="rooms()"
+                [value]="room.value"
+                (valueChange)="room.setValue($event)"
+                [placeholder]="m.storageLocation ? '' : 'ไม่ระบุ'"
+                [error]="room.getError('server')"
+              />
+              <mat-form-field class="serials">
+                <mat-label>S/N (ไม่บังคับ) · ใส่แล้ว {{ serialCount(line) }} จาก {{ q.value ?? 0 }} ชิ้น</mat-label>
+                <textarea
+                  matInput
+                  rows="3"
+                  formControlName="serialNumbers"
+                  [errorStateMatcher]="errorMatcher"
+                  placeholder="1 บรรทัดต่อ 1 S/N · วางจาก Excel หรือยิงบาร์โค้ดได้"
+                ></textarea>
+                <mat-hint>ชิ้นที่ไม่ใส่ S/N ระบบสร้าง S/N ชั่วคราวให้ แก้เป็น S/N จริงทีหลังได้</mat-hint>
+                @let sn = line.controls.serialNumbers;
+                @if (sn.hasError('tooMany')) {
+                  <mat-error>S/N เกินจำนวนรับเข้า ({{ sn.getError('tooMany') }} ชิ้น)</mat-error>
+                } @else if (sn.hasError('duplicate')) {
+                  <mat-error>S/N ซ้ำในรายการ: {{ sn.getError('duplicate') }}</mat-error>
+                } @else if (sn.hasError('invalid')) {
+                  <mat-error>S/N ต้องไม่มีช่องว่าง: {{ sn.getError('invalid') }}</mat-error>
+                } @else {
+                  <mat-error>{{ sn.getError('server') }}</mat-error>
+                }
+              </mat-form-field>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  } @else {
+    <p class="empty">ยังไม่มีรายการ กดการ์ดวัสดุด้านบนเพื่อเพิ่ม</p>
+  }
+
+  <mat-form-field class="full note">
+    <mat-label>หมายเหตุ</mat-label>
+    <textarea matInput rows="2" formControlName="note"></textarea>
+  </mat-form-field>
+
+  <div class="actions">
+    <span class="muted count">{{ items.length }} รายการ</span>
+    <button mat-flat-button type="submit" [disabled]="saving() || items.length === 0 || form.invalid">
+      {{ saving() ? 'กำลังบันทึก...' : 'ยืนยันรายการรับเข้า' }}
+    </button>
+  </div>
+</form>

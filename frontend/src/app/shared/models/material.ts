@@ -1,11 +1,20 @@
 import { SortOrder } from './api';
 
-export type MaterialStatus = 'ACTIVE' | 'INACTIVE';
+
+/** Spec v2.2 D9: total count only, or one unit per serial number. */
+export type TrackingType = 'QUANTITY' | 'SERIAL';
+
+export const TRACKING_LABELS: Record<TrackingType, string> = {
+  QUANTITY: 'ยอดรวม',
+  SERIAL: 'รายชิ้น (S/N)',
+};
 
 export interface Category {
   id: string;
   name: string;
   description: string | null;
+  /** D23: SKU prefix (CON-001 → CON); new materials get its next number. null = not set yet. */
+  codePrefix: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -13,6 +22,7 @@ export interface Category {
 export interface CategoryInput {
   name: string;
   description: string | null;
+  codePrefix: string | null;
 }
 
 export interface Material {
@@ -21,25 +31,35 @@ export interface Material {
   name: string;
   categoryId: string;
   category: { id: string; name: string };
+  brand: string | null;
+  model: string | null;
+  trackingType: TrackingType;
+  storageLocationId: string | null;
+  storageLocation: { id: string; name: string } | null;
   unit: string;
   currentQuantity: number;
+  /** Pieces in withdrawal requests still waiting for approval (D17). */
+  pendingQuantity: number;
   minStock: number;
-  location: string | null;
-  status: MaterialStatus;
+  /** D20: when the photo last changed; null = no photo. Also the photo URL's cache version. */
+  imageUpdatedAt: string | null;
+  /** D23, GET /materials/:id only: pieces in stock per room; storageLocationId null = no room ("ไม่ระบุ") */
+  stockByLocation?: { storageLocationId: string | null; name: string | null; count: number }[];
   createdAt: string;
   updatedAt: string;
 }
 
 /** currentQuantity is never accepted: stock changes only through transactions. */
 export interface MaterialInput {
-  code: string;
+  /** SKU: sent on edit only (D6); the server numbers new materials from the category prefix (D23). */
+  code?: string;
   name: string;
   categoryId: string;
+  brand: string | null;
+  model: string | null;
   unit: string;
   minStock: number;
-  location: string | null;
-  /** ADMIN only (PUT). */
-  status?: MaterialStatus;
+  storageLocationId: string | null;
 }
 
 export type MaterialSortBy = 'code' | 'name' | 'currentQuantity' | 'updatedAt';
@@ -47,8 +67,13 @@ export type MaterialSortBy = 'code' | 'name' | 'currentQuantity' | 'updatedAt';
 export interface MaterialQuery {
   search?: string;
   categoryId?: string;
-  status?: MaterialStatus;
+  storageLocationId?: string;
+  trackingType?: TrackingType;
   lowStock?: boolean;
+  outOfStock?: boolean;
+  /** currentQuantity > 0 */
+  inStock?: boolean;
+  noImage?: boolean;
   sortBy?: MaterialSortBy;
   sortOrder?: SortOrder;
   page?: number;

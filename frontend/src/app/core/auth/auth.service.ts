@@ -20,9 +20,9 @@ export class AuthService {
     }
   }
 
-  login(email: string, password: string) {
+  login(username: string, password: string) {
     return this.http
-      .post<ApiSuccess<User>>(`${API}/auth/login`, { email, password })
+      .post<ApiSuccess<User>>(`${API}/auth/login`, { username, password })
       .pipe(unwrap(), tap((user) => this.user.set(user)));
   }
 
@@ -38,4 +38,4 @@ export class AuthService {
 
 /** Where each role lands after login (spec §1). */
 export const homeFor = (role: Role | null): string =>
-  role === 'USER' ? '/inventory/transactions' : '/dashboard';
+  role === 'USER' ? '/materials' : '/dashboard';
