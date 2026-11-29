@@ -13,6 +13,7 @@ export function createApp() {
   // JSON only: together with SameSite=Lax cookies this blocks cross-site form posts (CSRF).
   // Only request bodies carry signature images (D17); the first parser to run wins.
   app.use('/api/v1/inventory/requests', express.json({ limit: '512kb' }));
+  app.use('/api/v1/purchase-proposals', express.json({ limit: '512kb' })); // D24 photo in the body
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 

@@ -28,6 +28,7 @@ const NAV: NavItem[] = [
   { path: '/materials', label: 'รายการวัสดุ', icon: 'inventory_2' },
   { path: '/inventory/receive', label: 'รับเข้า', icon: 'add_box', roles: ['ADMIN', 'STAFF'] },
   { path: '/inventory/requests', label: 'คำขอเบิก', icon: 'approval' },
+  { path: '/purchase-proposals', label: 'เสนอซื้อวัสดุใหม่', icon: 'add_shopping_cart', roles: ['ADMIN', 'STAFF'] },
   { path: '/inventory/history', label: 'ประวัติรับ-จ่าย', icon: 'history' },
   { path: '/units', label: 'ค้นหา S/N', icon: 'qr_code_2', roles: ['ADMIN', 'STAFF'] },
   { path: '/units/moves', label: 'ประวัติการย้าย', icon: 'swap_horiz', roles: ['ADMIN', 'STAFF'] },

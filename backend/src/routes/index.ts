@@ -8,6 +8,7 @@ import {
   inventory,
   lookup,
   material,
+  proposal,
   requests,
   unit,
   user,
@@ -80,6 +81,16 @@ export function apiRouter(): Router {
   // D23: moving pieces between storage rooms, with an append-only history
   r.post('/units/moves', staff, unit.move);
   r.get('/units/moves', staff, unit.moves);
+  // D24: purchase proposals (decisions are ADMIN only)
+  r.get('/purchase-proposals', staff, proposal.list);
+  r.get('/purchase-proposals/years', staff, proposal.years);
+  r.get('/purchase-proposals/:id', staff, proposal.get);
+  r.get('/purchase-proposals/:id/image', staff, proposal.image);
+  r.post('/purchase-proposals', staff, proposal.create);
+  r.put('/purchase-proposals/:id', staff, proposal.update);
+  r.delete('/purchase-proposals/:id', staff, proposal.remove);
+  r.post('/purchase-proposals/:id/decision', admin, proposal.decide);
+
   r.get('/lookups', lookup.all);
   r.post('/lookups/departments', admin, lookup.createDepartment);
   r.put('/lookups/departments/:id', admin, lookup.updateDepartment);

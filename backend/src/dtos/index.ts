@@ -351,3 +351,43 @@ export const topWithdrawnSchema = z.object({
 export const daysSchema = z.object({
   days: z.coerce.number().int().positive().optional(),
 });
+
+// ---- purchase proposals (D24) ----
+
+/** The browser shrinks the photo to an 800x800 JPEG and sends it as a data URL with the form. */
+const jpegDataUrl = z
+  .string({ error: 'กรุณาเลือกรูป' })
+  .max(700_000, 'รูปมีขนาดใหญ่เกินไป')
+  .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/, 'ไฟล์ต้องเป็นรูป JPG')
+  .transform((s) => new Uint8Array(Buffer.from(s.slice(23), 'base64')))
+  .refine((b) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff, 'ไฟล์ต้องเป็นรูป JPG');
+
+const proposalFields = {
+  fiscalYear,
+  proposerName: text('ชื่อ-สกุลผู้เสนอ', 200),
+  name: text('ชื่อวัสดุ', 200),
+  brand: optionalText('ยี่ห้อ', 100),
+  model: optionalText('รุ่น', 100),
+  estimatedUnitPrice: z.number().nonnegative('ราคาต้องไม่ติดลบ').max(99_999_999.99).nullish().transform((v) => v ?? null),
+  // http(s) only, so a stored link can never run script when clicked.
+  shopUrl: z
+    .url({ protocol: /^https?$/, error: 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://' })
+    .max(1000, 'ลิงก์ยาวเกิน 1000 ตัวอักษร'),
+};
+export const proposalSchema = z.object({ ...proposalFields, image: jpegDataUrl });
+/** Editing: no image = keep the current one. */
+export const updateProposalSchema = z.object({ ...proposalFields, image: jpegDataUrl.optional() });
+export type ProposalInput = z.infer<typeof updateProposalSchema>;
+
+export const listProposalsSchema = pageQuery.extend({
+  fiscalYear: z.coerce.number().int().optional(),
+  status: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
+  search: z.string().trim().optional(),
+});
+export type ListProposalsQuery = z.infer<typeof listProposalsSchema>;
+
+export const decideProposalSchema = z.object({
+  status: z.enum(['APPROVED', 'REJECTED'], { error: 'ผลการพิจารณาไม่ถูกต้อง' }),
+  reason: optionalText('เหตุผล', 400),
+});
+export type DecideProposalInput = z.infer<typeof decideProposalSchema>;

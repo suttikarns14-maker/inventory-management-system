@@ -1,17 +1,18 @@
 # ส่งต่องานสำหรับ session ถัดไป
 
 > **วิธีใช้:** เริ่ม session ใหม่แล้วพิมพ์ว่า "อ่าน docs/handoff.md แล้วทำต่อ" · ไฟล์นี้สรุปแค่สิ่งที่ `CLAUDE.md` และ `docs/status.md` ไม่ได้บอก ไม่ต้องย้อนอ่านประวัติแชทเก่า
-> **อัปเดตล่าสุด:** 2026-11-29 (จบ session: D23 ส่วน 2 เสร็จ · ทุกอย่าง merge เข้า `develop` และ `main` แล้ว push ทั้งคู่)
+> **อัปเดตล่าสุด:** 2026-11-29 ดึก (D24 เสนอซื้อวัสดุใหม่ เสร็จใน branch `feat/purchase-proposals` ยังไม่ merge · รูปจากเว็บ 28 วัสดุ · ทดสอบเบราว์เซอร์ข้อ 3)
 
 ## 1. สถานะตอนนี้
 
-- **Git:** `develop` = `main` (โค้ดเหมือนกัน) push แล้วทั้งคู่ 2026-11-29 · ไม่มีงานค้างที่ยังไม่ commit · working copy อยู่ที่ `develop` · branch `feat/*` เก่ายังไม่ได้ลบ (merge หมดแล้ว ลบได้ถ้าผู้ใช้สั่ง)
+- **Git:** working copy อยู่ที่ **`feat/purchase-proposals`** (D24, ยังไม่ merge, ยังไม่ push) · `develop` push แล้ว (handoff 2 ครั้ง) · `main` ยังเป็นรุ่นก่อน · branch `feat/*` เก่ายังไม่ได้ลบ
+- **D24 เสนอซื้อวัสดุใหม่ (session นี้):** ออกแบบ `docs/superpowers/specs/2026-11-29-purchase-proposals-design.md` · แผน `docs/superpowers/plans/2026-11-29-purchase-proposals.md` · BE 135, FE 32, browser 23 ข้อ · ลบใช้ `confirm()` (เหมือนหน้าอื่น ไม่ใช่ MatDialog ตามสเปก)
 - **ฟีเจอร์ล่าสุดที่อยู่ใน `main`:** D17 คำขอเบิก + อนุมัติ · D18 รับคืน · D19 ลบ/กู้คืนวัสดุทดสอบ · ที่อยู่ประจำหน่วยงาน · D20 รูปวัสดุ + หน้า catalog · D21 เบิกผ่านตะกร้า + รับเข้าด้วยการ์ดรูป · D22 ลบข้อมูลอ้างอิงที่ไม่เคยใช้ · D23 SKU อัตโนมัติ + ที่เก็บรายชิ้น + ย้ายที่เก็บ + ประวัติการย้าย (รายละเอียดอยู่ใน `docs/status.md`)
 - **D23 ส่วน 2 (session นี้):** ทำตามเอกสารออกแบบ `docs/superpowers/specs/2026-11-29-sku-and-unit-locations-design.md` (ไม่ได้เขียนแผนแยก) · BE 119, FE 29, browser 13 ข้อบน DB ทดสอบ (รวมจอ 390px)
   - ห้องข้าง S/N ในหน้าอนุมัติ และการกรองประวัติการย้ายจาก URL ทดสอบในเบราว์เซอร์แล้ว (ดูข้อ 3 ในตารางงาน) · หน้าประวัติการย้ายไม่มีช่องเลือกวัสดุ กรองได้จาก URL (`?materialId=`) อย่างเดียว
   - ข้อจำกัดที่รู้: กู้คืนวัสดุ (D19) จะ error ถ้าห้องที่อยู่ในประวัติการย้ายหรือห้องของชิ้นถูกลบไปหลังลบวัสดุ · เมนู "ค้นหา S/N" ใช้ `exact` match เพื่อไม่ให้ไฮไลต์ซ้อนกับ "ประวัติการย้าย"
-- **DB จริง:** migration ครบ 11 ตัว (ล่าสุด `20261129200000_unit_moves`) · sandbox reset หลัง migrate แล้ว · วัสดุ 170 (SERIAL ทั้งหมด) · ชิ้น 4,659 · หน่วยงาน 289 · ยังไม่มีประวัติการย้าย · import `IT_Inventory.xlsx` ใหม่เมื่อ 2026-11-29 (คำขอเบิก/ประวัติการลบถูกล้างตอนนั้น)
-- **ไฟล์สำรอง** (`backend/backups/`, ไม่ขึ้น Git): ล่าสุด `before-web-images-20261129-201415.sql` · ก่อนหน้า `before-unit-moves-20261129-183215.sql`, `before-category-code-prefix-20261129-180738.sql`, `before-gsheet-images-20261129-132133.sql`, `before-reimport-20261129-113441.sql` และไฟล์ `before-*` ของแต่ละ migration เก่า
+- **DB จริง:** migration ครบ 12 ตัว (ล่าสุด `20261130000000_purchase_proposals`, D24) · **sandbox ยังไม่ได้ reset** (ผู้ใช้ต้องรัน `reset-sandbox.bat`) · วัสดุ 170 (SERIAL ทั้งหมด) · ชิ้น 4,659 · หน่วยงาน 289 · ยังไม่มีประวัติการย้าย · import `IT_Inventory.xlsx` ใหม่เมื่อ 2026-11-29 (คำขอเบิก/ประวัติการลบถูกล้างตอนนั้น)
+- **ไฟล์สำรอง** (`backend/backups/`, ไม่ขึ้น Git): ล่าสุด `before-purchase-proposals-20261129-221534.sql` · ก่อนหน้า `before-web-images-20261129-201415.sql`, `before-unit-moves-20261129-183215.sql`, `before-category-code-prefix-20261129-180738.sql`, `before-gsheet-images-20261129-132133.sql`, `before-reimport-20261129-113441.sql` และไฟล์ `before-*` ของแต่ละ migration เก่า
 - **บัญชี:** `Admin`, `Admin2` และผู้ใช้อื่นรวม 4 คน · ผู้ใช้ตั้งรหัส `Admin`/`Admin2` เอง (ห้ามเขียนลงเอกสาร) · `SEED_ADMIN_PASSWORD` ใน `backend/.env` เป็นค่าเก่า ใช้แค่ตอน seed **ห้ามพิมพ์ค่านี้ในแชท โค้ด หรือเอกสาร** · login ผิด 5 ครั้งโดนล็อก 15 นาที (เก็บในหน่วยความจำ restart BE แล้วหาย) · Admin อนุมัติคำขอของตัวเองไม่ได้ ต้องมี STAFF/ADMIN อีกคน
 - **server:** ผู้ใช้เปิด BE 3000 / FE 4200 เอง (รันโค้ดจาก working copy) · ถ้าหน้าใหม่ของ D23 error หลังสลับ branch ให้ restart BE เพื่อโหลด Prisma client ใหม่ · เว็บทดลอง: `start-sandbox.bat` → http://localhost:4210 (BE 3100, DB `inventory_sandbox`) · `reset-sandbox.bat` คัดลอก DB จริงทับ (ทำทุกครั้งหลัง migrate DB จริง)
 
@@ -68,7 +69,7 @@
 
 ## 5. วิธีทดสอบที่ใช้มา
 
-- **BE:** `cd backend && npm test` ใช้ DB `inventory_test` (ห้ามชี้ไป DB จริง) ตอนนี้ **119 ข้อ** (D23 ย้ายห้องใน `test/moves.test.ts`) (D19 อยู่ใน `test/deletion.test.ts`, D20 รูปวัสดุใน `test/images.test.ts`) · test ที่ต้องการรายการเบิกใช้ `withdraw(username, body)` ใน `test/helpers.ts` (สร้างคำขอแล้วให้คนอื่นอนุมัติ) · รับคืนอยู่ใน `test/returns.test.ts`
+- **BE:** `cd backend && npm test` ใช้ DB `inventory_test` (ห้ามชี้ไป DB จริง) ตอนนี้ **135 ข้อ** (D24 ใน `test/proposals.test.ts`, D23 ย้ายห้องใน `test/moves.test.ts`) (D19 อยู่ใน `test/deletion.test.ts`, D20 รูปวัสดุใน `test/images.test.ts`) · test ที่ต้องการรายการเบิกใช้ `withdraw(username, body)` ใน `test/helpers.ts` (สร้างคำขอแล้วให้คนอื่นอนุมัติ) · รับคืนอยู่ใน `test/returns.test.ts`
 - **FE:** `cd frontend && npm test -- --watch=false` (17 ข้อ: mock + ช่องเซ็นชื่อ + payload รับคืน) และ `npx ng build`
 - **Playwright กับปุ่มที่ชื่อซ้ำบางส่วน:** `getByRole('link', { name: 'อนุมัติ' })` จะเจอเมนู "คำขอเบิก" ที่มีป้าย "รออนุมัติ" ด้วย ให้ใส่ `exact: true`
 - **ตรวจไฟล์ Excel ก่อน import (อ่านอย่างเดียว):** script ชั่วคราวใน `backend/` เรียก `previewInitialImport(admin, buffer)` แล้วพิมพ์ `summary`, `unmatched`, `issues` (DB ต้องไม่มีวัสดุ ไม่งั้นเรียกไม่ได้) · ตรวจเพิ่มเอง: หัวคอลัมน์ครบไหม (ถ้าชื่อไม่ตรง ระบบไม่ error แต่ข้อมูลคอลัมน์นั้นจะหายไปเฉยๆ เช่น "สถานะการเบิก"), S/N ซ้ำข้ามวัสดุ, แถวที่ไม่มีประเภท
