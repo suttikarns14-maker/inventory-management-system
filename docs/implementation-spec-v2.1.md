@@ -344,6 +344,14 @@ export class AppError extends Error {
 | | GET | `/dashboard/by-location` | ADMIN, STAFF | ไม่มี query · ดู §6.8 |
 | | GET | `/dashboard/by-location/:id/materials` | ADMIN, STAFF | `:id` = `none` สำหรับไม่ระบุสถานที่ · ดู §6.8 |
 | | GET | `/dashboard/export` | ADMIN, STAFF | ไฟล์ `.xlsx` · ดู §6.9 |
+| **Purchase proposals (D24)** | GET | `/purchase-proposals` | ADMIN, STAFF | `fiscalYear`, `status` (PENDING\|APPROVED\|REJECTED), `search` (ชื่อ/ยี่ห้อ/รุ่น/ผู้เสนอ), `page`, `limit` · แถวมี `imageUpdatedAt`, `lastReason` ไม่มี bytes รูป |
+| | GET | `/purchase-proposals/years` | ADMIN, STAFF | ปีงบที่มีข้อมูล (มากไปน้อย) |
+| | GET | `/purchase-proposals/:id` | ADMIN, STAFF | + `decisions[]` ใหม่สุดก่อน |
+| | GET | `/purchase-proposals/:id/image` | ADMIN, STAFF | `image/jpeg` · cache ยาวเมื่อมี `?v=` |
+| | POST | `/purchase-proposals` | ADMIN, STAFF | `fiscalYear`, `proposerName`, `name`, `shopUrl` (http/https), `image` (JPEG data URL) บังคับ · `brand`, `model`, `estimatedUnitPrice` ไม่บังคับ · body ≤ 512 KB → 201 |
+| | PUT | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) · ไม่ส่ง `image` = ใช้รูปเดิม |
+| | DELETE | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) |
+| | POST | `/purchase-proposals/:id/decision` | ADMIN | `{ status: APPROVED\|REJECTED, reason? }` · เหตุผลบังคับเมื่อไม่อนุมัติหรือเปลี่ยนผล · สถานะเดิมซ้ำ 409 `PROPOSAL_SAME_STATUS` · ชนกัน 409 `PROPOSAL_CHANGED` · เก็บประวัติใน `purchase_proposal_decisions` |
 
 Filter สต็อกต่ำเทียบสอง column จึงใช้ field reference ของ Prisma:
 `where: { currentQuantity: { lte: prisma.material.fields.minStock } }`
