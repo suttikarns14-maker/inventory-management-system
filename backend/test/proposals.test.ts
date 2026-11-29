@@ -143,3 +143,56 @@ describe('update and delete', () => {
     expect((await staff.delete(`${URL}/00000000-0000-0000-0000-000000000000`)).status).toBe(404);
   });
 });
+
+describe('decision (ADMIN)', () => {
+  const decide = async (who: string, id: string, payload: object) =>
+    (await loginAs(who)).post(`${URL}/${id}/decision`).send(payload);
+  const create = async () => (await (await loginAs('staff')).post(URL).send(body)).body.data.id as string;
+
+  it('STAFF cannot decide', async () => {
+    expect((await decide('staff', await create(), { status: 'APPROVED' })).status).toBe(403);
+  });
+
+  it('first approval needs no reason', async () => {
+    const res = await decide('admin', await create(), { status: 'APPROVED' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('APPROVED');
+    expect(res.body.data.decisions).toHaveLength(1);
+    expect(res.body.data.decisions[0]).toMatchObject({ status: 'APPROVED', reason: null, decidedBy: { fullName: 'ผู้ใช้ admin' } });
+  });
+
+  it('rejecting needs a reason; whitespace is no reason', async () => {
+    const id = await create();
+    for (const payload of [{ status: 'REJECTED' }, { status: 'REJECTED', reason: '   ' }]) {
+      const res = await decide('admin', id, payload);
+      expect(res.status).toBe(400);
+      expect(fields(res)).toContain('reason');
+    }
+  });
+
+  it('changing a decision needs a reason and keeps the history, newest first', async () => {
+    const id = await create();
+    await decide('admin', id, { status: 'APPROVED' });
+    const noReason = await decide('admin', id, { status: 'REJECTED' });
+    expect(noReason.status).toBe(400);
+    expect(fields(noReason)).toContain('reason');
+
+    const res = await decide('admin', id, { status: 'REJECTED', reason: 'งบไม่พอ' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.decisions.map((d: { status: string }) => d.status)).toEqual(['REJECTED', 'APPROVED']);
+    const list = await (await loginAs('staff')).get(URL);
+    expect(list.body.data[0]).toMatchObject({ status: 'REJECTED', lastReason: 'งบไม่พอ' });
+
+    expect((await decide('admin', id, { status: 'APPROVED' })).status).toBe(400);
+    expect((await decide('admin', id, { status: 'APPROVED', reason: 'ได้งบเพิ่ม' })).status).toBe(200);
+  });
+
+  it('same status again → 409 PROPOSAL_SAME_STATUS; unknown id → 404', async () => {
+    const id = await create();
+    await decide('admin', id, { status: 'APPROVED' });
+    const again = await decide('admin', id, { status: 'APPROVED', reason: 'ซ้ำ' });
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('PROPOSAL_SAME_STATUS');
+    expect((await decide('admin', '00000000-0000-0000-0000-000000000000', { status: 'APPROVED' })).status).toBe(404);
+  });
+});
