@@ -13,6 +13,8 @@ export interface ReasonDialogData {
   /** 'password' turns this into a "set new password" prompt. */
   type?: 'text' | 'password';
   minLength?: number;
+  /** D24: the value may be left empty (closes with ""). */
+  optional?: boolean;
 }
 
 /** Asks for one required text value. Closes with the value, or undefined on cancel. */
@@ -58,11 +60,14 @@ export class ReasonDialog {
   protected readonly value = new FormControl('', {
     nonNullable: true,
     // pattern(/\S/): spaces only would otherwise pass required yet be refused on submit without a message.
-    validators: [Validators.required, Validators.pattern(/\S/), Validators.minLength(this.data.minLength ?? 1)],
+    validators: this.data.optional
+      ? []
+      : [Validators.required, Validators.pattern(/\S/), Validators.minLength(this.data.minLength ?? 1)],
   });
 
   protected submit(): void {
     this.value.markAsTouched();
-    if (this.value.valid && this.value.value.trim()) this.ref.close(this.value.value.trim());
+    const v = this.value.value.trim();
+    if (this.value.valid && (v || this.data.optional)) this.ref.close(v);
   }
 }

@@ -33,9 +33,10 @@ const NAV: NavItem[] = [
   { path: '/units/moves', label: 'ประวัติการย้าย', icon: 'swap_horiz', roles: ['ADMIN', 'STAFF'] },
   { path: '/settings/categories', label: 'หมวดหมู่วัสดุ', icon: 'category', roles: ['ADMIN'] },
   { path: '/settings/lookups', label: 'ข้อมูลอ้างอิง', icon: 'list_alt', roles: ['ADMIN'] },
+  { path: '/purchase-proposals', label: 'เสนอซื้อวัสดุใหม่', icon: 'add_shopping_cart', roles: ['ADMIN', 'STAFF'] },
   { path: '/settings/users', label: 'จัดการผู้ใช้', icon: 'group', roles: ['ADMIN'] },
   { path: '/settings/import', label: 'นำเข้าข้อมูล', icon: 'upload_file', roles: ['ADMIN'] },
-  { path: '/settings/deletion-logs', label: 'ประวัติการลบ', icon: 'delete_sweep', roles: ['ADMIN'] },
+  { path: '/settings/deletion-logs', label: 'ประวัติการลบวัสดุ', icon: 'delete_sweep', roles: ['ADMIN'] },
 ];
 
 @Component({

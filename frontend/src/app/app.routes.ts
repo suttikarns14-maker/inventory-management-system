@@ -100,6 +100,13 @@ export const routes: Routes = [
           import('./features/inventory/request-list-page').then((m) => m.RequestListPage),
       },
       {
+        path: 'purchase-proposals',
+        title: 'เสนอซื้อวัสดุใหม่',
+        data: { roles: ['ADMIN', 'STAFF'] },
+        loadComponent: () =>
+          import('./features/proposals/proposals-page').then((m) => m.ProposalsPage),
+      },
+      {
         path: 'inventory/requests/:id/approve',
         title: 'อนุมัติคำขอเบิก',
         data: { roles: ['ADMIN', 'STAFF'] },
@@ -139,7 +146,7 @@ export const routes: Routes = [
       },
       {
         path: 'settings/deletion-logs',
-        title: 'ประวัติการลบ',
+        title: 'ประวัติการลบวัสดุ',
         data: { roles: ['ADMIN'] },
         loadComponent: () =>
           import('./features/settings/deletion-logs-page').then((m) => m.DeletionLogsPage),

@@ -11,6 +11,7 @@ import * as deletions from '../services/deletion.service.js';
 import * as images from '../services/image.service.js';
 import * as importer from '../services/import.service.js';
 import * as lookups from '../services/lookup.service.js';
+import * as proposals from '../services/proposal.service.js';
 import * as units from '../services/unit.service.js';
 import * as withdrawals from '../services/request.service.js';
 import * as materials from '../services/material.service.js';
@@ -244,6 +245,17 @@ function uploadedFile(req: Request): Buffer {
   return req.body;
 }
 
+/** The browser sends the original file name URI-encoded (headers are ASCII only); kept for the receipt note. */
+function uploadedFileName(req: Request): string {
+  let name = '';
+  try {
+    name = decodeURIComponent(req.get('x-file-name') ?? '');
+  } catch {
+    // malformed encoding: treat as unnamed
+  }
+  return name.replace(/[\r\n"]/g, '').trim().slice(0, 200) || 'ไม่ระบุชื่อ';
+}
+
 export const imports = {
   async previewInitial(req: Request, res: Response) {
     ok(res, await importer.previewInitialImport(currentUser(req), uploadedFile(req)));
@@ -252,7 +264,7 @@ export const imports = {
     ok(res, await importer.commitInitialImport(currentUser(req), dto.commitInitialImportSchema.parse(req.body)), 201);
   },
   async previewReceipt(req: Request, res: Response) {
-    ok(res, await importer.previewReceiptImport(currentUser(req), uploadedFile(req)));
+    ok(res, await importer.previewReceiptImport(currentUser(req), uploadedFile(req), uploadedFileName(req)));
   },
   async commitReceipt(req: Request, res: Response) {
     ok(res, await importer.commitReceiptImport(currentUser(req), dto.commitReceiptImportSchema.parse(req.body)), 201);
@@ -262,6 +274,12 @@ export const imports = {
       .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .attachment('receipt-template.xlsx')
       .send(await importer.receiptTemplate());
+  },
+  async initialTemplate(_req: Request, res: Response) {
+    res
+      .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .attachment('initial-import-template.xlsx')
+      .send(await importer.initialTemplate());
   },
 };
 
@@ -300,5 +318,37 @@ export const dashboards = {
       .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .attachment(`dashboard-${bangkokDate()}.xlsx`)
       .send(await dashboard.exportWorkbook());
+  },
+};
+
+/** D24: purchase proposals for a coming fiscal year. */
+export const proposal = {
+  async list(req: Request, res: Response) {
+    const q = dto.listProposalsSchema.parse(req.query);
+    sendPage(res, await proposals.listProposals(q), q);
+  },
+  async years(_req: Request, res: Response) {
+    ok(res, await proposals.listYears());
+  },
+  async get(req: Request, res: Response) {
+    ok(res, await proposals.getProposal(id(req)));
+  },
+  /** The URL carries ?v=<imageUpdatedAt>, so a cached copy never goes stale. */
+  async image(req: Request, res: Response) {
+    const img = await proposals.getProposalImage(id(req));
+    res.type('image/jpeg').set('Cache-Control', 'private, max-age=31536000, immutable').send(Buffer.from(img.data));
+  },
+  async create(req: Request, res: Response) {
+    ok(res, await proposals.createProposal(currentUser(req), dto.proposalSchema.parse(req.body)), 201);
+  },
+  async update(req: Request, res: Response) {
+    ok(res, await proposals.updateProposal(id(req), dto.updateProposalSchema.parse(req.body)));
+  },
+  async remove(req: Request, res: Response) {
+    await proposals.deleteProposal(id(req));
+    ok(res, null);
+  },
+  async decide(req: Request, res: Response) {
+    ok(res, await proposals.decideProposal(currentUser(req), id(req), dto.decideProposalSchema.parse(req.body)));
   },
 };

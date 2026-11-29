@@ -15,8 +15,13 @@ import { MaterialService } from '../materials/material.service';
   selector: 'app-deletion-logs-page',
   imports: [DatePipe, MatButtonModule, MatIconModule, MatPaginatorModule],
   template: `
-    <div class="page-header"><h1>ประวัติการลบ</h1></div>
+    <div class="page-header"><h1>ประวัติการลบวัสดุ</h1></div>
     <section class="card">
+      <p>
+        รายการวัสดุที่ ADMIN ลบออกจากระบบ (ใช้ลบวัสดุทดสอบหรือวัสดุที่สร้างผิด) จากปุ่ม "ลบ" ในหน้ารายละเอียดวัสดุ
+        · การลบแต่ละครั้งลบ S/N, รายการรับเข้า-เบิก และคำขอเบิกที่มีแค่วัสดุนั้นไปด้วย
+        และเก็บสำเนาไว้ที่นี่ เพื่อดูย้อนหลังหรือกู้คืน
+      </p>
       <p class="muted">
         บันทึกนี้แก้ไขหรือลบไม่ได้ · ไฟล์สำเนาเก็บข้อมูลทุกแถวก่อนลบ · กู้คืนได้ครั้งเดียวต่อรายการ
         และต้องไม่มี SKU หรือ S/N ซ้ำกับที่มีอยู่ตอนนี้
