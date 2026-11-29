@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -72,6 +72,7 @@ export class MaterialListPage {
   private materials = inject(MaterialService);
   private notify = inject(Notify);
   private auth = inject(AuthService);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly canCreate = this.auth.hasRole('ADMIN', 'STAFF');
   protected readonly canEdit = this.auth.hasRole('ADMIN');
@@ -176,6 +177,8 @@ export class MaterialListPage {
 
   protected onPage(e: PageEvent): void {
     this.update({ page: e.pageIndex + 1, limit: e.pageSize }, e.pageSize !== this.query().limit);
+    // The page scrolls inside mat-sidenav-content, not window, so scroll the page element itself.
+    this.host.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   protected clearFilters(): void {
