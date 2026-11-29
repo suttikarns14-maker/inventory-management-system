@@ -1,10 +1,11 @@
 # ส่งต่องานสำหรับ session ถัดไป
 
 > **วิธีใช้:** เริ่ม session ใหม่แล้วพิมพ์ว่า "อ่าน docs/handoff.md แล้วทำต่อ" · ไฟล์นี้สรุปแค่สิ่งที่ `CLAUDE.md` และ `docs/status.md` ไม่ได้บอก ไม่ต้องย้อนอ่านประวัติแชทเก่า
-> **อัปเดตล่าสุด:** 2026-11-10 (D20 รูปวัสดุ + หน้า catalog เสร็จใน branch `feat/material-images` · ผู้ใช้สั่ง "เก็บ branch ไว้ก่อน" เพื่อลองใช้ ยังไม่ merge)
+> **อัปเดตล่าสุด:** 2026-11-29 (D21 เบิกผ่านตะกร้า + รับเข้าด้วยการ์ดรูป เสร็จใน branch `feat/catalog-cart` แตกจาก `feat/material-images` · ยังไม่ merge)
 
 ## 1. สถานะตอนนี้
 
+- **งานล่าสุด (2026-11-29): D21 เบิกผ่านตะกร้า** ใน branch `feat/catalog-cart` (แตกจาก `feat/material-images` ที่ commit งานค้างแล้ว) · เมนู "รับเข้า / เบิกจ่าย" ถูกแทนด้วยตะกร้า (`/cart`) + "รับเข้า" (`/inventory/receive`) · ไม่แก้ BE · FE 24, BE 103, browser 22 ข้อบน DB ทดสอบ · ทั้งสอง branch ยังไม่ merge เข้า `develop` รอผู้ใช้สั่ง (merge `feat/catalog-cart` จะได้ D20 ไปด้วย)
 - **งานล่าสุด (2026-11-10): D20 รูปวัสดุ + หน้า catalog อยู่ใน branch `feat/material-images` (แตกจาก `develop`) commit แล้ว ผู้ใช้ขอเก็บ branch ไว้ลองใช้ก่อน (ยังไม่ merge/push)** · ตอนนี้ working copy อยู่ที่ branch นี้ (server 3000/4200 รันโค้ด D20 อยู่) · หน้ารายการวัสดุเป็นการ์ดรูปเหมือนเว็บ catalog (สลับเป็นตารางได้), ชี้เมาส์ดูรายละเอียด, ตัวกรอง "ยังไม่มีรูป" · ADMIN/STAFF ใส่รูปที่หน้ารายละเอียดวัสดุ เบราว์เซอร์ย่อเป็น 800×800 พื้นขาว · รูปเก็บใน PostgreSQL (`pg_dump` ได้รูปด้วย) · migration `20261109164953_material_images` **รันกับ DB จริงแล้ว** · BE 102, FE 21, browser 18 ข้อบน DB ทดสอบ · review ทั้ง branch แล้ว ไม่มีเรื่องร้ายแรง · เอกสาร: `docs/superpowers/specs/2026-11-09-material-catalog-images-design.md`, `docs/superpowers/plans/2026-11-09-material-catalog-images.md`
 - **งานล่าสุด (2026-11-05): D19 ลบวัสดุทดสอบ commit และ merge เข้า `develop` ในเครื่องแล้ว (2026-11-09) ยังไม่ push** · ผู้ใช้เลือกแบบ B แต่ต้องตรวจย้อนหลังได้ · ADMIN กดปุ่ม "ลบ" ในหน้ารายละเอียดวัสดุ แล้วระบบลบวัสดุพร้อมรายการ/คำขอที่มีแค่วัสดุนั้น และเก็บ log + สำเนา JSON (เมนู "ประวัติการลบ") · migration `20261105120000_deletion_logs` **รันกับ DB จริงแล้ว** · **ปุ่มกู้คืน** ในหน้าประวัติการลบ (ใส่ทุกแถวกลับด้วย id/เลขที่เดิม, ครั้งเดียวต่อ log, ปฏิเสธถ้ารหัส/S/N ถูกใช้ซ้ำ) migration `20261105150000_deletion_restores` รันกับ DB จริงแล้ว · BE 89, FE 17, browser 10 + 7 ข้อบน DB ทดสอบ
 - **`feat/department-location` commit และ merge เข้า `develop` ในเครื่องแล้ว (2026-11-05) ยังไม่ push** · `develop` นำ origin อยู่ 4 commit
