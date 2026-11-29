@@ -138,7 +138,7 @@
 - [x] Test: BE 109, FE 27, browser 13 ข้อบน DB ทดสอบ
 
 ### Part 10: ที่เก็บรายชิ้น + ย้าย + ประวัติการย้าย (D23 ส่วน 2) ✅ (branch `feat/sku-unit-locations` ยังไม่ merge)
-- [x] DB: `unit_moves`, `unit_move_items`, enum `MoveSource` (migration `20261129200000_unit_moves` · **ยังไม่รันกับ DB จริง**)
+- [x] DB: `unit_moves`, `unit_move_items`, enum `MoveSource` (migration `20261129200000_unit_moves` · รันกับ DB จริงแล้ว)
 - [x] API: `POST/GET /units/moves`, `storageLocationId` ในรายการรับเข้าและรับคืน, `stockByLocation`, ห้องของชิ้นใน `GET .../return`
 - [x] FE: ช่องเลือกห้อง (`LocationPicker`), ติ๊ก S/N + หน้าต่างย้าย, หน้าประวัติการย้าย, ห้องในหน้ารับเข้า/รับคืน/อนุมัติ
 - [x] Test: BE 119, FE 29, browser 13 ข้อบน DB ทดสอบ (รวมจอ 390px)
