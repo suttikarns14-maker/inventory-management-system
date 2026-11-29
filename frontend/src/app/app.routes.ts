@@ -146,7 +146,7 @@ export const routes: Routes = [
       },
       {
         path: 'settings/deletion-logs',
-        title: 'ประวัติการลบ',
+        title: 'ประวัติการลบวัสดุ',
         data: { roles: ['ADMIN'] },
         loadComponent: () =>
           import('./features/settings/deletion-logs-page').then((m) => m.DeletionLogsPage),
