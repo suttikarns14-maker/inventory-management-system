@@ -80,63 +80,58 @@
             </button>
           </div>
 
-          @if (m.trackingType !== 'SERIAL') {
-            <div class="line-fields">
-              <mat-form-field class="qty">
-                <mat-label>จำนวนรับเข้า</mat-label>
-                <input
-                  matInput
-                  type="number"
-                  min="1"
-                  step="1"
-                  formControlName="quantity"
-                  [id]="'line-' + m.id"
-                  [errorStateMatcher]="errorMatcher"
-                />
-                <span matTextSuffix>{{ m.unit }}</span>
-                @let q = line.controls.quantity;
-                @if (q.hasError('server')) {
-                  <mat-error>{{ q.getError('server') }}</mat-error>
-                } @else if (q.hasError('positiveInteger')) {
-                  <mat-error>ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป</mat-error>
-                } @else {
-                  <mat-error>กรุณากรอกจำนวน</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field class="qty">
-                <mat-label>ราคาต่อหน่วย (บาท)</mat-label>
-                <input matInput type="number" min="0" step="0.01" formControlName="unitPrice" placeholder="ไม่บังคับ" />
-              </mat-form-field>
-            </div>
-          } @else {
-            <div class="line-fields">
+          <div class="line-fields">
+            <mat-form-field class="qty">
+              <mat-label>จำนวนรับเข้า</mat-label>
+              <input
+                matInput
+                type="number"
+                min="1"
+                step="1"
+                formControlName="quantity"
+                [id]="'line-' + m.id"
+                [errorStateMatcher]="errorMatcher"
+              />
+              <span matTextSuffix>{{ m.unit }}</span>
+              @let q = line.controls.quantity;
+              @if (q.hasError('server')) {
+                <mat-error>{{ q.getError('server') }}</mat-error>
+              } @else if (q.hasError('positiveInteger')) {
+                <mat-error>ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป</mat-error>
+              } @else if (q.hasError('max')) {
+                <mat-error>ครั้งละไม่เกิน 1,000 ชิ้น</mat-error>
+              } @else {
+                <mat-error>กรุณากรอกจำนวน</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field class="qty">
+              <mat-label>ราคาต่อหน่วย (บาท)</mat-label>
+              <input matInput type="number" min="0" step="0.01" formControlName="unitPrice" placeholder="ไม่บังคับ" />
+            </mat-form-field>
+            @if (m.trackingType === 'SERIAL') {
               <mat-form-field class="serials">
-                <mat-label>S/N ({{ serialCount(line) }} ชิ้น)</mat-label>
+                <mat-label>S/N (ไม่บังคับ) · ใส่แล้ว {{ serialCount(line) }} จาก {{ q.value ?? 0 }} ชิ้น</mat-label>
                 <textarea
                   matInput
-                  rows="4"
+                  rows="3"
                   formControlName="serialNumbers"
-                  [id]="'line-' + m.id"
                   [errorStateMatcher]="errorMatcher"
-                  placeholder="1 บรรทัดต่อ 1 S/N · วางจาก Excel หรือยิงบาร์โค้ดได้ · ชิ้นที่ไม่มี S/N ใส่ - ระบบจะสร้าง S/N ชั่วคราวให้"
+                  placeholder="1 บรรทัดต่อ 1 S/N · วางจาก Excel หรือยิงบาร์โค้ดได้"
                 ></textarea>
+                <mat-hint>ชิ้นที่ไม่ใส่ S/N ระบบสร้าง S/N ชั่วคราวให้ แก้เป็น S/N จริงทีหลังได้</mat-hint>
                 @let sn = line.controls.serialNumbers;
-                @if (sn.hasError('duplicate')) {
+                @if (sn.hasError('tooMany')) {
+                  <mat-error>S/N เกินจำนวนรับเข้า ({{ sn.getError('tooMany') }} ชิ้น)</mat-error>
+                } @else if (sn.hasError('duplicate')) {
                   <mat-error>S/N ซ้ำในรายการ: {{ sn.getError('duplicate') }}</mat-error>
                 } @else if (sn.hasError('invalid')) {
                   <mat-error>S/N ต้องไม่มีช่องว่าง: {{ sn.getError('invalid') }}</mat-error>
-                } @else if (sn.hasError('server')) {
-                  <mat-error>{{ sn.getError('server') }}</mat-error>
                 } @else {
-                  <mat-error>กรุณากรอก S/N</mat-error>
+                  <mat-error>{{ sn.getError('server') }}</mat-error>
                 }
               </mat-form-field>
-              <mat-form-field class="qty">
-                <mat-label>ราคาต่อหน่วย (บาท)</mat-label>
-                <input matInput type="number" min="0" step="0.01" formControlName="unitPrice" placeholder="ไม่บังคับ" />
-              </mat-form-field>
-            </div>
-          }
+            }
+          </div>
         </div>
       }
     </div>

@@ -36,10 +36,10 @@ import { ReceiptImportDialog } from './receipt-import-dialog';
 
 type Line = FormGroup<{
   material: FormControl<Material>;
-  /** QUANTITY materials */
+  /** Pieces received (D23: every line, also for per-piece materials). */
   quantity: FormControl<number | null>;
   unitPrice: FormControl<number | null>;
-  /** SERIAL materials: one serial per line (named like the API field so server errors land here) */
+  /** Known serials, optional: pieces without one get a temporary serial (named like the API field). */
   serialNumbers: FormControl<string>;
 }>;
 
@@ -60,9 +60,21 @@ export const parseSerials = (text: string): string[] =>
     .map((s) => s.trim())
     .filter(Boolean);
 
+/** The API caps one line at 1000 pieces. */
+const MAX_PIECES = 1000;
+
+/** D23: typed serials, then "-" for every piece still without one (the server makes temporary serials). */
+export const serialPayload = (text: string, quantity: number): string[] => {
+  const serials = parseSerials(text);
+  return [...serials, ...Array<string>(Math.max(quantity - serials.length, 0)).fill('-')];
+};
+
+/** Optional serials: no duplicates, no spaces, and not more than the quantity of the line. */
 const serialList = (c: AbstractControl): ValidationErrors | null => {
   const serials = parseSerials(c.value as string);
-  if (!serials.length) return { required: true };
+  if (!serials.length) return null;
+  const quantity = (c.parent as Line | null)?.controls.quantity.value;
+  if (typeof quantity === 'number' && serials.length > quantity) return { tooMany: quantity };
   const lower = serials.map((s) => s.toLowerCase());
   const dup = serials.find((s, i) => s !== '-' && lower.indexOf(lower[i]!) !== i);
   if (dup) return { duplicate: dup };
@@ -160,13 +172,14 @@ export class ReceivePage {
 
   protected add(material: Material): void {
     if (!this.lineIds().has(material.id)) {
-      const serial = material.trackingType === 'SERIAL';
       const line: Line = new FormGroup({
         material: new FormControl(material, { nonNullable: true }),
-        quantity: new FormControl<number | null>(null, serial ? [] : [Validators.required, positiveInteger]),
+        quantity: new FormControl<number | null>(null, [Validators.required, positiveInteger, Validators.max(MAX_PIECES)]),
         unitPrice: new FormControl<number | null>(null, Validators.min(0)),
-        serialNumbers: new FormControl('', { nonNullable: true, validators: serial ? [serialList] : [] }),
+        serialNumbers: new FormControl('', { nonNullable: true, validators: serialList }),
       });
+      // The serial check compares with the quantity, so re-run it when the quantity changes.
+      line.controls.quantity.valueChanges.subscribe(() => line.controls.serialNumbers.updateValueAndValidity());
       this.items.push(line);
     }
     // One line per material (spec §4.4): picking it again jumps to its line.
@@ -211,7 +224,7 @@ export class ReceivePage {
         const price = l.unitPrice !== null ? { unitPrice: l.unitPrice } : {};
         return l.material.trackingType === 'QUANTITY'
           ? { materialId: l.material.id, quantity: l.quantity!, ...price }
-          : { materialId: l.material.id, serialNumbers: parseSerials(l.serialNumbers), ...price };
+          : { materialId: l.material.id, serialNumbers: serialPayload(l.serialNumbers, l.quantity!), ...price };
       }),
     };
     this.saving.set(true);
