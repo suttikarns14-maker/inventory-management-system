@@ -138,7 +138,7 @@
 - [x] API: SKU รันอัตโนมัติ, `GET /materials/next-sku`, import เป็น SERIAL เสมอ · FE: ฟอร์มวัสดุ, หน้าหมวดหมู่, รับเข้าแบบจำนวน, คำว่า SKU
 - [x] Test: BE 109, FE 27, browser 13 ข้อบน DB ทดสอบ
 
-### Part 11: เสนอซื้อวัสดุใหม่ (D24) ✅ (branch `feat/purchase-proposals` ยังไม่ merge)
+$1 (merge เข้า `develop` แล้ว 2026-11-29)
 - [x] DB: `purchase_proposals`, `purchase_proposal_images`, `purchase_proposal_decisions`, enum `ProposalStatus` (migration `20261130000000_purchase_proposals` · รันกับ DB จริงแล้ว)
 - [x] API: 8 endpoint ใต้ `/purchase-proposals` (spec §4.3)
 - [x] FE: หน้า + เมนู, ฟอร์มบน/ตารางล่าง, dialog แก้ไข/ประวัติ, `ReasonDialog` มี `optional`
