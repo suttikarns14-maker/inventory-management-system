@@ -1,0 +1,191 @@
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { catchError, debounceTime, distinctUntilChanged, filter, of, switchMap, tap } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
+import { ReasonDialog, ReasonDialogData } from '../../shared/components/reason-dialog';
+import { Page } from '../../shared/models/api';
+import { PROPOSAL_STATUS_LABELS, Proposal, ProposalQuery, ProposalStatus } from '../../shared/models/proposal';
+import { Notify } from '../../shared/services/notify';
+import { nextFiscalYear } from '../../shared/utils/fiscal-year';
+import { DecisionHistoryDialog, ProposalEditDialog } from './proposal-dialogs';
+import { ProposalForm } from './proposal-form';
+import { ProposalService, proposalImageUrl } from './proposal.service';
+
+const PAGE_SIZE = 20;
+const BADGE: Record<ProposalStatus, string> = {
+  PENDING: 'badge badge-neutral',
+  APPROVED: 'badge badge-ok',
+  REJECTED: 'badge badge-danger',
+};
+
+/** D24: collect computer materials (not in the catalog) to buy in a coming fiscal year. */
+@Component({
+  selector: 'app-proposals-page',
+  imports: [
+    ReactiveFormsModule,
+    DecimalPipe,
+    MatTableModule,
+    MatPaginatorModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatTooltipModule,
+    ProposalForm,
+  ],
+  templateUrl: './proposals-page.html',
+  styleUrl: './proposals-page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ProposalsPage {
+  private service = inject(ProposalService);
+  private dialog = inject(MatDialog);
+  private notify = inject(Notify);
+
+  protected readonly isAdmin = inject(AuthService).hasRole('ADMIN');
+  protected readonly labels = PROPOSAL_STATUS_LABELS;
+  protected readonly imageUrl = proposalImageUrl;
+  protected readonly pageSize = PAGE_SIZE;
+  protected readonly columns = ['image', 'name', 'price', 'proposer', 'link', 'status', 'actions'];
+
+  protected readonly query = signal<ProposalQuery>({ fiscalYear: nextFiscalYear(), page: 1, limit: PAGE_SIZE });
+  private readonly reload = signal(0);
+  protected readonly loading = signal(true);
+  protected readonly search = new FormControl('', { nonNullable: true });
+
+  private readonly savedYears = signal<number[]>([]);
+  /** Years that have data, plus the default year so the filter can always show it. */
+  protected readonly years = computed(() =>
+    [...new Set([nextFiscalYear(), ...this.savedYears()])].sort((a, b) => b - a),
+  );
+
+  protected readonly result = toSignal(
+    toObservable(computed(() => ({ q: this.query(), n: this.reload() }))).pipe(
+      tap(() => this.loading.set(true)),
+      switchMap(({ q }) =>
+        this.service.list(q).pipe(
+          catchError((err) => {
+            this.notify.error(err);
+            return of<Page<Proposal>>({ items: [], meta: { page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 } });
+          }),
+        ),
+      ),
+      tap(() => this.loading.set(false)),
+    ),
+  );
+
+  constructor() {
+    this.loadYears();
+    this.search.valueChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe((search) => this.set({ search: search.trim() || undefined }));
+  }
+
+  // mat-table rows are untyped in the template; these keep the status lookups typed.
+  protected badgeOf(p: Proposal): string {
+    return BADGE[p.status];
+  }
+
+  protected labelOf(p: Proposal): string {
+    return PROPOSAL_STATUS_LABELS[p.status];
+  }
+
+  protected set(patch: Partial<ProposalQuery>): void {
+    this.query.update((q) => ({ ...q, ...patch, page: 1 }));
+  }
+
+  protected onPage(e: PageEvent): void {
+    this.query.update((q) => ({ ...q, page: e.pageIndex + 1 }));
+  }
+
+  protected added(p: Proposal): void {
+    // Show the year the item was saved under, so the new row is visible.
+    if (this.query().fiscalYear !== p.fiscalYear) this.set({ fiscalYear: p.fiscalYear });
+    else this.refresh();
+    this.loadYears();
+  }
+
+  protected edit(p: Proposal): void {
+    this.dialog
+      .open(ProposalEditDialog, { data: p, width: '720px', maxWidth: '95vw' })
+      .afterClosed()
+      .pipe(filter(Boolean))
+      .subscribe(() => {
+        this.refresh();
+        this.loadYears();
+      });
+  }
+
+  protected remove(p: Proposal): void {
+    if (!confirm(`ลบรายการเสนอซื้อ "${p.name}" ใช่ไหม`)) return;
+    this.service.remove(p.id).subscribe({
+      next: () => {
+        this.notify.success('ลบรายการแล้ว');
+        this.refresh();
+      },
+      error: (err) => this.failed(err),
+    });
+  }
+
+  /** ADMIN: a reason is required to reject, and to change an earlier decision. */
+  protected decide(p: Proposal, status: 'APPROVED' | 'REJECTED'): void {
+    const changing = p.status !== 'PENDING';
+    const data: ReasonDialogData = {
+      title: `${status === 'APPROVED' ? 'อนุมัติ' : 'ไม่อนุมัติ'}: ${p.name}`,
+      message: changing
+        ? `เปลี่ยนผลจาก "${this.labels[p.status]}" เป็น "${this.labels[status]}" ต้องระบุเหตุผล`
+        : status === 'APPROVED'
+          ? 'ใส่ในรายการวัสดุที่จะจัดซื้อ (TOR)'
+          : 'ไม่ใส่ในรายการวัสดุที่จะจัดซื้อ',
+      label: changing || status === 'REJECTED' ? 'เหตุผล' : 'เหตุผล (ไม่บังคับ)',
+      confirmText: status === 'APPROVED' ? 'อนุมัติ' : 'ไม่อนุมัติ',
+      optional: !changing && status === 'APPROVED',
+    };
+    this.dialog
+      .open(ReasonDialog, { data, width: '480px', maxWidth: '95vw' })
+      .afterClosed()
+      .pipe(
+        filter((reason): reason is string => reason !== undefined),
+        switchMap((reason) => this.service.decide(p.id, { status, reason: reason || null })),
+      )
+      .subscribe({
+        next: () => {
+          this.notify.success(`บันทึกผล "${this.labels[status]}" แล้ว`);
+          this.refresh();
+        },
+        error: (err) => this.failed(err),
+      });
+  }
+
+  protected history(p: Proposal): void {
+    this.dialog.open(DecisionHistoryDialog, { data: p, width: '520px', maxWidth: '95vw' });
+  }
+
+  /** 409s mean someone else just changed the row: say so and show the current state. */
+  private failed(err: unknown): void {
+    this.notify.error(err);
+    this.refresh();
+  }
+
+  private refresh(): void {
+    this.reload.update((n) => n + 1);
+  }
+
+  private loadYears(): void {
+    this.service.years().subscribe({ next: (y) => this.savedYears.set(y), error: () => undefined });
+  }
+}
