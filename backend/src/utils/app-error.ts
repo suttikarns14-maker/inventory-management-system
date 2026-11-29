@@ -10,6 +10,7 @@ export type ErrorCode =
   | 'DUPLICATE_CODE'
   | 'ALREADY_REVERSED'
   | 'HAS_RETURNS'
+  | 'IN_USE'
   | 'ALREADY_RESTORED'
   | 'SHARED_RECORDS'
   | 'DUPLICATE_SERIAL'

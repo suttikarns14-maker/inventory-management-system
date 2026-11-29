@@ -194,7 +194,7 @@ model StockTransaction {
 | DELETE | `/materials/:id/image` | ADMIN, STAFF | (D20) ลบรูป → 200 `null` (ไม่มีรูปก็ 200) |
 | POST | `/deletion-logs/:id/restore` | ADMIN | (D19) `{ reason }` → 200 แถว log ที่มี `restore` · 409 `ALREADY_RESTORED` / `DUPLICATE_CODE` (รหัส, ชื่อ+ยี่ห้อ+รุ่น หรือเลขที่ซ้ำ) / `DUPLICATE_SERIAL` |
 | GET | `/inventory/transactions/:id/document` | ทุก role | ข้อมูลใบเบิก `{ transaction, request }` (`request` มีลายเซ็นทั้งสอง หรือ null สำหรับรายการเก่า/รับเข้า) |
-| CRUD | `/lookups/departments`, `/lookups/buildings`, `/lookups/storage-locations` | ADMIN (แก้ไข) | เพิ่ม, แก้ชื่อ, ปิดใช้งาน (Q4) · หน่วยงานมี `buildingId`, `floor` (ที่อยู่ประจำ) PUT ต้องส่งมาทุกครั้ง ไม่ส่ง = ล้าง · หน้าเบิกเลือกหน่วยงานที่ใช้แล้วเติมอาคาร/ชั้นจากค่านี้ (ทับค่าเดิมทุกครั้ง แก้ต่อได้) |
+| CRUD | `/lookups/departments`, `/lookups/buildings`, `/lookups/storage-locations` | ADMIN (แก้ไข) | เพิ่ม, แก้ชื่อ, ปิดใช้งาน (Q4) · `DELETE /lookups/<kind>/:id` ลบได้เฉพาะแถวที่ไม่มีอะไรอ้างถึง (ใบเบิก/คำขอ/วัสดุ/S/N/ที่อยู่ประจำหน่วยงาน) ถ้ามีตอบ 409 `IN_USE` (D22) · หน่วยงานมี `buildingId`, `floor` (ที่อยู่ประจำ) PUT ต้องส่งมาทุกครั้ง ไม่ส่ง = ล้าง · หน้าเบิกเลือกหน่วยงานที่ใช้แล้วเติมอาคาร/ชั้นจากค่านี้ (ทับค่าเดิมทุกครั้ง แก้ต่อได้) |
 
 **ปรับ endpoint เดิม:**
 - `POST/PUT /materials`: เพิ่ม `brand`, `model`, `trackingType`, `storageLocationId` และตัด `location`

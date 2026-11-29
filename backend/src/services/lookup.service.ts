@@ -1,11 +1,11 @@
 import type { z } from 'zod';
 import type { departmentSchema, lookupSchema } from '../dtos/index.js';
-import { prisma } from '../lib/prisma.js';
+import { prisma, type Tx } from '../lib/prisma.js';
 import { AppError, duplicate, notFound } from '../utils/app-error.js';
 import { FLOORS } from '../utils/constants.js';
 
-// Reference lists for dropdowns (spec v2.2 §2.1). Rows are deactivated, never deleted,
-// because transaction history keeps pointing at them.
+// Reference lists for dropdowns (spec v2.2 §2.1). Rows that history points at are deactivated,
+// not deleted; only unused rows can be deleted (D22).
 
 export type LookupKind = 'departments' | 'buildings' | 'storageLocations';
 
@@ -68,6 +68,62 @@ export async function createStorageLocation(input: LookupInput) {
   await assertNameFree('storageLocations', input.name);
   return prisma.storageLocation.create({ data: input });
 }
+
+/**
+ * Deletes a reference row only when nothing points at it (typos, merged or closed units); used rows
+ * are deactivated instead so history keeps its names. The row is locked first: the foreign keys are
+ * ON DELETE SET NULL, so a withdrawal saved between the count and the delete would lose its link.
+ */
+async function deleteUnused(
+  table: 'departments' | 'buildings' | 'storage_locations',
+  id: string,
+  missing: string,
+  usage: (tx: Tx) => Promise<number>,
+  remove: (tx: Tx) => Promise<unknown>,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRawUnsafe<unknown[]>(`SELECT 1 FROM "${table}" WHERE id = $1 FOR UPDATE`, id);
+    if (!locked.length) throw notFound(missing);
+    const used = await usage(tx);
+    if (used) throw new AppError(409, 'IN_USE', `ใช้อยู่ใน ${used} รายการ จึงลบไม่ได้ ให้ปิดใช้งานแทน`);
+    await remove(tx);
+  });
+}
+
+export const deleteDepartment = (id: string) =>
+  deleteUnused(
+    'departments',
+    id,
+    'ไม่พบหน่วยงาน',
+    async (tx) =>
+      (await tx.stockTransaction.count({ where: { OR: [{ requestingDepartmentId: id }, { usingDepartmentId: id }] } })) +
+      (await tx.withdrawalRequest.count({ where: { OR: [{ requestingDepartmentId: id }, { usingDepartmentId: id }] } })),
+    (tx) => tx.department.delete({ where: { id } }),
+  );
+
+export const deleteBuilding = (id: string) =>
+  deleteUnused(
+    'buildings',
+    id,
+    'ไม่พบอาคาร',
+    async (tx) =>
+      (await tx.stockTransaction.count({ where: { buildingId: id } })) +
+      (await tx.withdrawalRequest.count({ where: { buildingId: id } })) +
+      // Also some department's usual place: deleting would quietly clear it.
+      (await tx.department.count({ where: { buildingId: id } })),
+    (tx) => tx.building.delete({ where: { id } }),
+  );
+
+export const deleteStorageLocation = (id: string) =>
+  deleteUnused(
+    'storage_locations',
+    id,
+    'ไม่พบสถานที่เก็บ',
+    async (tx) =>
+      (await tx.material.count({ where: { storageLocationId: id } })) +
+      (await tx.materialUnit.count({ where: { storageLocationId: id } })),
+    (tx) => tx.storageLocation.delete({ where: { id } }),
+  );
 
 export async function updateStorageLocation(id: string, input: LookupInput) {
   if (!(await prisma.storageLocation.findUnique({ where: { id } }))) throw notFound('ไม่พบสถานที่เก็บ');

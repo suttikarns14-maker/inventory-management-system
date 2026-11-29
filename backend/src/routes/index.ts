@@ -82,6 +82,9 @@ export function apiRouter(): Router {
   r.put('/lookups/buildings/:id', admin, lookup.updateBuilding);
   r.post('/lookups/storage-locations', admin, lookup.createStorageLocation);
   r.put('/lookups/storage-locations/:id', admin, lookup.updateStorageLocation);
+  r.delete('/lookups/departments/:id', admin, lookup.deleteDepartment);
+  r.delete('/lookups/buildings/:id', admin, lookup.deleteBuilding);
+  r.delete('/lookups/storage-locations/:id', admin, lookup.deleteStorageLocation);
 
   // Excel import (spec v2.2 §5): the file is sent as the raw request body.
   const upload = express.raw({ type: () => true, limit: '20mb' });

@@ -212,6 +212,18 @@ export const lookup = {
   async updateStorageLocation(req: Request, res: Response) {
     ok(res, await lookups.updateStorageLocation(id(req), dto.lookupSchema.parse(req.body)));
   },
+  async deleteDepartment(req: Request, res: Response) {
+    await lookups.deleteDepartment(id(req));
+    ok(res, null);
+  },
+  async deleteBuilding(req: Request, res: Response) {
+    await lookups.deleteBuilding(id(req));
+    ok(res, null);
+  },
+  async deleteStorageLocation(req: Request, res: Response) {
+    await lookups.deleteStorageLocation(id(req));
+    ok(res, null);
+  },
 };
 
 /** The upload arrives as the raw request body (express.raw on these routes). */
