@@ -88,7 +88,7 @@ const picked = (c: AbstractControl): ValidationErrors | null =>
     SignaturePad,
   ],
   templateUrl: './transaction-form-page.html',
-  styleUrl: './transaction-form-page.scss',
+  styleUrl: './inventory-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TransactionFormPage {

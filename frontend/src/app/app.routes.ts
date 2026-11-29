@@ -71,6 +71,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/inventory/units-page').then((m) => m.UnitsPage),
       },
       {
+        path: 'cart',
+        title: 'ตะกร้าเบิกวัสดุ',
+        loadComponent: () => import('./features/inventory/cart-page').then((m) => m.CartPage),
+      },
+      {
         path: 'inventory/transactions',
         title: 'รับเข้า / เบิกจ่าย',
         loadComponent: () =>
