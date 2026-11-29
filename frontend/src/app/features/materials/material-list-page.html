@@ -91,45 +91,7 @@
   @if (view() === 'cards') {
     <div class="catalog">
       @for (m of result()?.items ?? []; track m.id) {
-        <a
-          class="tile"
-          [routerLink]="['/materials', m.id]"
-          (mouseenter)="placeDetails($event)"
-          (focus)="placeDetails($event)"
-        >
-          <div class="tile-photo">
-            @if (imageUrl(m); as src) {
-              <img [src]="src" [alt]="m.name" loading="lazy" />
-            } @else {
-              <div class="no-image"><mat-icon>image_not_supported</mat-icon>No Image</div>
-            }
-          </div>
-          <div class="tile-body">
-            <div class="tile-code">{{ m.code }}</div>
-            <div class="tile-name">{{ m.name }}</div>
-            <div class="tile-stock">
-              <span>{{ m.currentQuantity }} {{ m.unit }}</span>
-              <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" />
-            </div>
-          </div>
-          <dl class="details" aria-hidden="true">
-            <dt>หมวดหมู่</dt>
-            <dd>{{ m.category.name }}</dd>
-            <dt>ยี่ห้อ / รุ่น</dt>
-            <dd>{{ m.brand ?? '-' }} / {{ m.model ?? '-' }}</dd>
-            <dt>คงเหลือ</dt>
-            <dd>{{ m.currentQuantity }} {{ m.unit }} (จุดสั่งซื้อ {{ m.minStock }})</dd>
-            @if (m.pendingQuantity > 0) {
-              <dt>รออนุมัติ</dt>
-              <dd>{{ m.pendingQuantity }} {{ m.unit }}</dd>
-            }
-            <dt>ที่จัดเก็บ</dt>
-            <dd>{{ m.storageLocation?.name ?? '-' }}</dd>
-            @if (m.trackingType === 'SERIAL') {
-              <dd class="span"><span class="badge badge-neutral">รายชิ้น (S/N)</span></dd>
-            }
-          </dl>
-        </a>
+        <app-material-card [material]="m" [link]="['/materials', m.id]" />
       } @empty {
         <div class="empty">{{ loading() ? 'กำลังโหลด...' : 'ไม่พบวัสดุตามเงื่อนไขที่เลือก' }}</div>
       }

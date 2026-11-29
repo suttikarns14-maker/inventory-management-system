@@ -19,6 +19,7 @@ import { Page } from '../../shared/models/api';
 import { Material, MaterialQuery, MaterialSortBy } from '../../shared/models/material';
 import { CategoryService } from '../../shared/services/category.service';
 import { Notify } from '../../shared/services/notify';
+import { MaterialCard } from '../../shared/components/material-card';
 import { StockBadge } from '../../shared/components/stock-badge';
 import { MaterialService, materialImageUrl } from './material.service';
 
@@ -40,8 +41,6 @@ function parseQuery(p: ParamMap): MaterialQuery {
 }
 
 const PAGE_SIZE = 24;
-/** Width of the hover details panel plus a margin; used to open it to the left near the edge. */
-const DETAILS_WIDTH = 280;
 type View = 'cards' | 'table';
 
 @Component({
@@ -61,6 +60,7 @@ type View = 'cards' | 'table';
     MatIconModule,
     MatProgressBarModule,
     StockBadge,
+    MaterialCard,
   ],
   templateUrl: './material-list-page.html',
   styleUrl: './material-list-page.scss',
@@ -157,15 +157,6 @@ export class MaterialListPage {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
-  }
-
-  /** Opens a card's details panel to the left when there is no room on the right. */
-  protected placeDetails(e: Event): void {
-    const card = e.currentTarget as HTMLElement;
-    card.classList.toggle(
-      'flip',
-      card.getBoundingClientRect().right + DETAILS_WIDTH > window.innerWidth,
-    );
   }
 
   protected onSort(sort: Sort): void {
