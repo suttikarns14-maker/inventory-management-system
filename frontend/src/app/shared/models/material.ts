@@ -13,8 +13,8 @@ export interface Category {
   id: string;
   name: string;
   description: string | null;
-  /** List only: the code prefix most of its materials use (CON-001 → CON), null if none. */
-  codePrefix?: string | null;
+  /** D23: SKU prefix (CON-001 → CON); new materials get its next number. null = not set yet. */
+  codePrefix: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -22,6 +22,7 @@ export interface Category {
 export interface CategoryInput {
   name: string;
   description: string | null;
+  codePrefix: string | null;
 }
 
 export interface Material {
@@ -48,15 +49,14 @@ export interface Material {
 
 /** currentQuantity is never accepted: stock changes only through transactions. */
 export interface MaterialInput {
-  code: string;
+  /** SKU: sent on edit only (D6); the server numbers new materials from the category prefix (D23). */
+  code?: string;
   name: string;
   categoryId: string;
   brand: string | null;
   model: string | null;
   unit: string;
   minStock: number;
-  /** Cannot change once the material has movements (server checks). */
-  trackingType: TrackingType;
   storageLocationId: string | null;
 }
 

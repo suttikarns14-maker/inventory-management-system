@@ -9,12 +9,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
-import {
-  Material,
-  MaterialInput,
-  TRACKING_LABELS,
-  TrackingType,
-} from '../../shared/models/material';
+import { catchError, of, switchMap } from 'rxjs';
+import { Material, MaterialInput } from '../../shared/models/material';
 import { active, LookupService } from '../../shared/services/lookup.service';
 import { CategoryService } from '../../shared/services/category.service';
 import { Notify } from '../../shared/services/notify';
@@ -46,15 +42,18 @@ import { MaterialService } from './material.service';
       }
 
       <div class="form-grid">
-        <mat-form-field>
-          <mat-label>รหัสวัสดุ</mat-label>
-          <input matInput formControlName="code" placeholder="เช่น OFF-009" />
-          @if (form.controls.code.hasError('server')) {
-            <mat-error>{{ form.controls.code.getError('server') }}</mat-error>
-          } @else {
-            <mat-error>กรุณากรอกรหัสวัสดุ</mat-error>
-          }
-        </mat-form-field>
+        @if (id()) {
+          <!-- D6: ADMIN may correct a SKU; new materials are numbered by the server (D23). -->
+          <mat-form-field>
+            <mat-label>SKU</mat-label>
+            <input matInput formControlName="code" />
+            @if (form.controls.code.hasError('server')) {
+              <mat-error>{{ form.controls.code.getError('server') }}</mat-error>
+            } @else {
+              <mat-error>กรุณากรอก SKU</mat-error>
+            }
+          </mat-form-field>
+        }
 
         <mat-form-field>
           <mat-label>ชื่อวัสดุ</mat-label>
@@ -79,6 +78,13 @@ import { MaterialService } from './material.service';
               <mat-option [value]="c.id">{{ c.name }}</mat-option>
             }
           </mat-select>
+          @if (!id() && form.controls.categoryId.value) {
+            @if (nextSku(); as sku) {
+              <mat-hint>SKU จะเป็น <strong>{{ sku }}</strong></mat-hint>
+            } @else if (nextSku() === null) {
+              <mat-hint class="text-danger">หมวดนี้ยังไม่มีรหัสขึ้นต้น SKU ให้ ADMIN ตั้งที่หน้าหมวดหมู่วัสดุก่อน</mat-hint>
+            }
+          }
           <mat-error>{{ form.controls.categoryId.getError('server') ?? 'กรุณาเลือกหมวดหมู่' }}</mat-error>
         </mat-form-field>
 
@@ -118,16 +124,6 @@ import { MaterialService } from './material.service';
           </mat-autocomplete>
         </mat-form-field>
 
-        <mat-form-field>
-          <mat-label>วิธีติดตาม</mat-label>
-          <mat-select formControlName="trackingType">
-            <mat-option value="QUANTITY">{{ trackingLabels.QUANTITY }}</mat-option>
-            <mat-option value="SERIAL">{{ trackingLabels.SERIAL }}</mat-option>
-          </mat-select>
-          <mat-hint>รายชิ้น = เก็บ S/N ของแต่ละชิ้น · เปลี่ยนไม่ได้หลังมีรายการรับ-เบิกแล้ว</mat-hint>
-          <mat-error>{{ form.controls.trackingType.getError('server') }}</mat-error>
-        </mat-form-field>
-
         @if (id()) {
           @if (material(); as m) {
             <div class="stock-note span-all muted">
@@ -139,7 +135,7 @@ import { MaterialService } from './material.service';
         } @else {
           <div class="stock-note span-all muted">
             <mat-icon>info</mat-icon>
-            วัสดุใหม่เริ่มที่ยอด 0 ให้บันทึกยอดเริ่มต้นผ่านหน้า "รับเข้า"
+            วัสดุใหม่เริ่มที่ยอด 0 ให้บันทึกยอดเริ่มต้นผ่านหน้า "รับเข้า" · ทุกชิ้นมี S/N (ไม่ใส่ ระบบสร้าง S/N ชั่วคราวให้)
           </div>
         }
       </div>
@@ -181,12 +177,12 @@ export class MaterialFormPage implements OnInit {
   /** All locations, inactive too, so a material kept in a closed location still shows its name. */
   protected readonly locationName = (id: string | null) =>
     this.lookups()?.storageLocations.find((l) => l.id === id)?.name ?? '';
-  protected readonly trackingLabels = TRACKING_LABELS;
   protected readonly material = signal<Material | null>(null);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly form = inject(FormBuilder).nonNullable.group({
-    code: ['', [Validators.required, Validators.maxLength(50)]],
+    // Required only on edit (see ngOnInit); new materials are numbered by the server.
+    code: ['', Validators.maxLength(50)],
     name: ['', [Validators.required, Validators.maxLength(200)]],
     categoryId: ['', Validators.required],
     unit: ['', [Validators.required, Validators.maxLength(30)]],
@@ -194,8 +190,18 @@ export class MaterialFormPage implements OnInit {
     brand: [''],
     model: [''],
     storageLocationId: [''],
-    trackingType: ['QUANTITY' as TrackingType],
   });
+
+  /** D23 preview on a new material: the SKU it will get, null = category has no prefix, undefined = not known yet. */
+  protected readonly nextSku = toSignal(
+    this.form.controls.categoryId.valueChanges.pipe(
+      switchMap((categoryId) =>
+        !categoryId || this.id()
+          ? of(undefined)
+          : this.materials.nextSku(categoryId).pipe(catchError(() => of(undefined))),
+      ),
+    ),
+  );
 
   constructor() {
     // displayWith runs only when the value is written: write it again once the names arrive.
@@ -209,6 +215,7 @@ export class MaterialFormPage implements OnInit {
   ngOnInit(): void {
     const id = this.id();
     if (!id) return;
+    this.form.controls.code.addValidators(Validators.required);
     this.loading.set(true);
     this.materials.get(id).subscribe({
       next: (m) => {
@@ -236,14 +243,13 @@ export class MaterialFormPage implements OnInit {
     const v = this.form.getRawValue();
     const id = this.id();
     const input: MaterialInput = {
-      code: v.code.trim(),
+      ...(id && { code: v.code.trim() }),
       name: v.name.trim(),
       categoryId: v.categoryId,
       unit: v.unit.trim(),
       minStock: Number(v.minStock),
       brand: v.brand.trim() || null,
       model: v.model.trim() || null,
-      trackingType: v.trackingType,
       storageLocationId: v.storageLocationId || null,
     };
     this.saving.set(true);

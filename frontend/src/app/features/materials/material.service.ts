@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { ApiSuccess } from '../../shared/models/api';
 import { DeletionLog, DeletionLogDetail, DeletionPreview } from '../../shared/models/deletion';
 import { Material, MaterialInput, MaterialQuery } from '../../shared/models/material';
+import { map } from 'rxjs';
 import { API, toParams, unwrap, unwrapPage } from '../../shared/utils/http';
 
 /** D20: photo URL, versioned so a changed photo is fetched again; null when there is none. */
@@ -27,6 +28,13 @@ export class MaterialService {
 
   create(input: MaterialInput) {
     return this.http.post<ApiSuccess<Material>>(`${API}/materials`, input).pipe(unwrap());
+  }
+
+  /** D23: SKU a new material of this category would get; null = the category has no prefix yet. */
+  nextSku(categoryId: string) {
+    return this.http
+      .get<ApiSuccess<{ sku: string | null }>>(`${API}/materials/next-sku`, { params: { categoryId } })
+      .pipe(unwrap(), map((r) => r.sku));
   }
 
   update(id: string, input: MaterialInput) {

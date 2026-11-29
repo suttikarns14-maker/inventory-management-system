@@ -5,7 +5,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { ReceiptImportPreview } from '../../shared/models/import';
-import { TRACKING_LABELS, TrackingType } from '../../shared/models/material';
 import { ImportService } from '../../shared/services/import.service';
 import { Notify } from '../../shared/services/notify';
 
@@ -60,7 +59,6 @@ import { Notify } from '../../shared/services/notify';
                 <th>วัสดุ</th>
                 <th class="num">ชิ้น</th>
                 <th class="num">มี S/N</th>
-                <th>วิธีติดตาม</th>
               </tr>
             </thead>
             <tbody>
@@ -78,16 +76,6 @@ import { Notify } from '../../shared/services/notify';
                   </td>
                   <td class="num">{{ m.units }}</td>
                   <td class="num">{{ m.validSerials }}</td>
-                  <td>
-                    @if (m.existing) {
-                      {{ labels[m.proposed] }}
-                    } @else {
-                      <mat-select [value]="tracking()[m.key] ?? m.proposed" (selectionChange)="setTracking(m.key, $event.value)">
-                        <mat-option value="SERIAL">{{ labels.SERIAL }}</mat-option>
-                        <mat-option value="QUANTITY">{{ labels.QUANTITY }}</mat-option>
-                      </mat-select>
-                    }
-                  </td>
                 </tr>
               }
             </tbody>
@@ -140,22 +128,17 @@ export class ReceiptImportDialog {
   private ref = inject<MatDialogRef<ReceiptImportDialog, boolean>>(MatDialogRef);
   private notify = inject(Notify);
 
-  protected readonly labels = TRACKING_LABELS;
   protected readonly fileName = signal('');
   protected readonly busy = signal(false);
   protected readonly preview = signal<ReceiptImportPreview | null>(null);
-  protected readonly tracking = signal<Record<string, TrackingType>>({});
-  /** Serial clashes may disappear if a new material is switched to QUANTITY; the server re-checks. */
-  protected readonly canCommit = computed(
-    () => !!this.preview()?.issues.every((i) => !i.blocking || i.message.includes('มีอยู่ในระบบแล้ว')),
-  );
+  /** Every new material is per piece (D23), so a known serial always blocks; the server re-checks. */
+  protected readonly canCommit = computed(() => !!this.preview()?.issues.every((i) => !i.blocking));
 
   protected choose(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
     this.fileName.set(file.name);
     this.preview.set(null);
-    this.tracking.set({});
     this.busy.set(true);
     this.imports.previewReceipt(file).subscribe({
       next: (p) => {
@@ -170,15 +153,11 @@ export class ReceiptImportDialog {
     (event.target as HTMLInputElement).value = '';
   }
 
-  protected setTracking(key: string, value: TrackingType): void {
-    this.tracking.update((t) => ({ ...t, [key]: value }));
-  }
-
   protected commit(): void {
     const p = this.preview();
     if (!p) return;
     this.busy.set(true);
-    this.imports.commitReceipt(p.importId, this.tracking()).subscribe({
+    this.imports.commitReceipt(p.importId).subscribe({
       next: (r) => {
         this.notify.success(`นำเข้าสำเร็จ: ${r.transactions.map((t) => t.referenceNo).join(', ')}`);
         this.ref.close(true);

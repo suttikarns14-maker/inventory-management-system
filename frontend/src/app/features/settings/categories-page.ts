@@ -24,6 +24,14 @@ import { applyServerErrors } from '../../shared/utils/api-error';
           <mat-error>{{ form.controls.name.getError('server') ?? 'กรุณากรอกชื่อหมวดหมู่' }}</mat-error>
         </mat-form-field>
         <mat-form-field>
+          <mat-label>รหัสขึ้นต้น SKU</mat-label>
+          <input matInput formControlName="codePrefix" placeholder="เช่น CON" class="prefix" />
+          <mat-hint>วัสดุใหม่ในหมวดนี้ได้ SKU ต่อเลขอัตโนมัติ เช่น CON-083 · เปลี่ยนแล้ว SKU เดิมไม่เปลี่ยน</mat-hint>
+          <mat-error>
+            {{ form.controls.codePrefix.getError('server') ?? 'ตัวอักษรอังกฤษหรือตัวเลข 2–10 ตัว' }}
+          </mat-error>
+        </mat-form-field>
+        <mat-form-field>
           <mat-label>คำอธิบาย</mat-label>
           <input matInput formControlName="description" />
         </mat-form-field>
@@ -43,7 +51,7 @@ import { applyServerErrors } from '../../shared/utils/api-error';
         <table class="simple">
           <thead>
             <tr>
-              <th>รหัสขึ้นต้น</th>
+              <th>รหัสขึ้นต้น SKU</th>
               <th>ชื่อหมวดหมู่</th>
               <th>คำอธิบาย</th>
               <th></th>
@@ -52,7 +60,13 @@ import { applyServerErrors } from '../../shared/utils/api-error';
           <tbody>
             @for (c of categories(); track c.id) {
               <tr [class.editing]="editing()?.id === c.id">
-                <td class="prefix">{{ c.codePrefix ? c.codePrefix + '-' : '-' }}</td>
+                <td class="prefix">
+                  @if (c.codePrefix) {
+                    {{ c.codePrefix }}-
+                  } @else {
+                    <span class="text-danger">ยังไม่ตั้ง</span>
+                  }
+                </td>
                 <td>{{ c.name }}</td>
                 <td class="muted">{{ c.description ?? '-' }}</td>
                 <td class="num">
@@ -67,7 +81,7 @@ import { applyServerErrors } from '../../shared/utils/api-error';
           </tbody>
         </table>
       </div>
-      <p class="muted">หมวดหมู่ที่มีวัสดุอยู่แล้วจะลบไม่ได้ จึงมีแต่การแก้ไข · รหัสขึ้นต้นมาจากรหัสวัสดุในหมวดนั้น (เช่น CON-001) ใช้ตั้งรหัสวัสดุใหม่ให้ตรงหมวด</p>
+      <p class="muted">หมวดหมู่ที่มีวัสดุอยู่แล้วจะลบไม่ได้ จึงมีแต่การแก้ไข · หมวดที่ยังไม่ตั้งรหัสขึ้นต้น SKU จะเพิ่มวัสดุใหม่ไม่ได้</p>
     </section>
   `,
   styles: `
@@ -99,6 +113,8 @@ export class CategoriesPage {
   protected readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(100)]],
     description: ['', Validators.maxLength(500)],
+    // Same rule as the server: letters/digits, 2–10 (typed in any case, saved upper case).
+    codePrefix: ['', Validators.pattern(/^\s*[A-Za-z0-9]{2,10}\s*$/)],
   });
 
   constructor() {
@@ -114,7 +130,7 @@ export class CategoriesPage {
 
   protected edit(c: Category): void {
     this.editing.set(c);
-    this.form.setValue({ name: c.name, description: c.description ?? '' });
+    this.form.setValue({ name: c.name, description: c.description ?? '', codePrefix: c.codePrefix ?? '' });
   }
 
   protected cancel(): void {
@@ -128,7 +144,11 @@ export class CategoriesPage {
       return;
     }
     const v = this.form.getRawValue();
-    const input = { name: v.name.trim(), description: v.description.trim() || null };
+    const input = {
+      name: v.name.trim(),
+      description: v.description.trim() || null,
+      codePrefix: v.codePrefix.trim().toUpperCase() || null,
+    };
     const editing = this.editing();
     this.saving.set(true);
     (editing ? this.service.update(editing.id, input) : this.service.create(input)).subscribe({

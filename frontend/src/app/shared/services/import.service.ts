@@ -7,7 +7,6 @@ import {
   InitialImportReport,
   ReceiptImportPreview,
 } from '../models/import';
-import { TrackingType } from '../models/material';
 import { API, unwrap } from '../utils/http';
 
 /** The file goes as the raw request body (the API reads it with express.raw). */
@@ -36,11 +35,12 @@ export class ImportService {
       .pipe(unwrap());
   }
 
-  commitReceipt(importId: string, tracking: Record<string, TrackingType>) {
+  /** D23: every new material is per piece, so there is nothing to choose. */
+  commitReceipt(importId: string) {
     return this.http
       .post<ApiSuccess<{ transactions: { id: string; referenceNo: string }[] }>>(
         `${API}/import/receipt/commit`,
-        { importId, tracking },
+        { importId },
       )
       .pipe(unwrap());
   }

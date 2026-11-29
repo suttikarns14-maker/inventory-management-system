@@ -309,7 +309,8 @@ export class MockApi {
 
   private listCategories(c: Ctx): MockResponse {
     this.auth(c);
-    return ok([...this.db.categories].sort((a, b) => a.name.localeCompare(b.name, 'th')) satisfies Category[]);
+    // Mock frozen since 2026-10-14: no SKU prefixes (D23 needs the real back-end).
+    return ok([...this.db.categories].sort((a, b) => a.name.localeCompare(b.name, 'th')).map((x) => ({ ...x, codePrefix: null })) satisfies Category[]);
   }
 
   private saveCategory(c: Ctx, id?: string): MockResponse {

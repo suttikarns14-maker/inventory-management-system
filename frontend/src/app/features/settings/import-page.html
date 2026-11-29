@@ -37,7 +37,7 @@
   <section class="card">
     <div class="summary">
       <div><strong>{{ p.summary.rows }}</strong>ชิ้น</div>
-      <div><strong>{{ p.summary.materials }}</strong>วัสดุ (รายชิ้น {{ serialCount() }})</div>
+      <div><strong>{{ p.summary.materials }}</strong>วัสดุ (ทุกชิ้นมี S/N)</div>
       <div><strong>{{ p.summary.inStockUnits }}</strong>ชิ้นในคลัง</div>
       <div><strong>{{ p.summary.withdrawnUnits }}</strong>ชิ้นที่เบิกแล้ว</div>
       <div><strong>{{ p.summary.receipts }}</strong>รายการรับเข้า</div>
@@ -56,7 +56,6 @@
                 <th class="num">ชิ้น</th>
                 <th class="num">เบิกแล้ว</th>
                 <th class="num">มี S/N</th>
-                <th>วิธีติดตาม</th>
               </tr>
             </thead>
             <tbody>
@@ -73,22 +72,12 @@
                   <td class="num" [class.temp-sn]="m.validSerials > 0 && m.validSerials < m.units">
                     {{ m.validSerials }}
                   </td>
-                  <td>
-                    <mat-select
-                      [value]="tracking()[m.key] ?? m.proposed"
-                      (selectionChange)="setTracking(m.key, $event.value)"
-                      [attr.aria-label]="'วิธีติดตาม ' + m.name"
-                    >
-                      <mat-option value="SERIAL">{{ labels.SERIAL }}</mat-option>
-                      <mat-option value="QUANTITY">{{ labels.QUANTITY }}</mat-option>
-                    </mat-select>
-                  </td>
                 </tr>
               }
             </tbody>
           </table>
           <p class="muted">
-            "มี S/N" น้อยกว่าจำนวนชิ้น (สีส้ม) = ชิ้นที่ไม่มี S/N จะได้ S/N ชั่วคราว ...-TEMP-SN-NN ถ้าติดตามแบบรายชิ้น
+            "มี S/N" น้อยกว่าจำนวนชิ้น (สีส้ม) = ชิ้นที่ไม่มี S/N จะได้ S/N ชั่วคราว ...-TEMP-SN-NN
           </p>
         </div>
       </mat-tab>
