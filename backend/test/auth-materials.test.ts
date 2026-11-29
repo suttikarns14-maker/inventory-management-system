@@ -8,6 +8,15 @@ beforeEach(async () => {
   fx = await seedBasics();
 });
 
+describe('categories', () => {
+  it('lists each category with the code prefix its materials use', async () => {
+    const empty = await prisma.category.create({ data: { name: 'ว่าง' } });
+    const list = (await (await loginAs('user')).get('/api/v1/categories')).body.data;
+    expect(list.find((c: { id: string }) => c.id === fx.category.id).codePrefix).toBe('OFF');
+    expect(list.find((c: { id: string }) => c.id === empty.id).codePrefix).toBeNull();
+  });
+});
+
 describe('auth', () => {
   it('logs in by username case-insensitively and sets an HttpOnly cookie', async () => {
     const res = await request(app).post('/api/v1/auth/login').send({ username: 'ADMIN', password: PASSWORD });

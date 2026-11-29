@@ -13,6 +13,8 @@ export interface Category {
   id: string;
   name: string;
   description: string | null;
+  /** List only: the code prefix most of its materials use (CON-001 → CON), null if none. */
+  codePrefix?: string | null;
   createdAt: string;
   updatedAt: string;
 }

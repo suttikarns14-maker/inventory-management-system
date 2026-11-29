@@ -322,7 +322,7 @@ export class AppError extends Error {
 | | POST | `/users` | ADMIN | 201 |
 | | PUT | `/users/:id` | ADMIN | `fullName`, `role`, `isActive` (ห้ามแก้ตัวเอง) |
 | | PUT | `/users/:id/password` | ADMIN | ตั้งรหัสผ่านใหม่ |
-| **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า |
+| **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า · มี `codePrefix` = ส่วนหน้า `-` ของรหัสวัสดุที่ใช้มากสุดในหมวด (null ถ้ายังไม่มีวัสดุ) |
 | | POST | `/categories` | ADMIN | 201 |
 | | PUT | `/categories/:id` | ADMIN | |
 | **Materials** | GET | `/materials` | ทุก role | `search`, `categoryId`, `lowStock=true`, `sortBy` (`code`\|`name`\|`currentQuantity`\|`updatedAt`), `sortOrder`, `page`, `limit` |
@@ -523,7 +523,7 @@ AND NOT EXISTS (SELECT 1 FROM stock_transactions r WHERE r.reversal_of_id = t.id
 | `stockValue` | มูลค่าคลังคงเหลือ (บาท) = Σ `currentQuantity` × ราคาล่าสุด ของวัสดุ `ACTIVE` |
 | `unpricedCount` | วัสดุ `ACTIVE` ที่มีของ แต่ไม่เคยรับเข้าพร้อมราคา (นับมูลค่าเป็น 0) |
 | `valueByCategory` | `[{ id, name, value }]` มูลค่าแยกตามหมวดหมู่ เรียงมากไปน้อย |
-| `dataQuality` | `{ tempSerials, defaultMinStock, missingDepartments }`: S/N ชั่วคราวที่ไม่ใช่ VOID · วัสดุที่จุดสั่งซื้อยังเป็นค่าเริ่มต้นของ import (5) · รายการเบิกที่ไม่มีหน่วยงานที่เบิกหรือหน่วยงานที่ใช้ |
+| `dataQuality` | `{ tempSerials, defaultMinStock, missingDepartments, noImage }`: S/N ชั่วคราวที่ไม่ใช่ VOID · วัสดุที่จุดสั่งซื้อยังเป็นค่าเริ่มต้นของ import (5) · รายการเบิกที่ไม่มีหน่วยงานที่เบิกหรือหน่วยงานที่ใช้ · วัสดุที่ยังไม่มีรูป (D20) |
 
 **ราคาล่าสุด** (P4-Q2) = `unit_price` ของรายการ IN ล่าสุดที่มีราคาและไม่ถูกยกเลิก
 ### 6.2 `GET /dashboard/reorder-suggestions`

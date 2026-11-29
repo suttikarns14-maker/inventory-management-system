@@ -43,6 +43,7 @@ import { applyServerErrors } from '../../shared/utils/api-error';
         <table class="simple">
           <thead>
             <tr>
+              <th>รหัสขึ้นต้น</th>
               <th>ชื่อหมวดหมู่</th>
               <th>คำอธิบาย</th>
               <th></th>
@@ -51,6 +52,7 @@ import { applyServerErrors } from '../../shared/utils/api-error';
           <tbody>
             @for (c of categories(); track c.id) {
               <tr [class.editing]="editing()?.id === c.id">
+                <td class="prefix">{{ c.codePrefix ? c.codePrefix + '-' : '-' }}</td>
                 <td>{{ c.name }}</td>
                 <td class="muted">{{ c.description ?? '-' }}</td>
                 <td class="num">
@@ -60,12 +62,12 @@ import { applyServerErrors } from '../../shared/utils/api-error';
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="3" class="empty">ยังไม่มีหมวดหมู่</td></tr>
+              <tr><td colspan="4" class="empty">ยังไม่มีหมวดหมู่</td></tr>
             }
           </tbody>
         </table>
       </div>
-      <p class="muted">หมวดหมู่ที่มีวัสดุอยู่แล้วจะลบไม่ได้ จึงมีแต่การแก้ไข</p>
+      <p class="muted">หมวดหมู่ที่มีวัสดุอยู่แล้วจะลบไม่ได้ จึงมีแต่การแก้ไข · รหัสขึ้นต้นมาจากรหัสวัสดุในหมวดนั้น (เช่น CON-001) ใช้ตั้งรหัสวัสดุใหม่ให้ตรงหมวด</p>
     </section>
   `,
   styles: `
@@ -75,6 +77,10 @@ import { applyServerErrors } from '../../shared/utils/api-error';
         padding: 8px;
         text-align: left;
         border-bottom: 1px solid var(--mat-sys-outline-variant);
+      }
+      .prefix {
+        font-family: monospace;
+        font-weight: 600;
       }
       tr.editing {
         background: var(--mat-sys-secondary-container);
