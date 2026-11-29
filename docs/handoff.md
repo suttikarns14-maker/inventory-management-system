@@ -1,11 +1,12 @@
 # ส่งต่องานสำหรับ session ถัดไป
 
 > **วิธีใช้:** เริ่ม session ใหม่แล้วพิมพ์ว่า "อ่าน docs/handoff.md แล้วทำต่อ" · ไฟล์นี้สรุปแค่สิ่งที่ `CLAUDE.md` และ `docs/status.md` ไม่ได้บอก ไม่ต้องย้อนอ่านประวัติแชทเก่า
-> **อัปเดตล่าสุด:** 2026-11-29 ดึก (จบ session: D24 เสนอซื้อวัสดุใหม่ · ย้ายเมนู D24 ไว้ใต้ "ข้อมูลอ้างอิง" · เปลี่ยนชื่อเมนูเป็น "ประวัติการลบวัสดุ" พร้อมคำอธิบายบนหน้า · ทุกอย่าง merge เข้า `develop` แล้ว push)
+> **อัปเดตล่าสุด:** 2026-11-30 (จบ session: ไฟล์ตัวอย่างนำเข้าครั้งแรก · กันนำเข้าไฟล์รับเข้าซ้ำ + หมายเหตุชื่อไฟล์/ผู้นำเข้า · merge เข้า `develop` แล้ว **ยังไม่ push**)
 
 ## 1. สถานะตอนนี้
 
-- **Git:** working copy อยู่ที่ `develop` · D24 และการแก้เมนู merge เข้า `develop` แล้ว push แล้ว (2026-11-29) · branch ของงาน session นี้ลบแล้ว · `main` ยังเป็นรุ่นก่อน D24 (merge เมื่อผู้ใช้สั่ง) · ลบ branch เก่าที่ merge แล้วทั้งในเครื่องและบน GitHub แล้ว (2026-11-29) เหลือแค่ `develop` กับ `main`
+- **Git:** working copy อยู่ที่ `develop` · งาน 2026-11-30 (ด้านล่าง) merge เข้า `develop` ในเครื่องแล้ว **ยังไม่ push** · branch ของงานลบแล้ว (ไม่เคย push) · D24 และการแก้เมนู push แล้ว (2026-11-29) · `main` ยังเป็นรุ่นก่อน D24 (merge เมื่อผู้ใช้สั่ง) · ลบ branch เก่าที่ merge แล้วทั้งในเครื่องและบน GitHub แล้ว (2026-11-29) เหลือแค่ `develop` กับ `main`
+- **นำเข้าจาก Excel (2026-11-30):** หน้า "นำเข้าข้อมูล" มีปุ่มดาวน์โหลดไฟล์ตัวอย่าง (`GET /import/initial/template`: ชีต รายการ / Dropdowndata / คำอธิบาย) · นำเข้าไฟล์ในหน้ารับเข้า: ถ้าวัสดุที่มีอยู่แล้วเคยรับเข้าจากไฟล์ด้วยปีงบ + โครงการเดียวกัน (ยังไม่ถูกยกเลิก) จะไม่ให้นำเข้าทั้งไฟล์ (409 `DUPLICATE_RECEIPT`, advisory lock ทีละไฟล์) · หมายเหตุรายการ = `"<ชื่อไฟล์>" โดย <ชื่อผู้นำเข้า>` (FE ส่งชื่อไฟล์ใน header `X-File-Name`) · ข้อจำกัด: แยกรายการจากไฟล์ด้วยหมายเหตุที่ขึ้นต้น "นำเข้า" หรือ `"` (`shortcut:` ในโค้ด) รับเข้าด้วยมือที่หมายเหตุขึ้นต้นแบบนี้จะถูกนับด้วย ถ้าเป็นปัญหาให้เพิ่มคอลัมน์ source · ยังไม่ได้ลองผ่านหน้าเว็บจริง และยังไม่ได้เปิดไฟล์ตัวอย่างใน Excel ดู dropdown
 - **ผู้ใช้ต้องทำ:** restart BE (Prisma client ใหม่ของ D24) · รัน `reset-sandbox.bat` (sandbox ยังไม่มีตาราง D24 และรูปชุดใหม่)
 - **D24 minor จาก review ที่ยังไม่แก้ (รอผู้ใช้เลือก):** สเปกเขียน `INVALID_IMAGE` แต่โค้ดส่ง `VALIDATION_ERROR` ที่ field `image` (แก้สเปก) · `jpegDataUrl.max(700_000)` ไม่มีผลเพราะ body จำกัด 512 KB · ราคาทศนิยมเกิน 2 ตำแหน่งถูกปัดเงียบ · dialog แก้ไขไม่ปิด/ตารางไม่รีเฟรชเมื่อได้ 409 · ADMIN อาจอนุมัติข้อมูลที่เพิ่งถูกแก้พร้อมกัน (ยากมาก)
 - **D24 เสนอซื้อวัสดุใหม่ (session นี้):** ออกแบบ `docs/superpowers/specs/2026-11-29-purchase-proposals-design.md` · แผน `docs/superpowers/plans/2026-11-29-purchase-proposals.md` · BE 135, FE 32, browser 23 ข้อ · ลบใช้ `confirm()` (เหมือนหน้าอื่น ไม่ใช่ MatDialog ตามสเปก)
@@ -72,7 +73,7 @@
 
 ## 5. วิธีทดสอบที่ใช้มา
 
-- **BE:** `cd backend && npm test` ใช้ DB `inventory_test` (ห้ามชี้ไป DB จริง) ตอนนี้ **135 ข้อ** (D24 ใน `test/proposals.test.ts`, D23 ย้ายห้องใน `test/moves.test.ts`) (D19 อยู่ใน `test/deletion.test.ts`, D20 รูปวัสดุใน `test/images.test.ts`) · test ที่ต้องการรายการเบิกใช้ `withdraw(username, body)` ใน `test/helpers.ts` (สร้างคำขอแล้วให้คนอื่นอนุมัติ) · รับคืนอยู่ใน `test/returns.test.ts`
+- **BE:** `cd backend && npm test` ใช้ DB `inventory_test` (ห้ามชี้ไป DB จริง) ตอนนี้ **136 ข้อ** (import รวมไฟล์ตัวอย่าง/กันนำเข้าซ้ำใน `test/import.test.ts`) (D24 ใน `test/proposals.test.ts`, D23 ย้ายห้องใน `test/moves.test.ts`) (D19 อยู่ใน `test/deletion.test.ts`, D20 รูปวัสดุใน `test/images.test.ts`) · test ที่ต้องการรายการเบิกใช้ `withdraw(username, body)` ใน `test/helpers.ts` (สร้างคำขอแล้วให้คนอื่นอนุมัติ) · รับคืนอยู่ใน `test/returns.test.ts`
 - **FE:** `cd frontend && npm test -- --watch=false` (17 ข้อ: mock + ช่องเซ็นชื่อ + payload รับคืน) และ `npx ng build`
 - **Playwright กับปุ่มที่ชื่อซ้ำบางส่วน:** `getByRole('link', { name: 'อนุมัติ' })` จะเจอเมนู "คำขอเบิก" ที่มีป้าย "รออนุมัติ" ด้วย ให้ใส่ `exact: true`
 - **ตรวจไฟล์ Excel ก่อน import (อ่านอย่างเดียว):** script ชั่วคราวใน `backend/` เรียก `previewInitialImport(admin, buffer)` แล้วพิมพ์ `summary`, `unmatched`, `issues` (DB ต้องไม่มีวัสดุ ไม่งั้นเรียกไม่ได้) · ตรวจเพิ่มเอง: หัวคอลัมน์ครบไหม (ถ้าชื่อไม่ตรง ระบบไม่ error แต่ข้อมูลคอลัมน์นั้นจะหายไปเฉยๆ เช่น "สถานะการเบิก"), S/N ซ้ำข้ามวัสดุ, แถวที่ไม่มีประเภท
