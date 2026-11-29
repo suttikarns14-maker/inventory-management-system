@@ -11,6 +11,7 @@ import * as deletions from '../services/deletion.service.js';
 import * as images from '../services/image.service.js';
 import * as importer from '../services/import.service.js';
 import * as lookups from '../services/lookup.service.js';
+import * as proposals from '../services/proposal.service.js';
 import * as units from '../services/unit.service.js';
 import * as withdrawals from '../services/request.service.js';
 import * as materials from '../services/material.service.js';
@@ -300,5 +301,37 @@ export const dashboards = {
       .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .attachment(`dashboard-${bangkokDate()}.xlsx`)
       .send(await dashboard.exportWorkbook());
+  },
+};
+
+/** D24: purchase proposals for a coming fiscal year. */
+export const proposal = {
+  async list(req: Request, res: Response) {
+    const q = dto.listProposalsSchema.parse(req.query);
+    sendPage(res, await proposals.listProposals(q), q);
+  },
+  async years(_req: Request, res: Response) {
+    ok(res, await proposals.listYears());
+  },
+  async get(req: Request, res: Response) {
+    ok(res, await proposals.getProposal(id(req)));
+  },
+  /** The URL carries ?v=<imageUpdatedAt>, so a cached copy never goes stale. */
+  async image(req: Request, res: Response) {
+    const img = await proposals.getProposalImage(id(req));
+    res.type('image/jpeg').set('Cache-Control', 'private, max-age=31536000, immutable').send(Buffer.from(img.data));
+  },
+  async create(req: Request, res: Response) {
+    ok(res, await proposals.createProposal(currentUser(req), dto.proposalSchema.parse(req.body)), 201);
+  },
+  async update(req: Request, res: Response) {
+    ok(res, await proposals.updateProposal(id(req), dto.updateProposalSchema.parse(req.body)));
+  },
+  async remove(req: Request, res: Response) {
+    await proposals.deleteProposal(id(req));
+    ok(res, null);
+  },
+  async decide(req: Request, res: Response) {
+    ok(res, await proposals.decideProposal(currentUser(req), id(req), dto.decideProposalSchema.parse(req.body)));
   },
 };
