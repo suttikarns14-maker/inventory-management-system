@@ -40,6 +40,16 @@
       @if (useMock) {
         <span class="mock-chip" title="ข้อมูลทั้งหมดเก็บอยู่ใน browser นี้เท่านั้น">ข้อมูลจำลอง</span>
       }
+      <a
+        mat-icon-button
+        routerLink="/cart"
+        [attr.aria-label]="'ตะกร้าเบิก ' + cartCount() + ' รายการ'"
+        title="ตะกร้าเบิก"
+      >
+        <mat-icon [matBadge]="cartCount()" [matBadgeHidden]="cartCount() === 0" matBadgeColor="warn" aria-hidden="false">
+          shopping_cart
+        </mat-icon>
+      </a>
       <button mat-button [matMenuTriggerFor]="userMenu">
         <mat-icon>account_circle</mat-icon>
         {{ user()?.fullName }}

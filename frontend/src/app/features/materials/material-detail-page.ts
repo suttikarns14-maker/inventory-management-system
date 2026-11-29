@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { CartService } from '../inventory/cart.service';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -94,6 +96,29 @@ import { MaterialService, materialImageUrl } from './material.service';
             {{ m.minStock }})
             <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" />
           </div>
+          @if (m.pendingQuantity > 0) {
+            <div><span class="muted">รออนุมัติ</span>{{ m.pendingQuantity }} {{ m.unit }}</div>
+          }
+          <div class="to-cart">
+            @if (m.currentQuantity === 0) {
+              <span class="text-danger">ของหมด เบิกไม่ได้</span>
+            } @else {
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-label>จำนวนที่จะเบิก</mat-label>
+                <input matInput type="number" min="1" step="1" [ngModel]="qty()" (ngModelChange)="qty.set($event)" />
+                <span matTextSuffix>{{ m.unit }}</span>
+              </mat-form-field>
+              <button mat-flat-button [disabled]="!canAdd()" (click)="addToCart(m)">
+                <mat-icon>add_shopping_cart</mat-icon> ใส่ตะกร้า
+              </button>
+            }
+            @if (inCart(); as n) {
+              <span class="muted in-cart">อยู่ในตะกร้า {{ n }} {{ m.unit }} · <a routerLink="/cart">ไปตะกร้า</a></span>
+            }
+            @if (qtyError(); as e) {
+              <span class="text-danger in-cart">{{ e }}</span>
+            }
+          </div>
         </div>
       </section>
 
@@ -177,6 +202,20 @@ import { MaterialService, materialImageUrl } from './material.service';
       gap: 8px;
       margin: 8px 0 4px;
     }
+    .to-cart {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      mat-form-field {
+        width: 180px;
+      }
+      .in-cart {
+        flex-basis: 100%;
+        display: inline;
+      }
+    }
     .info {
       flex: 1 1 320px;
       display: grid;
@@ -211,6 +250,33 @@ export class MaterialDetailPage implements OnInit {
   protected readonly status = signal<UnitStatus | null>('IN_STOCK');
   protected readonly page = signal(1);
   private searchTimer?: ReturnType<typeof setTimeout>;
+
+  // ---- D21: withdrawal cart ----
+  private cart = inject(CartService);
+  private snackBar = inject(MatSnackBar);
+  protected readonly qty = signal<number | null>(1);
+  protected readonly inCart = computed(
+    () => this.cart.lines().find((l) => l.material.id === this.id())?.quantity ?? 0,
+  );
+  /** Cart total for this material must stay within stock (the server checks again at approval). */
+  protected readonly qtyError = computed(() => {
+    const q = this.qty();
+    const m = this.material();
+    if (!m || m.currentQuantity === 0 || q === null) return null;
+    if (!Number.isInteger(q) || q < 1) return 'จำนวนต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป';
+    const room = m.currentQuantity - this.inCart();
+    return q > room ? `เกินยอดคงเหลือ (เบิกเพิ่มได้อีก ${Math.max(room, 0)} ${m.unit})` : null;
+  });
+  protected readonly canAdd = computed(() => this.qty() !== null && !this.qtyError());
+
+  protected addToCart(m: Material): void {
+    this.cart.add(m, this.qty()!);
+    this.qty.set(1);
+    this.snackBar
+      .open(`ใส่ ${m.name} ลงตะกร้าแล้ว`, 'ไปตะกร้า', { duration: 4000, panelClass: 'snack-success' })
+      .onAction()
+      .subscribe(() => void this.router.navigate(['/cart']));
+  }
 
   ngOnInit(): void {
     this.load();

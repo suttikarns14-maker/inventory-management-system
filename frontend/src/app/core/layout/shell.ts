@@ -13,6 +13,8 @@ import { Role, ROLE_LABELS } from '../../shared/models/user';
 import { AuthService } from '../auth/auth.service';
 import { MockBackend, USE_MOCK_API } from '../mock/mock-backend';
 import { RequestService } from '../../features/inventory/request.service';
+import { CartService } from '../../features/inventory/cart.service';
+import { MatBadgeModule } from '@angular/material/badge';
 
 interface NavItem {
   path: string;
@@ -47,6 +49,7 @@ const NAV: NavItem[] = [
     MatIconModule,
     MatButtonModule,
     MatMenuModule,
+    MatBadgeModule,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
@@ -60,6 +63,8 @@ export class Shell {
 
   protected readonly useMock = USE_MOCK_API;
   protected readonly user = this.auth.user;
+  /** D21: materials in the withdrawal cart. */
+  protected readonly cartCount = inject(CartService).count;
   /** STAFF/ADMIN: requests waiting for approval (D17), refreshed on every navigation. */
   protected readonly pending = signal(0);
 
