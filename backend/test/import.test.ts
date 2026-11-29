@@ -206,7 +206,9 @@ describe('receipt import from the receive page (spec v2.2 §5.4)', () => {
       { name: 'RAM 16 GB', brand: 'Apacer', model: 'AS16', sn: '', fy: 2569, project: 'วัสดุปี 2569' },
       { name: 'Mouse', brand: 'Logitech', model: 'M90', type: HW, sn: 'M1', fy: 2569, project: 'วัสดุปี 2569' },
     ]);
-    const preview = (await upload(admin, '/api/v1/import/receipt/preview', purchase)).body.data;
+    const preview = (
+      await upload(admin, '/api/v1/import/receipt/preview', purchase).set('X-File-Name', encodeURIComponent('ซื้อ 2569.xlsx'))
+    ).body.data;
     expect(preview.summary).toMatchObject({ rows: 3, materials: 2, newMaterials: 1, receipts: 1 });
     expect(preview.materials.find((m: { existing: boolean }) => !m.existing)).toMatchObject({ code: 'HD-001', proposed: 'SERIAL' });
     expect(preview.issues.filter((i: { blocking: boolean }) => i.blocking)).toEqual([]);
@@ -218,7 +220,26 @@ describe('receipt import from the receive page (spec v2.2 §5.4)', () => {
     expect(ram.currentQuantity).toBe(5);
     expect(ram.units.map((u) => u.serialNumber)).toEqual(expect.arrayContaining(['R9', 'R9-TEMP-SN-01']));
     const receipt = await prisma.stockTransaction.findUniqueOrThrow({ where: { id: commit.body.data.transactions[0].id } });
-    expect(receipt).toMatchObject({ type: 'IN', fiscalYear: 2569, projectName: 'วัสดุปี 2569' });
+    expect(receipt).toMatchObject({
+      type: 'IN',
+      fiscalYear: 2569,
+      projectName: 'วัสดุปี 2569',
+      note: '"ซื้อ 2569.xlsx" โดย ผู้ใช้ admin',
+    });
+
+    // The same file again is refused as a whole: rows without a serial would otherwise double the stock.
+    const again = (await upload(admin, '/api/v1/import/receipt/preview', purchase)).body.data;
+    const repeats = again.issues.filter((i: { message: string }) => i.message.includes('เคยนำเข้าแล้ว'));
+    expect(repeats).toHaveLength(2); // RAM and Mouse
+    expect(repeats).toEqual(expect.arrayContaining([expect.objectContaining({ blocking: true, message: expect.stringContaining(receipt.referenceNo) })]));
+    expect((await admin.post('/api/v1/import/receipt/commit').send({ importId: again.importId })).status).toBe(400);
+    // Also when the material is already known from the initial import (same fiscal year + project).
+    const initialLot = (await upload(admin, '/api/v1/import/receipt/preview', await workbook([sample[0]!]))).body.data;
+    expect(initialLot.issues).toEqual(expect.arrayContaining([expect.objectContaining({ blocking: true, message: expect.stringContaining('เคยนำเข้าแล้ว') })]));
+    // Once the earlier receipt is cancelled, the same lot can come in again.
+    await admin.post(`/api/v1/inventory/transactions/${receipt.id}/reverse`).send({ note: 'นำเข้าผิดไฟล์' }).expect(201);
+    const afterCancel = (await upload(admin, '/api/v1/import/receipt/preview', await workbook([{ name: 'RAM 16 GB', brand: 'Apacer', model: 'AS16', sn: '', fy: 2569, project: 'วัสดุปี 2569' }]))).body.data;
+    expect(afterCancel.issues).toEqual([]);
 
     // The same serial again is blocked before anything is written.
     const dup = (await upload(admin, '/api/v1/import/receipt/preview', await workbook([{ name: 'Mouse', brand: 'Logitech', model: 'M90', sn: 'm1' }]))).body.data;

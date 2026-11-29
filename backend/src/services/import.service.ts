@@ -453,6 +453,7 @@ export async function commitInitialImport(user: SessionUser, input: z.infer<type
 
 interface ReceiptPlan {
   kind: 'receipt';
+  fileName: string;
   materials: PlannedMaterial[];
   serialCounts: Map<string, number>;
   issues: Issue[];
@@ -460,7 +461,7 @@ interface ReceiptPlan {
 
 const RECEIPT_COLUMNS = ['name', 'brand', 'model', 'serial', 'type', 'fiscalYear', 'price', 'project', 'storage', 'remark'] as const;
 
-export async function previewReceiptImport(user: SessionUser, file: Buffer) {
+export async function previewReceiptImport(user: SessionUser, file: Buffer, fileName: string) {
   const wb = await loadWorkbook(file);
   const ws = findSheet(wb, 'รายการ') ?? wb.worksheets[0];
   if (!ws) throw new AppError(400, 'VALIDATION_ERROR', 'ไม่พบชีตข้อมูลในไฟล์');
@@ -500,8 +501,9 @@ export async function previewReceiptImport(user: SessionUser, file: Buffer) {
   }
   // Serials that already exist in the system (only matters for materials tracked per unit).
   issues.push(...(await serialConflicts(prisma, materials, counts, {})));
+  issues.push(...(await duplicateReceipts(prisma, materials)));
 
-  const plan: ReceiptPlan = { kind: 'receipt', materials, serialCounts: counts, issues };
+  const plan: ReceiptPlan = { kind: 'receipt', fileName, materials, serialCounts: counts, issues };
   const importId = storePlan(user, plan);
   return {
     importId,
@@ -559,6 +561,50 @@ async function serialConflicts(
     .map((r) => ({ row: r.row, message: `S/N "${r.serial}" มีอยู่ในระบบแล้ว`, blocking: true }));
 }
 
+/**
+ * Existing materials whose (fiscal year, project) was already received from a file (this import
+ * or the initial one, not cancelled). Re-importing the same file would otherwise double the stock,
+ * because rows without a serial get fresh temporary ones each time.
+ */
+async function duplicateReceipts(db: Tx | typeof prisma, materials: PlannedMaterial[]): Promise<Issue[]> {
+  const ids = materials.flatMap((m) => (m.existingId ? [m.existingId] : []));
+  if (!ids.length) return [];
+  const past = await db.stockTransaction.findMany({
+    where: {
+      type: 'IN',
+      returnOfId: null,
+      reversedBy: { is: null },
+      // shortcut: file receipts are told apart by their note (initial import "นำเข้า…", older receipt
+      // imports "นำเข้าจากไฟล์", current ones `"<file>" โดย <name>`); add a source column if that gets ambiguous.
+      OR: [{ note: { startsWith: 'นำเข้า' } }, { note: { startsWith: '"' } }],
+      items: { some: { materialId: { in: ids } } },
+    },
+    select: { referenceNo: true, fiscalYear: true, projectName: true, items: { select: { materialId: true } } },
+  });
+  const seen = new Map<string, string>();
+  for (const t of past) for (const i of t.items) seen.set(`${i.materialId}|${t.fiscalYear ?? ''}|${t.projectName ?? ''}`, t.referenceNo);
+
+  const issues: Issue[] = [];
+  for (const m of materials) {
+    if (!m.existingId) continue;
+    const lots = new Map<string, SheetRow>();
+    for (const r of m.rows) {
+      const key = `${m.existingId}|${r.fiscalYear ? Number(r.fiscalYear) : ''}|${r.project}`;
+      if (!lots.has(key)) lots.set(key, r);
+    }
+    for (const [key, r] of lots) {
+      const ref = seen.get(key);
+      if (!ref) continue;
+      issues.push({
+        row: r.row,
+        message: `${m.code} ${m.name} ปีงบ ${r.fiscalYear || '-'} โครงการ "${r.project || '-'}" เคยนำเข้าแล้ว (${ref}) ถ้าต้องการนำเข้าใหม่ให้ยกเลิกรายการเดิมก่อน`,
+        blocking: true,
+      });
+    }
+  }
+  return issues;
+}
+
 export async function commitReceiptImport(user: SessionUser, input: z.infer<typeof commitReceiptImportSchema>) {
   const plan = takePlan(user, input.importId, 'receipt');
   if (plan.issues.some((i) => i.blocking && !i.message.includes('มีอยู่ในระบบแล้ว'))) {
@@ -567,8 +613,12 @@ export async function commitReceiptImport(user: SessionUser, input: z.infer<type
 
   return prisma.$transaction(
     async (tx) => {
+      // One receipt import at a time, so two tabs committing the same file cannot both pass the check below.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('receipt-import'))`;
       const conflicts = await serialConflicts(tx, plan.materials, plan.serialCounts, input.tracking);
       if (conflicts.length) throw new AppError(409, 'DUPLICATE_SERIAL', conflicts.slice(0, 5).map((c) => `แถว ${c.row}: ${c.message}`).join(' · '));
+      const repeats = await duplicateReceipts(tx, plan.materials);
+      if (repeats.length) throw new AppError(409, 'DUPLICATE_RECEIPT', repeats.slice(0, 5).map((c) => `แถว ${c.row}: ${c.message}`).join(' · '));
 
       // New materials first (category created if the type is new).
       const storage = new Map((await tx.storageLocation.findMany({ select: { id: true, name: true } })).map((s) => [s.name, s.id]));
@@ -637,7 +687,7 @@ export async function commitReceiptImport(user: SessionUser, input: z.infer<type
               fiscalYear: first.fiscalYear ? Number(first.fiscalYear) : null,
               projectName: first.project || null,
               requesterName: user.fullName,
-              note: 'นำเข้าจากไฟล์',
+              note: `"${plan.fileName}" โดย ${user.fullName}`,
             },
             lines,
             null,
