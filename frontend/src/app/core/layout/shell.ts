@@ -26,7 +26,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { path: '/dashboard', label: 'ภาพรวมคลัง', icon: 'dashboard', roles: ['ADMIN', 'STAFF'] },
   { path: '/materials', label: 'รายการวัสดุ', icon: 'inventory_2' },
-  { path: '/inventory/transactions', label: 'รับเข้า / เบิกจ่าย', icon: 'swap_horiz' },
+  { path: '/inventory/receive', label: 'รับเข้า', icon: 'add_box', roles: ['ADMIN', 'STAFF'] },
   { path: '/inventory/requests', label: 'คำขอเบิก', icon: 'approval' },
   { path: '/inventory/history', label: 'ประวัติรับ-จ่าย', icon: 'history' },
   { path: '/units', label: 'ค้นหา S/N', icon: 'qr_code_2', roles: ['ADMIN', 'STAFF'] },
@@ -87,11 +87,7 @@ export class Shell {
   });
   protected readonly nav = computed(() => {
     const role = this.auth.role();
-    return NAV.filter((item) => !item.roles || (role && item.roles.includes(role))).map((item) =>
-      item.path === '/inventory/transactions' && role === 'USER'
-        ? { ...item, label: 'เบิกวัสดุ' }
-        : item,
-    );
+    return NAV.filter((item) => !item.roles || (role && item.roles.includes(role)));
   });
   protected readonly isMobile = toSignal(
     inject(BreakpointObserver)

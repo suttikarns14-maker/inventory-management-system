@@ -76,10 +76,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/inventory/cart-page').then((m) => m.CartPage),
       },
       {
+        path: 'inventory/receive',
+        title: 'รับเข้าวัสดุ',
+        data: { roles: ['ADMIN', 'STAFF'] },
+        loadComponent: () => import('./features/inventory/receive-page').then((m) => m.ReceivePage),
+      },
+      {
+        // D21: the old combined page; bookmarks land on its replacement.
         path: 'inventory/transactions',
-        title: 'รับเข้า / เบิกจ่าย',
-        loadComponent: () =>
-          import('./features/inventory/transaction-form-page').then((m) => m.TransactionFormPage),
+        pathMatch: 'full',
+        redirectTo: () => (inject(AuthService).hasRole('ADMIN', 'STAFF') ? '/inventory/receive' : '/materials'),
       },
       {
         path: 'inventory/requests',

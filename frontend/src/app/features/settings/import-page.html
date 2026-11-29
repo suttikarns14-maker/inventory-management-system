@@ -4,7 +4,7 @@
   <p>
     ใช้ครั้งเดียวตอนเริ่มระบบ (ระบบต้องยังไม่มีวัสดุ) ไฟล์ต้องมีชีต <strong>"รายการ"</strong> และ
     <strong>"Dropdowndata"</strong> ตามรูปแบบ IT_Inventory.xlsx · ของที่ซื้อเพิ่มภายหลังให้นำเข้าจากหน้า
-    <a routerLink="/inventory/transactions">รับเข้า</a>
+    <a routerLink="/inventory/receive">รับเข้า</a>
   </p>
   <button mat-flat-button (click)="file.click()" [disabled]="busy()">
     <mat-icon>upload_file</mat-icon> {{ fileName() || 'เลือกไฟล์ .xlsx' }}
