@@ -52,12 +52,10 @@
       เฉพาะของหมด
     </mat-checkbox>
 
-    <mat-checkbox
-      [checked]="!!query().noImage"
-      (change)="update({ noImage: $event.checked || undefined })"
-    >
-      ยังไม่มีรูป
-    </mat-checkbox>
+    <!-- No checkbox on purpose: reached only from the dashboard's data-quality list. -->
+    @if (query().noImage) {
+      <span class="no-image-filter">เฉพาะที่ยังไม่มีรูป</span>
+    }
 
     <button mat-button (click)="clearFilters()">ล้างตัวกรอง</button>
   </div>

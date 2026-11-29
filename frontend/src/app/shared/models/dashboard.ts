@@ -18,6 +18,8 @@ export interface DashboardSummary {
     defaultMinStock: number;
     /** Withdrawals missing the requesting or using department (old history that was not matched). */
     missingDepartments: number;
+    /** Materials without a photo (D20). */
+    noImage: number;
   };
 }
 

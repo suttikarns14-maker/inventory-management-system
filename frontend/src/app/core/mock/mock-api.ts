@@ -712,6 +712,7 @@ export class MockApi {
         tempSerials: 0, // the mock has no serial units
         defaultMinStock: active.filter((m) => m.minStock === IMPORT_DEFAULT_MIN_STOCK).length,
         missingDepartments: this.realWithdrawals().filter((t) => !t.requestingDepartmentId || !t.usingDepartmentId).length,
+        noImage: 0, // mock has no images (frozen since 2026-10-14)
       },
     };
     return ok(data);

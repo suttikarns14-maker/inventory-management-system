@@ -183,3 +183,11 @@
     object-fit: contain;
   }
 }
+
+.no-image-filter {
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-label-large);
+}
