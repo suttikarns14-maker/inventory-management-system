@@ -45,9 +45,17 @@
       เฉพาะสต็อกต่ำ
     </mat-checkbox>
 
+    <!-- "มีของ" and "ของหมด" exclude each other: ticking one unticks the other. -->
+    <mat-checkbox
+      [checked]="!!query().inStock"
+      (change)="update({ inStock: $event.checked || undefined, outOfStock: undefined })"
+    >
+      เฉพาะที่มีของ
+    </mat-checkbox>
+
     <mat-checkbox
       [checked]="!!query().outOfStock"
-      (change)="update({ outOfStock: $event.checked || undefined })"
+      (change)="update({ outOfStock: $event.checked || undefined, inStock: undefined })"
     >
       เฉพาะของหมด
     </mat-checkbox>

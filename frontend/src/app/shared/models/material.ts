@@ -69,6 +69,8 @@ export interface MaterialQuery {
   trackingType?: TrackingType;
   lowStock?: boolean;
   outOfStock?: boolean;
+  /** currentQuantity > 0 */
+  inStock?: boolean;
   noImage?: boolean;
   sortBy?: MaterialSortBy;
   sortOrder?: SortOrder;

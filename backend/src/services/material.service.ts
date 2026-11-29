@@ -47,6 +47,8 @@ export async function listMaterials(q: z.infer<typeof listMaterialsSchema>) {
     // Low stock = currentQuantity <= minStock: a column-to-column comparison (field reference).
     ...(q.lowStock && { currentQuantity: { lte: prisma.material.fields.minStock } }),
     ...(q.outOfStock && { currentQuantity: 0 }),
+    // AND so it combines with lowStock, which also filters currentQuantity.
+    ...(q.inStock && { AND: [{ currentQuantity: { gt: 0 } }] }),
     ...(q.noImage && { image: { is: null } }),
     ...(q.search && {
       OR: [

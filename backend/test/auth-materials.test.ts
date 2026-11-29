@@ -110,6 +110,16 @@ describe('materials', () => {
     expect(res.body.data.map((m: { code: string }) => m.code)).toEqual(['OFF-002']);
   });
 
+  it('filters materials in stock (currentQuantity > 0), together with lowStock', async () => {
+    const agent = await loginAs('user');
+    await prisma.material.update({ where: { code: 'OFF-002' }, data: { currentQuantity: 0 } });
+    const codes = async (q: string) =>
+      (await agent.get(`/api/v1/materials?${q}`)).body.data.map((m: { code: string }) => m.code);
+    expect(await codes('inStock=true')).toEqual(['OFF-001']);
+    // OFF-002 is low (0 <= 10) but empty, so it drops out when both are ticked.
+    expect(await codes('inStock=true&lowStock=true')).toEqual([]);
+  });
+
   it('searches, sorts and pages', async () => {
     const agent = await loginAs('user');
     const byName = await agent.get('/api/v1/materials?search=ปาก');
