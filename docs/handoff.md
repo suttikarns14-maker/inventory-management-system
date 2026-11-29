@@ -5,7 +5,7 @@
 
 ## 1. สถานะตอนนี้
 
-- **Git:** working copy อยู่ที่ `develop` · D24 และการแก้เมนู merge เข้า `develop` แล้ว push แล้ว (2026-11-29) · branch ของงาน session นี้ลบแล้ว · `main` ยังเป็นรุ่นก่อน D24 (merge เมื่อผู้ใช้สั่ง) · branch `feat/*` เก่ายังไม่ได้ลบ
+- **Git:** working copy อยู่ที่ `develop` · D24 และการแก้เมนู merge เข้า `develop` แล้ว push แล้ว (2026-11-29) · branch ของงาน session นี้ลบแล้ว · `main` ยังเป็นรุ่นก่อน D24 (merge เมื่อผู้ใช้สั่ง) · ลบ branch เก่าที่ merge แล้วทั้งในเครื่องและบน GitHub แล้ว (2026-11-29) เหลือแค่ `develop` กับ `main`
 - **ผู้ใช้ต้องทำ:** restart BE (Prisma client ใหม่ของ D24) · รัน `reset-sandbox.bat` (sandbox ยังไม่มีตาราง D24 และรูปชุดใหม่)
 - **D24 minor จาก review ที่ยังไม่แก้ (รอผู้ใช้เลือก):** สเปกเขียน `INVALID_IMAGE` แต่โค้ดส่ง `VALIDATION_ERROR` ที่ field `image` (แก้สเปก) · `jpegDataUrl.max(700_000)` ไม่มีผลเพราะ body จำกัด 512 KB · ราคาทศนิยมเกิน 2 ตำแหน่งถูกปัดเงียบ · dialog แก้ไขไม่ปิด/ตารางไม่รีเฟรชเมื่อได้ 409 · ADMIN อาจอนุมัติข้อมูลที่เพิ่งถูกแก้พร้อมกัน (ยากมาก)
 - **D24 เสนอซื้อวัสดุใหม่ (session นี้):** ออกแบบ `docs/superpowers/specs/2026-11-29-purchase-proposals-design.md` · แผน `docs/superpowers/plans/2026-11-29-purchase-proposals.md` · BE 135, FE 32, browser 23 ข้อ · ลบใช้ `confirm()` (เหมือนหน้าอื่น ไม่ใช่ MatDialog ตามสเปก)
