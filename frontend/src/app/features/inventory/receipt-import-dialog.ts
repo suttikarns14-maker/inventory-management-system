@@ -55,7 +55,7 @@ import { Notify } from '../../shared/services/notify';
           <table class="simple">
             <thead>
               <tr>
-                <th>รหัส</th>
+                <th>SKU</th>
                 <th>วัสดุ</th>
                 <th class="num">ชิ้น</th>
                 <th class="num">มี S/N</th>

@@ -39,9 +39,9 @@ import { MaterialService } from './material.service';
           <p class="muted">ใช้กับข้อมูลทดสอบเท่านั้น ระบบเก็บสำเนาข้อมูลไว้ในหน้า "ประวัติการลบ"</p>
           <form [formGroup]="form" (ngSubmit)="submit()">
             <mat-form-field class="full">
-              <mat-label>พิมพ์รหัสวัสดุ {{ m.code }} เพื่อยืนยัน</mat-label>
+              <mat-label>พิมพ์ SKU {{ m.code }} เพื่อยืนยัน</mat-label>
               <input matInput formControlName="confirmCode" autocomplete="off" />
-              <mat-error>{{ form.controls.confirmCode.getError('server') ?? 'กรุณากรอกรหัสวัสดุ' }}</mat-error>
+              <mat-error>{{ form.controls.confirmCode.getError('server') ?? 'กรุณากรอก SKU' }}</mat-error>
             </mat-form-field>
             <mat-form-field class="full">
               <mat-label>เหตุผลการลบ</mat-label>

@@ -19,7 +19,7 @@ import { MaterialService } from '../materials/material.service';
     <section class="card">
       <p class="muted">
         บันทึกนี้แก้ไขหรือลบไม่ได้ · ไฟล์สำเนาเก็บข้อมูลทุกแถวก่อนลบ · กู้คืนได้ครั้งเดียวต่อรายการ
-        และต้องไม่มีรหัสวัสดุหรือ S/N ซ้ำกับที่มีอยู่ตอนนี้
+        และต้องไม่มี SKU หรือ S/N ซ้ำกับที่มีอยู่ตอนนี้
       </p>
       <div class="table-wrap">
         <table class="simple">

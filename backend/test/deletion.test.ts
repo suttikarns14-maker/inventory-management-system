@@ -90,7 +90,7 @@ describe('deleting a material', () => {
     const admin = await loginAs('admin');
     const wrong = await admin.delete(`/api/v1/materials/${fx.paper.id}`).send(del('OFF-002'));
     expect(wrong.status).toBe(400);
-    expect(wrong.body.error.details).toEqual([{ field: 'confirmCode', message: 'รหัสวัสดุไม่ตรง' }]);
+    expect(wrong.body.error.details).toEqual([{ field: 'confirmCode', message: 'SKU ไม่ตรง' }]);
     const noReason = await admin.delete(`/api/v1/materials/${fx.paper.id}`).send(del('OFF-001', ' '));
     expect(noReason.body.error.details[0].field).toBe('reason');
     expect(await prisma.material.count()).toBe(2);

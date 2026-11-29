@@ -107,7 +107,7 @@ export class MaterialListPage {
   );
   protected readonly imageUrl = materialImageUrl;
   protected readonly sortOptions: { value: MaterialSortBy; label: string }[] = [
-    { value: 'code', label: 'รหัส' },
+    { value: 'code', label: 'SKU' },
     { value: 'name', label: 'ชื่อวัสดุ' },
     { value: 'currentQuantity', label: 'คงเหลือ' },
     { value: 'updatedAt', label: 'แก้ไขล่าสุด' },

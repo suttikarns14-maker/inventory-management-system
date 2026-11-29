@@ -50,7 +50,7 @@ export async function deleteMaterial(admin: SessionUser, materialId: string, inp
     const p = await plan(tx, materialId);
     if (input.confirmCode.trim().toLowerCase() !== p.material.code.toLowerCase()) {
       throw new AppError(400, 'VALIDATION_ERROR', 'ข้อมูลไม่ถูกต้อง', [
-        { field: 'confirmCode', message: 'รหัสวัสดุไม่ตรง' },
+        { field: 'confirmCode', message: 'SKU ไม่ตรง' },
       ]);
     }
     if (p.blockers.length) {

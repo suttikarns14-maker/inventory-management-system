@@ -223,7 +223,7 @@ export const listRequestsSchema = pageQuery.extend({
 
 /** D19: the admin types the material code to confirm and gives a reason for the audit log. */
 export const deleteMaterialSchema = z.object({
-  confirmCode: text('รหัสวัสดุเพื่อยืนยัน', 50),
+  confirmCode: text('SKU เพื่อยืนยัน', 50),
   reason: text('เหตุผลการลบ', 400),
 });
 

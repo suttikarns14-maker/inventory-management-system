@@ -84,7 +84,7 @@ import { MaterialService, materialImageUrl } from './material.service';
           }
         </div>
         <div class="info">
-          <div><span class="muted">รหัส</span>{{ m.code }}</div>
+          <div><span class="muted">SKU</span>{{ m.code }}</div>
           <div>
             <span class="muted">ยี่ห้อ / รุ่น</span>{{ m.brand ?? '-' }} / {{ m.model ?? '-' }}
           </div>

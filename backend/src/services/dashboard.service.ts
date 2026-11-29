@@ -321,7 +321,7 @@ export async function exportWorkbook(): Promise<Buffer> {
     unused(undefined),
   ]);
   const wb = new ExcelJS.Workbook();
-  const material: Col[] = [['รหัส', 'code', 14], ['ชื่อวัสดุ', 'name', 40], ['ยี่ห้อ', 'brand', 16], ['รุ่น', 'model', 20]];
+  const material: Col[] = [['SKU', 'code', 14], ['ชื่อวัสดุ', 'name', 40], ['ยี่ห้อ', 'brand', 16], ['รุ่น', 'model', 20]];
 
   addTable(wb, 'สรุป', [['หัวข้อ', 'label', 44], ['ค่า', 'value', 20, INT]], [
     { label: 'วันที่ออกรายงาน', value: bangkokDate() },
