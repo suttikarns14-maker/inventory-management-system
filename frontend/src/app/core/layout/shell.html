@@ -15,6 +15,7 @@
           mat-list-item
           [routerLink]="item.path"
           routerLinkActive
+          [routerLinkActiveOptions]="{ exact: item.path === '/units' }"
           #rla="routerLinkActive"
           [activated]="rla.isActive"
           (click)="isMobile() && sidenav.close()"

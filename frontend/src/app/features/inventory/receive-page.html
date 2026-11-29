@@ -109,6 +109,17 @@
               <input matInput type="number" min="0" step="0.01" formControlName="unitPrice" placeholder="ไม่บังคับ" />
             </mat-form-field>
             @if (m.trackingType === 'SERIAL') {
+              @let room = line.controls.storageLocationId;
+              <app-location-picker
+                class="room"
+                label="เก็บที่"
+                subscript="fixed"
+                [locations]="rooms()"
+                [value]="room.value"
+                (valueChange)="room.setValue($event)"
+                [placeholder]="m.storageLocation ? '' : 'ไม่ระบุ'"
+                [error]="room.getError('server')"
+              />
               <mat-form-field class="serials">
                 <mat-label>S/N (ไม่บังคับ) · ใส่แล้ว {{ serialCount(line) }} จาก {{ q.value ?? 0 }} ชิ้น</mat-label>
                 <textarea

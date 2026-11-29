@@ -102,6 +102,8 @@
               @for (u of line.controls.units.controls; track u; let j = $index) {
                 <div class="chosen-row" [formGroupName]="j">
                   <span class="sn" [class.temp-sn]="u.controls.unit.value.isTempSerial">{{ u.controls.unit.value.serialNumber }}</span>
+                  <!-- D23: which room to fetch it from -->
+                  <span class="muted room">{{ u.controls.unit.value.storageLocation?.name ?? 'ไม่ระบุที่เก็บ' }}</span>
                   <mat-form-field class="remark">
                     <mat-label>หมายเหตุ เช่น ติดตั้งกับเครื่อง</mat-label>
                     <input matInput formControlName="remark" />

@@ -134,6 +134,9 @@ describe('returns', () => {
     const a = await unit('SN-A');
     const issue = (await withdraw('user', { ...depts, items: [{ materialId: ramId, units: [{ unitId: a.id }] }] })).body.data;
     const staff = await loginAs('staff');
+    // The dialog offers the room the unit was in.
+    const returnable = (await staff.get(`${TXN}/${issue.id}/return`)).body.data;
+    expect(returnable.lines[0].units).toEqual([{ id: a.id, serialNumber: 'SN-A', storageLocationId: roomA }]);
     const res = await staff
       .post(`${TXN}/${issue.id}/return`)
       .send({ note: 'คืน', items: [{ materialId: ramId, quantity: 1, units: [{ unitId: a.id }], storageLocationId: roomB }] });

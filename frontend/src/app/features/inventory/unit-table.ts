@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -13,12 +14,23 @@ import { UnitService } from './unit.service';
 /** Serial numbers with where each one is; ADMIN can correct a serial (spec v2.2 §3). */
 @Component({
   selector: 'app-unit-table',
-  imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatCheckboxModule, MatIconModule, MatTooltipModule],
   template: `
     <div class="table-wrap">
       <table class="units">
         <thead>
           <tr>
+            @if (selectable()) {
+              <th>
+                <mat-checkbox
+                  [checked]="allPicked()"
+                  [indeterminate]="selected().size > 0 && !allPicked()"
+                  [disabled]="!inStock().length"
+                  (change)="pickAll($event.checked)"
+                  aria-label="เลือกทุกชิ้นที่อยู่ในคลังในหน้านี้"
+                />
+              </th>
+            }
             <th>S/N</th>
             @if (showMaterial()) {
               <th>วัสดุ</th>
@@ -34,6 +46,17 @@ import { UnitService } from './unit.service';
         <tbody>
           @for (u of units(); track u.id) {
             <tr>
+              @if (selectable()) {
+                <td>
+                  @if (u.status === 'IN_STOCK') {
+                    <mat-checkbox
+                      [checked]="selected().has(u.id)"
+                      (change)="pick(u.id, $event.checked)"
+                      [aria-label]="'เลือก ' + u.serialNumber"
+                    />
+                  }
+                </td>
+              }
               <td class="serial">
                 <span [class.temp-sn]="u.isTempSerial">{{ u.serialNumber }}</span>
                 @if (u.isTempSerial) {
@@ -76,7 +99,7 @@ import { UnitService } from './unit.service';
             </tr>
           } @empty {
             <tr>
-              <td class="empty" colspan="6">{{ emptyText() }}</td>
+              <td class="empty" colspan="7">{{ emptyText() }}</td>
             </tr>
           }
         </tbody>
@@ -112,6 +135,13 @@ export class UnitTable {
   readonly showMaterial = input(false);
   readonly canEdit = input(false);
   readonly emptyText = input('ไม่พบ S/N');
+  /** D23: tick in-stock units (to move them); the page owns and clears the set. */
+  readonly selectable = input(false);
+  readonly selected = model<ReadonlySet<string>>(new Set());
+  protected readonly inStock = computed(() => this.units().filter((u) => u.status === 'IN_STOCK'));
+  protected readonly allPicked = computed(
+    () => this.inStock().length > 0 && this.inStock().every((u) => this.selected().has(u.id)),
+  );
   /** Emits after a serial was changed, so the page can reload. */
   readonly changed = output<void>();
 
@@ -125,6 +155,22 @@ export class UnitTable {
     ISSUED: 'badge badge-neutral',
     VOID: 'badge badge-danger',
   } as const;
+
+  protected pick(id: string, on: boolean): void {
+    const next = new Set(this.selected());
+    if (on) next.add(id);
+    else next.delete(id);
+    this.selected.set(next);
+  }
+
+  protected pickAll(on: boolean): void {
+    const next = new Set(this.selected());
+    for (const u of this.inStock()) {
+      if (on) next.add(u.id);
+      else next.delete(u.id);
+    }
+    this.selected.set(next);
+  }
 
   protected edit(unit: MaterialUnit): void {
     const data: ReasonDialogData = {

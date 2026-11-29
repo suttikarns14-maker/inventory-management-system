@@ -71,6 +71,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/inventory/units-page').then((m) => m.UnitsPage),
       },
       {
+        path: 'units/moves',
+        title: 'ประวัติการย้าย',
+        data: { roles: ['ADMIN', 'STAFF'] },
+        loadComponent: () => import('./features/inventory/move-history-page').then((m) => m.MoveHistoryPage),
+      },
+      {
         path: 'cart',
         title: 'ตะกร้าเบิกวัสดุ',
         loadComponent: () => import('./features/inventory/cart-page').then((m) => m.CartPage),

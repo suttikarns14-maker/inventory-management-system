@@ -43,6 +43,8 @@ export interface Material {
   minStock: number;
   /** D20: when the photo last changed; null = no photo. Also the photo URL's cache version. */
   imageUpdatedAt: string | null;
+  /** D23, GET /materials/:id only: pieces in stock per room; storageLocationId null = no room ("ไม่ระบุ") */
+  stockByLocation?: { storageLocationId: string | null; name: string | null; count: number }[];
   createdAt: string;
   updatedAt: string;
 }

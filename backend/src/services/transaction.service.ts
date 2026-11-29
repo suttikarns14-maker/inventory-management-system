@@ -467,6 +467,15 @@ export async function returnable(id: string, db: Tx | typeof prisma = prisma) {
     select: { unitId: true },
   });
   const returnedUnits = new Set(back.map((u) => u.unitId));
+  // D23: the room each unit was in, so the return dialog can offer it back.
+  const rooms = new Map(
+    (
+      await db.materialUnit.findMany({
+        where: { id: { in: row.units.map((u) => u.unit.id) } },
+        select: { id: true, storageLocationId: true },
+      })
+    ).map((u) => [u.id, u.storageLocationId]),
+  );
   const transaction = toTransactionDto(row);
   const lines = transaction.items.map(({ materialId, quantity, material, units }) => ({
     materialId,
@@ -476,7 +485,9 @@ export async function returnable(id: string, db: Tx | typeof prisma = prisma) {
     trackingType: material.trackingType,
     issued: quantity,
     returned: row.returns.flatMap((r) => r.items).filter((i) => i.materialId === materialId).reduce((n, i) => n + i.quantity, 0),
-    units: units.filter((u) => !returnedUnits.has(u.id)).map(({ id, serialNumber }) => ({ id, serialNumber })),
+    units: units
+      .filter((u) => !returnedUnits.has(u.id))
+      .map(({ id, serialNumber }) => ({ id, serialNumber, storageLocationId: rooms.get(id) ?? null })),
   }));
   return { transaction, lines };
 }

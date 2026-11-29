@@ -5,16 +5,30 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
+import { LocationPicker } from '../../shared/components/location-picker';
 import { ReturnInput, ReturnLine, StockTransaction } from '../../shared/models/transaction';
+import { LookupService } from '../../shared/services/lookup.service';
 import { Notify } from '../../shared/services/notify';
 import { InventoryService } from './inventory.service';
 
-/** Lines with nothing coming back are left out; a SERIAL line sends the ticked units. */
+/** D23: the room all of a line's units came from, or null when they came from several (or none). */
+export const commonRoom = (l: ReturnLine): string | null => {
+  const rooms = new Set(l.units.map((u) => u.storageLocationId));
+  return rooms.size === 1 ? [...rooms][0]! : null;
+};
+
+/**
+ * Lines with nothing coming back are left out; a SERIAL line sends the ticked units, and the room
+ * picked for it (D23; none = each unit keeps its room).
+ */
 export function returnPayload(
   lines: ReturnLine[],
   quantities: Record<string, number>,
   units: Set<string>,
   note: string,
+  rooms: Record<string, string | null> = {},
 ): ReturnInput {
   const items = lines.flatMap((l) => {
     if (l.trackingType === 'QUANTITY') {
@@ -22,7 +36,8 @@ export function returnPayload(
       return quantity > 0 ? [{ materialId: l.materialId, quantity }] : [];
     }
     const chosen = l.units.filter((u) => units.has(u.id)).map((u) => ({ unitId: u.id }));
-    return chosen.length ? [{ materialId: l.materialId, quantity: chosen.length, units: chosen }] : [];
+    const room = rooms[l.materialId] ? { storageLocationId: rooms[l.materialId] } : {};
+    return chosen.length ? [{ materialId: l.materialId, quantity: chosen.length, units: chosen, ...room }] : [];
   });
   return { note: note.trim(), items };
 }
@@ -30,7 +45,15 @@ export function returnPayload(
 /** D18: STAFF/ADMIN take good items back from a withdrawal. Closes with the new return transaction. */
 @Component({
   selector: 'app-return-dialog',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatCheckboxModule],
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatCheckboxModule,
+    LocationPicker,
+  ],
   template: `
     <h2 mat-dialog-title>รับคืนจาก {{ data.referenceNo }}</h2>
     <mat-dialog-content>
@@ -63,6 +86,14 @@ export function returnPayload(
                   <mat-checkbox [checked]="units().has(u.id)" (change)="toggle(u.id)">{{ u.serialNumber }}</mat-checkbox>
                 }
               </div>
+              <app-location-picker
+                class="room"
+                label="เก็บคืนที่"
+                placeholder="ห้องเดิมของแต่ละชิ้น"
+                [locations]="locations()"
+                [value]="rooms()[l.materialId] ?? null"
+                (valueChange)="setRoom(l, $event)"
+              />
             }
           </section>
         }
@@ -104,6 +135,12 @@ export function returnPayload(
     .note {
       width: 100%;
     }
+    .room {
+      display: block;
+      width: 280px;
+      max-width: 100%;
+      margin-top: 4px;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -116,6 +153,11 @@ export class ReturnDialog {
   protected readonly lines = signal<ReturnLine[] | null>(null);
   protected readonly quantities = signal<Record<string, number>>({});
   protected readonly units = signal(new Set<string>());
+  protected readonly locations = toSignal(inject(LookupService).all().pipe(map((l) => l.storageLocations)), {
+    initialValue: [],
+  });
+  /** D23: room per SERIAL line; starts as the room its units came from when that is one room. */
+  protected readonly rooms = signal<Record<string, string | null>>({});
   protected readonly note = new FormControl('', {
     nonNullable: true,
     validators: [Validators.required, Validators.pattern(/\S/)],
@@ -123,13 +165,16 @@ export class ReturnDialog {
   protected readonly saving = signal(false);
   private readonly noteText = signal('');
   protected readonly payload = computed(() =>
-    returnPayload(this.lines() ?? [], this.quantities(), this.units(), this.noteText()),
+    returnPayload(this.lines() ?? [], this.quantities(), this.units(), this.noteText(), this.rooms()),
   );
 
   constructor() {
     this.note.valueChanges.subscribe((v) => this.noteText.set(v));
     this.inventory.returnable(this.data.id).subscribe({
-      next: (r) => this.lines.set(r.lines),
+      next: (r) => {
+        this.lines.set(r.lines);
+        this.rooms.set(Object.fromEntries(r.lines.map((l) => [l.materialId, commonRoom(l)])));
+      },
       error: (err: unknown) => {
         this.notify.error(err);
         this.ref.close();
@@ -143,6 +188,10 @@ export class ReturnDialog {
     // Show what will be sent, e.g. 9 typed when only 3 can come back.
     if (input.value !== '' && Number(input.value) !== quantity) input.value = String(quantity);
     this.quantities.update((q) => ({ ...q, [l.materialId]: quantity }));
+  }
+
+  protected setRoom(l: ReturnLine, room: string | null): void {
+    this.rooms.update((r) => ({ ...r, [l.materialId]: room }));
   }
 
   protected toggle(id: string): void {

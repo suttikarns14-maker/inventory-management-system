@@ -24,7 +24,9 @@ import {
   tap,
 } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { LocationPicker } from '../../shared/components/location-picker';
 import { MaterialCard } from '../../shared/components/material-card';
+import { LookupService } from '../../shared/services/lookup.service';
 import { Page } from '../../shared/models/api';
 import { Material } from '../../shared/models/material';
 import { CreateTransactionInput, TransactionItemInput } from '../../shared/models/transaction';
@@ -41,6 +43,8 @@ type Line = FormGroup<{
   unitPrice: FormControl<number | null>;
   /** Known serials, optional: pieces without one get a temporary serial (named like the API field). */
   serialNumbers: FormControl<string>;
+  /** D23: room the new pieces go to; starts as the material's usual room. */
+  storageLocationId: FormControl<string | null>;
 }>;
 
 const CARDS_PER_PAGE = 12;
@@ -101,6 +105,7 @@ const currentFiscalYear = () => {
     MatPaginatorModule,
     MatProgressBarModule,
     MaterialCard,
+    LocationPicker,
   ],
   templateUrl: './receive-page.html',
   styleUrl: './inventory-form.scss',
@@ -116,6 +121,9 @@ export class ReceivePage {
   protected readonly errorMatcher = showWhileTyping;
   protected readonly imageUrl = materialImageUrl;
   protected readonly saving = signal(false);
+  protected readonly rooms = toSignal(inject(LookupService).all().pipe(map((l) => l.storageLocations)), {
+    initialValue: [],
+  });
 
   protected readonly form = new FormGroup({
     note: new FormControl('', { nonNullable: true, validators: Validators.maxLength(500) }),
@@ -177,6 +185,7 @@ export class ReceivePage {
         quantity: new FormControl<number | null>(null, [Validators.required, positiveInteger, Validators.max(MAX_PIECES)]),
         unitPrice: new FormControl<number | null>(null, Validators.min(0)),
         serialNumbers: new FormControl('', { nonNullable: true, validators: serialList }),
+        storageLocationId: new FormControl<string | null>(material.storageLocationId),
       });
       // The serial check compares with the quantity, so re-run it when the quantity changes.
       line.controls.quantity.valueChanges.subscribe(() => line.controls.serialNumbers.updateValueAndValidity());
@@ -224,7 +233,12 @@ export class ReceivePage {
         const price = l.unitPrice !== null ? { unitPrice: l.unitPrice } : {};
         return l.material.trackingType === 'QUANTITY'
           ? { materialId: l.material.id, quantity: l.quantity!, ...price }
-          : { materialId: l.material.id, serialNumbers: serialPayload(l.serialNumbers, l.quantity!), ...price };
+          : {
+              materialId: l.material.id,
+              serialNumbers: serialPayload(l.serialNumbers, l.quantity!),
+              storageLocationId: l.storageLocationId,
+              ...price,
+            };
       }),
     };
     this.saving.set(true);

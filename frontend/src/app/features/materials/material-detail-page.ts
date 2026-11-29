@@ -20,6 +20,8 @@ import { Notify } from '../../shared/services/notify';
 import { UnitTable } from '../inventory/unit-table';
 import { UnitService } from '../inventory/unit.service';
 import { shrinkImage } from '../../shared/utils/image';
+import { MoveUnitsDialog, MoveUnitsData } from '../inventory/move-units-dialog';
+import { UnitMove } from '../../shared/models/unit-move';
 import { DeleteMaterialDialog } from './delete-material-dialog';
 import { MaterialService, materialImageUrl } from './material.service';
 
@@ -90,7 +92,15 @@ import { MaterialService, materialImageUrl } from './material.service';
           </div>
           <div><span class="muted">หมวดหมู่</span>{{ m.category.name }}</div>
           <div><span class="muted">วิธีติดตาม</span>{{ trackingLabels[m.trackingType] }}</div>
-          <div><span class="muted">สถานที่เก็บ</span>{{ m.storageLocation?.name ?? '-' }}</div>
+          <div><span class="muted">ที่เก็บประจำ</span>{{ m.storageLocation?.name ?? '-' }}</div>
+          @if (m.stockByLocation?.length) {
+            <div>
+              <span class="muted">อยู่ที่</span>
+              @for (r of m.stockByLocation; track r.storageLocationId; let last = $last) {
+                {{ r.name ?? 'ไม่ระบุ' }} {{ r.count }}{{ last ? '' : ' · ' }}
+              }
+            </div>
+          }
           <div>
             <span class="muted">คงเหลือ</span>{{ m.currentQuantity }} {{ m.unit }} (จุดสั่งซื้อ
             {{ m.minStock }})
@@ -124,7 +134,14 @@ import { MaterialService, materialImageUrl } from './material.service';
 
       @if (m.trackingType === 'SERIAL') {
         <section class="card">
-          <h2>Serial Number</h2>
+          <div class="section-head">
+            <h2>Serial Number</h2>
+            @if (canMove) {
+              <a mat-button routerLink="/units/moves" [queryParams]="{ materialId: m.id }">
+                <mat-icon>swap_horiz</mat-icon> ประวัติการย้าย
+              </a>
+            }
+          </div>
           <div class="filters">
             <mat-form-field>
               <mat-label>ค้นหา S/N</mat-label>
@@ -142,7 +159,20 @@ import { MaterialService, materialImageUrl } from './material.service';
               <mat-button-toggle [value]="null">ทั้งหมด</mat-button-toggle>
             </mat-button-toggle-group>
           </div>
-          <app-unit-table [units]="units()?.items ?? []" [canEdit]="canEdit" (changed)="load()" />
+          @if (canMove && picked().size) {
+            <div class="move-bar">
+              เลือก {{ picked().size }} ชิ้น
+              <button mat-flat-button (click)="move(m)"><mat-icon>swap_horiz</mat-icon> ย้ายที่เก็บ</button>
+              <button mat-button (click)="picked.set(emptySet)">ล้างที่เลือก</button>
+            </div>
+          }
+          <app-unit-table
+            [units]="units()?.items ?? []"
+            [canEdit]="canEdit"
+            [selectable]="canMove"
+            [(selected)]="picked"
+            (changed)="load()"
+          />
           <mat-paginator
             [length]="units()?.meta?.total ?? 0"
             [pageIndex]="page() - 1"
@@ -157,6 +187,20 @@ import { MaterialService, materialImageUrl } from './material.service';
   styles: `
     .delete {
       color: var(--mat-sys-error);
+    }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .move-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      margin-bottom: 8px;
     }
     .overview {
       display: flex;
@@ -241,6 +285,10 @@ export class MaterialDetailPage implements OnInit {
 
   protected readonly canEdit = inject(AuthService).hasRole('ADMIN');
   protected readonly canManageImage = inject(AuthService).hasRole('ADMIN', 'STAFF');
+  /** D23: ADMIN/STAFF tick pieces themselves and move them; ticks survive paging and filters. */
+  protected readonly canMove = this.canManageImage;
+  protected readonly emptySet: ReadonlySet<string> = new Set();
+  protected readonly picked = signal<ReadonlySet<string>>(this.emptySet);
   protected readonly imageUrl = materialImageUrl;
   protected readonly busy = signal(false);
   protected readonly trackingLabels = TRACKING_LABELS;
@@ -280,6 +328,19 @@ export class MaterialDetailPage implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  protected move(m: Material): void {
+    const data: MoveUnitsData = { materialName: m.name, unitIds: [...this.picked()] };
+    this.dialog
+      .open<MoveUnitsDialog, MoveUnitsData, UnitMove>(MoveUnitsDialog, { data, width: '480px' })
+      .afterClosed()
+      .subscribe((done) => {
+        if (!done) return;
+        this.notify.success(`ย้าย ${done.items.length} ชิ้นไป ${done.toStorageLocation.name} แล้ว (${done.moveNo})`);
+        this.picked.set(this.emptySet);
+        this.load();
+      });
   }
 
   protected remove(): void {

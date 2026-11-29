@@ -76,6 +76,8 @@ export interface TransactionItemInput {
   unitPrice?: number;
   serialNumbers?: string[];
   units?: { unitId: string; remark?: string | null }[];
+  /** D23: room of the new units; omitted = the material's usual room */
+  storageLocationId?: string | null;
 }
 
 export interface CreateTransactionInput {
@@ -119,7 +121,8 @@ export interface ReturnLine {
   trackingType: 'QUANTITY' | 'SERIAL';
   issued: number;
   returned: number;
-  units: { id: string; serialNumber: string }[];
+  /** storageLocationId (D23) = room the unit was in before it was issued */
+  units: { id: string; serialNumber: string; storageLocationId: string | null }[];
 }
 
 export interface Returnable {
@@ -129,5 +132,6 @@ export interface Returnable {
 
 export interface ReturnInput {
   note: string;
-  items: { materialId: string; quantity: number; units?: { unitId: string }[] }[];
+  /** storageLocationId (D23): room the units go back to; omitted = each keeps its room */
+  items: { materialId: string; quantity: number; units?: { unitId: string }[]; storageLocationId?: string | null }[];
 }
