@@ -276,6 +276,10 @@ export async function commitInitialImport(user: SessionUser, input: z.infer<type
       await tx.storageLocation.createMany({ data: plan.lookups.storage.map((name) => ({ name })), skipDuplicates: true });
       const categoryNames = [...new Set([...plan.lookups.types, ...plan.materials.map((m) => m.category)])];
       await tx.category.createMany({ data: categoryNames.map((name) => ({ name })), skipDuplicates: true });
+      // D23: the SKU prefix the codes below use becomes the category's own (unless already set).
+      for (const [name, prefix] of Object.entries(CODE_PREFIX)) {
+        await tx.category.updateMany({ where: { name, codePrefix: null }, data: { codePrefix: prefix } });
+      }
 
       const idMap = async <T extends { id: string; name: string }>(p: Promise<T[]>) =>
         new Map((await p).map((x) => [x.name, x.id]));
@@ -287,7 +291,8 @@ export async function commitInitialImport(user: SessionUser, input: z.infer<type
       ]);
 
       // Materials, with the stock they end up with.
-      const tracking = (m: PlannedMaterial) => input.tracking[m.key] ?? m.proposed;
+      // D23: every material is tracked per piece; pieces without a serial get a temporary one.
+      const tracking = (_m: PlannedMaterial) => 'SERIAL' as const;
       const materialIds = new Map(plan.materials.map((m) => [m.key, randomUUID()]));
       await tx.material.createMany({
         data: plan.materials.map((m) => ({
@@ -467,6 +472,12 @@ export async function previewReceiptImport(user: SessionUser, file: Buffer) {
     prisma.material.findMany({ select: { id: true, code: true, name: true, brand: true, model: true, trackingType: true } }),
     prisma.storageLocation.findMany({ where: { isActive: true }, select: { name: true } }),
   ]);
+  // D23: a category's own SKU prefix wins over the built-in one.
+  const ownPrefix = new Map(
+    (await prisma.category.findMany({ select: { name: true, codePrefix: true } }))
+      .filter((x) => x.codePrefix)
+      .map((x) => [x.name.toLowerCase(), x.codePrefix!]),
+  );
   const existingByKey = new Map(existing.map((m) => [materialKey(m.name, m.brand, m.model), m]));
   const nextCode = await codeAllocator(existing.map((m) => m.code));
 
@@ -474,7 +485,7 @@ export async function previewReceiptImport(user: SessionUser, file: Buffer) {
     const found = existingByKey.get(g.key);
     return found
       ? { ...g, existingId: found.id, code: found.code, name: found.name, proposed: found.trackingType }
-      : { ...g, existingId: null, code: nextCode(prefixFor(g.category)) };
+      : { ...g, existingId: null, code: nextCode(ownPrefix.get(g.category.toLowerCase()) ?? prefixFor(g.category)), proposed: 'SERIAL' };
   });
 
   const issues: Issue[] = [];
@@ -572,7 +583,7 @@ export async function commitReceiptImport(user: SessionUser, input: z.infer<type
         const category =
           (await tx.category.findFirst({ where: { name: { equals: m.category, mode: 'insensitive' } } })) ??
           (await tx.category.create({ data: { name: m.category } }));
-        const type = input.tracking[m.key] ?? m.proposed;
+        const type = 'SERIAL' as const; // D23
         const created = await tx.material.create({
           data: {
             code: m.code,

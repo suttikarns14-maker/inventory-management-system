@@ -288,7 +288,8 @@ export const departmentSchema = lookupSchema.extend({
 
 // ---- import (spec v2.2 §5) ----
 
-const trackingDecisions = z.record(z.string(), z.enum(['QUANTITY', 'SERIAL']));
+// D23: kept for old clients; every new material is tracked per piece whatever is sent.
+const trackingDecisions = z.record(z.string(), z.enum(['SERIAL']));
 const mapping = z.record(z.string(), z.string().nullable());
 
 export const commitInitialImportSchema = z.object({
