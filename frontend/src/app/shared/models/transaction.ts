@@ -102,6 +102,8 @@ export interface HistoryQuery {
   requestingDepartmentId?: string;
   usingDepartmentId?: string;
   serial?: string;
+  /** Part of the requester's name, any case. */
+  requester?: string;
   /** Withdrawals still missing a department (imported history). */
   missingDepartment?: boolean;
   page?: number;

@@ -147,6 +147,19 @@ describe('history', () => {
     expect((await staff.get('/api/v1/inventory/history')).body.meta.total).toBe(2);
   });
 
+  it('finds withdrawals by requester name (part of it, any case)', async () => {
+    const staff = await loginAs('staff');
+    const typed = (await withdraw('staff', out(fx.paper.id, 1))).body.data; // requesterName ผู้เบิกทดสอบ
+    const mine = (await withdraw('user', out(fx.paper.id, 1))).body.data; // the USER's own name
+    const ids = async (name: string) =>
+      (await staff.get(`/api/v1/inventory/history?requester=${encodeURIComponent(name)}`)).body.data.map(
+        (t: { id: string }) => t.id,
+      );
+    expect(await ids('เบิกทดสอบ')).toEqual([typed.id]);
+    expect(await ids('USER')).toEqual([mine.id]);
+    expect(await ids('ไม่มีใคร')).toEqual([]);
+  });
+
   it('filters by Bangkok calendar day', async () => {
     const staff = await loginAs('staff');
     await withdraw('staff', out(fx.paper.id, 1));

@@ -333,7 +333,7 @@ export class AppError extends Error {
 | | GET | `/inventory/transactions/:id` | ทุก role | USER ดูได้เฉพาะของตัวเอง |
 | | PATCH | `/inventory/transactions/:id/departments` | ADMIN | เติมหน่วยงานที่ยังว่างของรายการเบิก (D14) ช่องที่มีค่าแล้วตอบ 400 `VALIDATION_ERROR` · history รับ `missingDepartment=true` |
 | | POST | `/inventory/transactions/:id/reverse` | ADMIN | body: `{ note }` (บังคับ) · 201 |
-| | GET | `/inventory/history` | ทุก role | `from`, `to`, `type`, `materialId`, `createdById`, `page`, `limit` · USER ถูกบังคับเป็นของตัวเอง |
+| | GET | `/inventory/history` | ทุก role | `from`, `to`, `type`, `materialId`, `createdById`, `requestingDepartmentId`, `usingDepartmentId`, `serial`, `requester` (บางส่วนของชื่อผู้เบิก ไม่สนตัวพิมพ์), `missingDepartment`, `page`, `limit` · USER ถูกบังคับเป็นของตัวเอง |
 | **Dashboard** | GET | `/dashboard/summary` | ADMIN, STAFF | KPI |
 | | GET | `/dashboard/reorder-suggestions` | ADMIN, STAFF | |
 | | GET | `/dashboard/top-withdrawn` | ADMIN, STAFF | `from`, `to` (ค่าเริ่มต้น 30 วันล่าสุด), `sortBy` (`quantity`\|`count`), `limit` (ค่าเริ่มต้น 10) |

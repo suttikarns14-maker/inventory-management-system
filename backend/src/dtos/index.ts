@@ -241,6 +241,8 @@ export const historySchema = pageQuery.extend({
   requestingDepartmentId: z.string().optional(),
   usingDepartmentId: z.string().optional(),
   serial: z.string().trim().optional(),
+  /** Part of the requester's name, any case (finds a withdrawal when someone brings items back). */
+  requester: z.string().trim().optional(),
   /** Withdrawals still missing a department (imported history that was not matched). */
   missingDepartment: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 });

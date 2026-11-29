@@ -586,6 +586,8 @@ export async function history(user: SessionUser, q: z.infer<typeof historySchema
       // AND, not OR at the top level: the USER filter below uses OR too.
       AND: [{ OR: [{ requestingDepartmentId: null }, { usingDepartmentId: null }] }],
     }),
+    // requesterName is always stored, also for users picked from the list.
+    ...(q.requester && { requesterName: { contains: q.requester, mode: 'insensitive' } }),
     ...(q.serial && { units: { some: { unit: { serialNumber: { contains: q.serial, mode: 'insensitive' } } } } }),
     // USER sees what they recorded or what was withdrawn in their name.
     ...(user.role === 'USER'
