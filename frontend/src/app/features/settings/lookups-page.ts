@@ -99,6 +99,15 @@ interface Tab {
                         <mat-icon>location_on</mat-icon>
                       </button>
                     }
+                    <button
+                      mat-icon-button
+                      class="delete"
+                      (click)="remove(t, r)"
+                      matTooltip="ลบ (เฉพาะที่ยังไม่เคยถูกใช้)"
+                      aria-label="ลบ"
+                    >
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
                   </td>
                 </tr>
               } @empty {
@@ -107,7 +116,10 @@ interface Tab {
             </tbody>
           </table>
         </div>
-        <p class="muted">ปิดใช้งานแทนการลบ: ค่าที่ปิดจะไม่อยู่ในตัวเลือกตอนเบิก แต่ประวัติเดิมยังแสดงชื่อนี้</p>
+        <p class="muted">
+          ปุ่มลบใช้ได้เฉพาะค่าที่ยังไม่เคยถูกใช้ (เช่น ใส่ผิดหมวด) · ค่าที่มีในประวัติแล้วให้ปิดใช้งานแทน:
+          จะไม่อยู่ในตัวเลือกตอนเบิก แต่ประวัติเดิมยังแสดงชื่อนี้
+        </p>
       }
     </section>
   `,
@@ -117,6 +129,9 @@ interface Tab {
     }
     .simple {
       border-collapse: collapse;
+      .delete {
+        color: var(--mat-sys-error);
+      }
       th, td {
         padding: 4px 8px;
         text-align: left;
@@ -205,6 +220,18 @@ export class LookupsPage {
       .open<DepartmentPlaceDialog, DepartmentPlaceData, DepartmentPlace>(DepartmentPlaceDialog, { data, width: '440px', autoFocus: 'dialog' })
       .afterClosed()
       .subscribe((place) => place && this.save(t, row, place));
+  }
+
+  /** D22: rows already used in history cannot go (server answers IN_USE); deactivate those instead. */
+  protected remove(t: Tab, row: Row): void {
+    if (!confirm(`ลบ${t.label} "${row.name}" ทิ้ง?\nลบได้เฉพาะที่ยังไม่เคยถูกใช้ในรายการใดเลย`)) return;
+    this.service.delete(t.kind, row.id).subscribe({
+      next: () => {
+        this.notify.success(`ลบ "${row.name}" แล้ว`);
+        this.load();
+      },
+      error: (err: unknown) => this.notify.error(err),
+    });
   }
 
   protected rename(t: Tab, row: Row): void {

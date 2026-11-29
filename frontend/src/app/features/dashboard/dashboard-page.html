@@ -81,6 +81,13 @@
           <span class="muted">ประวัติเก่าที่จับคู่หน่วยงานไม่ได้ ชื่อเดิมอยู่ในหมายเหตุ · ADMIN กดเติมหน่วยงานได้</span>
         </span>
       </li>
+      <li [class.done]="q?.noImage === 0">
+        <span class="todo-count">{{ q?.noImage ?? '-' }}</span>
+        <span>
+          <a routerLink="/materials" [queryParams]="{ noImage: true }">วัสดุที่ยังไม่มีรูป</a>
+          <span class="muted">ใส่รูปได้ที่หน้ารายละเอียดวัสดุ</span>
+        </span>
+      </li>
     </ul>
   </section>
 </div>

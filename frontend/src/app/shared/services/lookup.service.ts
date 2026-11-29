@@ -22,6 +22,11 @@ export class LookupService {
       .put<ApiSuccess<LookupItem | Department>>(`${API}/lookups/${kind}/${id}`, input)
       .pipe(unwrap());
   }
+
+  /** Only rows nothing uses; otherwise 409 IN_USE (deactivate those instead). */
+  delete(kind: LookupKind, id: string) {
+    return this.http.delete<ApiSuccess<null>>(`${API}/lookups/${kind}/${id}`).pipe(unwrap());
+  }
 }
 
 /** Active rows only, for pickers; inactive ones stay visible in history. */

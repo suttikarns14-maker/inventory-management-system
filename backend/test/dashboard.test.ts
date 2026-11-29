@@ -48,7 +48,7 @@ describe('dashboard (spec §6)', () => {
       unpricedCount: 3,
       valueByCategory: [{ id: fx.category.id, name: 'วัสดุสำนักงาน', value: 0 }],
       // OFF-001 still has the import default min stock of 5
-      dataQuality: { tempSerials: 0, defaultMinStock: 1, missingDepartments: 0 },
+      dataQuality: { tempSerials: 0, defaultMinStock: 1, missingDepartments: 0, noImage: 3 },
     });
   });
 

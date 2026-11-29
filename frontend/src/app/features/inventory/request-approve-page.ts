@@ -51,7 +51,7 @@ const unitsMatch = (g: AbstractControl): ValidationErrors | null => {
   ],
   templateUrl: './request-approve-page.html',
   // Line and signature layout shared with the withdrawal form.
-  styleUrls: ['./transaction-form-page.scss', './request-approve-page.scss'],
+  styleUrls: ['./inventory-form.scss', './request-approve-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RequestApprovePage implements OnInit {

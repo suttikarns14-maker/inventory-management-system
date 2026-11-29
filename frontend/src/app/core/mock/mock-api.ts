@@ -309,7 +309,8 @@ export class MockApi {
 
   private listCategories(c: Ctx): MockResponse {
     this.auth(c);
-    return ok([...this.db.categories].sort((a, b) => a.name.localeCompare(b.name, 'th')) satisfies Category[]);
+    // Mock frozen since 2026-10-14: no SKU prefixes (D23 needs the real back-end).
+    return ok([...this.db.categories].sort((a, b) => a.name.localeCompare(b.name, 'th')).map((x) => ({ ...x, codePrefix: null })) satisfies Category[]);
   }
 
   private saveCategory(c: Ctx, id?: string): MockResponse {
@@ -346,6 +347,7 @@ export class MockApi {
       category: { id: category.id, name: category.name },
       storageLocation: loc ? { id: loc.id, name: loc.name } : null,
       pendingQuantity: 0, // mock is frozen (no requests)
+      imageUpdatedAt: null, // nor photos (D20)
     };
   }
 
@@ -711,6 +713,7 @@ export class MockApi {
         tempSerials: 0, // the mock has no serial units
         defaultMinStock: active.filter((m) => m.minStock === IMPORT_DEFAULT_MIN_STOCK).length,
         missingDepartments: this.realWithdrawals().filter((t) => !t.requestingDepartmentId || !t.usingDepartmentId).length,
+        noImage: 0, // mock has no images (frozen since 2026-10-14)
       },
     };
     return ok(data);

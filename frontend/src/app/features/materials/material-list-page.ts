@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -18,8 +19,9 @@ import { Page } from '../../shared/models/api';
 import { Material, MaterialQuery, MaterialSortBy } from '../../shared/models/material';
 import { CategoryService } from '../../shared/services/category.service';
 import { Notify } from '../../shared/services/notify';
+import { MaterialCard } from '../../shared/components/material-card';
 import { StockBadge } from '../../shared/components/stock-badge';
-import { MaterialService } from './material.service';
+import { MaterialService, materialImageUrl } from './material.service';
 
 const SORTABLE: MaterialSortBy[] = ['code', 'name', 'currentQuantity', 'updatedAt'];
 
@@ -30,12 +32,17 @@ function parseQuery(p: ParamMap): MaterialQuery {
     categoryId: p.get('categoryId') ?? undefined,
     lowStock: p.get('lowStock') === 'true' || undefined,
     outOfStock: p.get('outOfStock') === 'true' || undefined,
+    inStock: p.get('inStock') === 'true' || undefined,
+    noImage: p.get('noImage') === 'true' || undefined,
     sortBy: sortBy && SORTABLE.includes(sortBy) ? sortBy : 'code',
     sortOrder: p.get('sortOrder') === 'desc' ? 'desc' : 'asc',
     page: Number(p.get('page')) || 1,
-    limit: Number(p.get('limit')) || 20,
+    limit: Number(p.get('limit')) || PAGE_SIZE,
   };
 }
+
+const PAGE_SIZE = 24;
+type View = 'cards' | 'table';
 
 @Component({
   selector: 'app-material-list-page',
@@ -50,11 +57,14 @@ function parseQuery(p: ParamMap): MaterialQuery {
     MatSelectModule,
     MatCheckboxModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatIconModule,
     MatProgressBarModule,
     StockBadge,
+    MaterialCard,
   ],
   templateUrl: './material-list-page.html',
+  styleUrl: './material-list-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MaterialListPage {
@@ -63,6 +73,7 @@ export class MaterialListPage {
   private materials = inject(MaterialService);
   private notify = inject(Notify);
   private auth = inject(AuthService);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly canCreate = this.auth.hasRole('ADMIN', 'STAFF');
   protected readonly canEdit = this.auth.hasRole('ADMIN');
@@ -87,7 +98,22 @@ export class MaterialListPage {
     ),
     { initialValue: null },
   );
+  /** D20: cards by default; the choice lives in the URL like the filters. */
+  protected readonly view = toSignal(
+    this.route.queryParamMap.pipe(
+      map((p): View => (p.get('view') === 'table' ? 'table' : 'cards')),
+    ),
+    { requireSync: true },
+  );
+  protected readonly imageUrl = materialImageUrl;
+  protected readonly sortOptions: { value: MaterialSortBy; label: string }[] = [
+    { value: 'code', label: 'SKU' },
+    { value: 'name', label: 'ชื่อวัสดุ' },
+    { value: 'currentQuantity', label: 'คงเหลือ' },
+    { value: 'updatedAt', label: 'แก้ไขล่าสุด' },
+  ];
   protected readonly columns = computed(() => [
+    'image',
     'code',
     'name',
     'category',
@@ -115,11 +141,22 @@ export class MaterialListPage {
         categoryId: next.categoryId || null,
         lowStock: next.lowStock ? 'true' : null,
         outOfStock: next.outOfStock ? 'true' : null,
+        inStock: next.inStock ? 'true' : null,
+        noImage: next.noImage ? 'true' : null,
         sortBy: next.sortBy === 'code' ? null : next.sortBy,
         sortOrder: next.sortOrder === 'asc' ? null : next.sortOrder,
         page: next.page === 1 ? null : next.page,
-        limit: next.limit === 20 ? null : next.limit,
+        limit: next.limit === PAGE_SIZE ? null : next.limit,
+        view: this.view() === 'table' ? 'table' : null,
       },
+      replaceUrl: true,
+    });
+  }
+
+  protected setView(view: View): void {
+    this.router.navigate([], {
+      queryParams: { view: view === 'table' ? 'table' : null },
+      queryParamsHandling: 'merge',
       replaceUrl: true,
     });
   }
@@ -133,10 +170,15 @@ export class MaterialListPage {
 
   protected onPage(e: PageEvent): void {
     this.update({ page: e.pageIndex + 1, limit: e.pageSize }, e.pageSize !== this.query().limit);
+    // The page scrolls inside mat-sidenav-content, not window, so scroll the page element itself.
+    this.host.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   protected clearFilters(): void {
     this.search.setValue('', { emitEvent: false });
-    this.router.navigate([], { queryParams: {}, replaceUrl: true });
+    this.router.navigate([], {
+      queryParams: { view: this.view() === 'table' ? 'table' : null },
+      replaceUrl: true,
+    });
   }
 }

@@ -13,6 +13,8 @@ export interface Category {
   id: string;
   name: string;
   description: string | null;
+  /** D23: SKU prefix (CON-001 → CON); new materials get its next number. null = not set yet. */
+  codePrefix: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -20,6 +22,7 @@ export interface Category {
 export interface CategoryInput {
   name: string;
   description: string | null;
+  codePrefix: string | null;
 }
 
 export interface Material {
@@ -38,21 +41,24 @@ export interface Material {
   /** Pieces in withdrawal requests still waiting for approval (D17). */
   pendingQuantity: number;
   minStock: number;
+  /** D20: when the photo last changed; null = no photo. Also the photo URL's cache version. */
+  imageUpdatedAt: string | null;
+  /** D23, GET /materials/:id only: pieces in stock per room; storageLocationId null = no room ("ไม่ระบุ") */
+  stockByLocation?: { storageLocationId: string | null; name: string | null; count: number }[];
   createdAt: string;
   updatedAt: string;
 }
 
 /** currentQuantity is never accepted: stock changes only through transactions. */
 export interface MaterialInput {
-  code: string;
+  /** SKU: sent on edit only (D6); the server numbers new materials from the category prefix (D23). */
+  code?: string;
   name: string;
   categoryId: string;
   brand: string | null;
   model: string | null;
   unit: string;
   minStock: number;
-  /** Cannot change once the material has movements (server checks). */
-  trackingType: TrackingType;
   storageLocationId: string | null;
 }
 
@@ -65,6 +71,9 @@ export interface MaterialQuery {
   trackingType?: TrackingType;
   lowStock?: boolean;
   outOfStock?: boolean;
+  /** currentQuantity > 0 */
+  inStock?: boolean;
+  noImage?: boolean;
   sortBy?: MaterialSortBy;
   sortOrder?: SortOrder;
   page?: number;

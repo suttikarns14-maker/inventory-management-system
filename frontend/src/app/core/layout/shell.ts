@@ -13,6 +13,8 @@ import { Role, ROLE_LABELS } from '../../shared/models/user';
 import { AuthService } from '../auth/auth.service';
 import { MockBackend, USE_MOCK_API } from '../mock/mock-backend';
 import { RequestService } from '../../features/inventory/request.service';
+import { CartService } from '../../features/inventory/cart.service';
+import { MatBadgeModule } from '@angular/material/badge';
 
 interface NavItem {
   path: string;
@@ -24,10 +26,11 @@ interface NavItem {
 const NAV: NavItem[] = [
   { path: '/dashboard', label: 'ภาพรวมคลัง', icon: 'dashboard', roles: ['ADMIN', 'STAFF'] },
   { path: '/materials', label: 'รายการวัสดุ', icon: 'inventory_2' },
-  { path: '/inventory/transactions', label: 'รับเข้า / เบิกจ่าย', icon: 'swap_horiz' },
+  { path: '/inventory/receive', label: 'รับเข้า', icon: 'add_box', roles: ['ADMIN', 'STAFF'] },
   { path: '/inventory/requests', label: 'คำขอเบิก', icon: 'approval' },
   { path: '/inventory/history', label: 'ประวัติรับ-จ่าย', icon: 'history' },
   { path: '/units', label: 'ค้นหา S/N', icon: 'qr_code_2', roles: ['ADMIN', 'STAFF'] },
+  { path: '/units/moves', label: 'ประวัติการย้าย', icon: 'swap_horiz', roles: ['ADMIN', 'STAFF'] },
   { path: '/settings/categories', label: 'หมวดหมู่วัสดุ', icon: 'category', roles: ['ADMIN'] },
   { path: '/settings/lookups', label: 'ข้อมูลอ้างอิง', icon: 'list_alt', roles: ['ADMIN'] },
   { path: '/settings/users', label: 'จัดการผู้ใช้', icon: 'group', roles: ['ADMIN'] },
@@ -47,6 +50,7 @@ const NAV: NavItem[] = [
     MatIconModule,
     MatButtonModule,
     MatMenuModule,
+    MatBadgeModule,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
@@ -60,6 +64,8 @@ export class Shell {
 
   protected readonly useMock = USE_MOCK_API;
   protected readonly user = this.auth.user;
+  /** D21: materials in the withdrawal cart. */
+  protected readonly cartCount = inject(CartService).count;
   /** STAFF/ADMIN: requests waiting for approval (D17), refreshed on every navigation. */
   protected readonly pending = signal(0);
 
@@ -82,11 +88,7 @@ export class Shell {
   });
   protected readonly nav = computed(() => {
     const role = this.auth.role();
-    return NAV.filter((item) => !item.roles || (role && item.roles.includes(role))).map((item) =>
-      item.path === '/inventory/transactions' && role === 'USER'
-        ? { ...item, label: 'เบิกวัสดุ' }
-        : item,
-    );
+    return NAV.filter((item) => !item.roles || (role && item.roles.includes(role)));
   });
   protected readonly isMobile = toSignal(
     inject(BreakpointObserver)

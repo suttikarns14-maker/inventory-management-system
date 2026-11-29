@@ -59,6 +59,8 @@ model User {
   decidedRequests   WithdrawalRequest[] @relation("RequestDecidedBy")
   deletionLogs      DeletionLog[]
   deletionRestores  DeletionRestore[]
+  materialImages    MaterialImage[]
+  unitMoves         UnitMove[]
 
   @@map("users")
 }
@@ -67,6 +69,8 @@ model Category {
   id          String     @id @default(uuid())
   name        String     @unique
   description String?
+  /// D23: SKU prefix (CON-001 -> CON); new materials get the next number of it.
+  codePrefix  String?    @unique @map("code_prefix")
   materials   Material[]
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -93,6 +97,7 @@ model Material {
   transactionItems  StockTransactionItem[]
   units             MaterialUnit[]
   requestItems      WithdrawalRequestItem[]
+  image             MaterialImage?
 
   @@index([categoryId])
   @@map("materials")
@@ -116,6 +121,7 @@ model StockTransaction {
   items        StockTransactionItem[]
   units        TransactionUnit[]
   request      WithdrawalRequest?
+  unitMoves    UnitMove[]
 
   // Receipt (IN)
   fiscalYear  Int?    @map("fiscal_year") /// Thai fiscal year (B.E.), e.g. 2568
@@ -198,6 +204,8 @@ model StorageLocation {
   isActive  Boolean        @default(true) @map("is_active")
   materials Material[]
   units     MaterialUnit[]
+  movesTo   UnitMove[]
+  movesFrom UnitMoveItem[]
 
   @@map("storage_locations")
 }
@@ -218,6 +226,7 @@ model MaterialUnit {
   createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
   movements         TransactionUnit[]
+  moves             UnitMoveItem[]
 
   @@index([materialId, status])
   @@index([isTempSerial])
@@ -330,4 +339,55 @@ model DeletionRestore {
   restoredAt   DateTime    @default(now()) @map("restored_at") @db.Timestamptz(3)
 
   @@map("deletion_restores")
+}
+
+/// D20: one photo per material (800x800 JPEG shrunk in the browser). Separate table so material queries never load the bytes.
+model MaterialImage {
+  materialId  String   @id @map("material_id")
+  material    Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  data        Bytes
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedById String   @map("updated_by_id")
+  updatedBy   User     @relation(fields: [updatedById], references: [id])
+
+  @@map("material_images")
+}
+
+enum MoveSource {
+  MOVE
+  RETURN
+}
+
+/// D23: a unit changed storage room. Append-only: never edited or deleted (except with D19).
+model UnitMove {
+  id                  String            @id @default(uuid())
+  /// MOV-YYYYMMDD-NNN from ReferenceCounter key MOV-YYYYMMDD
+  moveNo              String            @unique @map("move_no")
+  toStorageLocationId String            @map("to_storage_location_id")
+  toStorageLocation   StorageLocation   @relation(fields: [toStorageLocationId], references: [id])
+  movedById           String            @map("moved_by_id")
+  movedBy             User              @relation(fields: [movedById], references: [id])
+  note                String?
+  source              MoveSource        @default(MOVE)
+  /// RETURN: the return (IN) that put the units in this room
+  returnTransactionId String?           @map("return_transaction_id")
+  returnTransaction   StockTransaction? @relation(fields: [returnTransactionId], references: [id])
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  items               UnitMoveItem[]
+
+  @@index([createdAt])
+  @@map("unit_moves")
+}
+
+model UnitMoveItem {
+  moveId                String           @map("move_id")
+  move                  UnitMove         @relation(fields: [moveId], references: [id])
+  unitId                String           @map("unit_id")
+  unit                  MaterialUnit     @relation(fields: [unitId], references: [id])
+  fromStorageLocationId String?          @map("from_storage_location_id")
+  fromStorageLocation   StorageLocation? @relation(fields: [fromStorageLocationId], references: [id])
+
+  @@id([moveId, unitId])
+  @@index([unitId])
+  @@map("unit_move_items")
 }

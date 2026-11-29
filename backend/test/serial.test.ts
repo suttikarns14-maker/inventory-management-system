@@ -112,14 +112,15 @@ describe('serial-tracked materials (spec v2.2 §2.3)', () => {
     expect(await stockOf(ramId)).toBe(0);
   });
 
-  it('blocks changing the tracking type once the material has movements', async () => {
+  it('ignores a tracking type sent on edit: every material stays per piece (D23)', async () => {
     const admin = await loginAs('admin');
     await admin.post('/api/v1/inventory/transactions').send(receive(['SN-A']));
     const res = await admin.put(`/api/v1/materials/${ramId}`).send({
       code: 'HW-001', name: 'RAM 16GB', brand: 'Apacer', categoryId: fx.category.id, unit: 'ชิ้น', minStock: 5,
       trackingType: 'QUANTITY',
     });
-    expect(res.body.error.details[0].field).toBe('trackingType');
+    expect(res.status).toBe(200);
+    expect(res.body.data.trackingType).toBe('SERIAL');
   });
 });
 
@@ -210,6 +211,36 @@ describe('lookups (spec v2.2 §2.1, Q4)', () => {
     expect(off.body.data.isActive).toBe(false);
     const dept = await admin.post('/api/v1/lookups/departments').send({ name: 'ER', kind: 'SUB' });
     expect(dept.body.data.kind).toBe('SUB');
+  });
+
+  it('deletes only reference rows nothing uses; used ones answer IN_USE', async () => {
+    const admin = await loginAs('admin');
+    const staff = await loginAs('staff');
+    const base = '/api/v1/lookups';
+    // A storeroom typed in as a department by mistake: never used, so it can go.
+    const typo = (await admin.post(`${base}/departments`).send({ name: 'ห้องเก็บของ', kind: 'SUB' })).body.data;
+    expect((await staff.delete(`${base}/departments/${typo.id}`)).status).toBe(403);
+    expect((await admin.delete(`${base}/departments/${typo.id}`)).status).toBe(200);
+    expect(await prisma.department.findUnique({ where: { id: typo.id } })).toBeNull();
+    expect((await admin.delete(`${base}/departments/${typo.id}`)).status).toBe(404);
+
+    // Used by a withdrawal: refused, history keeps its name.
+    await withdraw('staff', { ...depts, items: [{ materialId: fx.paper.id, quantity: 1 }] });
+    const used = await admin.delete(`${base}/departments/${fx.main.id}`);
+    expect(used.status).toBe(409);
+    expect(used.body.error.code).toBe('IN_USE');
+    expect(await prisma.department.findUnique({ where: { id: fx.main.id } })).not.toBeNull();
+
+    // A building that is only some department's usual place is in use too.
+    const building = (await admin.post(`${base}/buildings`).send({ name: 'อาคาร B' })).body.data;
+    await admin.post(`${base}/departments`).send({ name: 'OPD', kind: 'SUB', buildingId: building.id });
+    expect((await admin.delete(`${base}/buildings/${building.id}`)).body.error.code).toBe('IN_USE');
+
+    const shelf = (await admin.post(`${base}/storage-locations`).send({ name: 'ชั้นวาง Z' })).body.data;
+    expect((await admin.delete(`${base}/storage-locations/${shelf.id}`)).status).toBe(200);
+    await prisma.material.update({ where: { id: fx.pens.id }, data: { storageLocationId: (await prisma.storageLocation.create({ data: { name: 'ตู้ 1' } })).id } });
+    const cabinet = await prisma.storageLocation.findFirstOrThrow({ where: { name: 'ตู้ 1' } });
+    expect((await admin.delete(`${base}/storage-locations/${cabinet.id}`)).body.error.code).toBe('IN_USE');
   });
 
   it('keeps a department usual building and floor', async () => {

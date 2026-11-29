@@ -60,6 +60,10 @@
   width: 200px;
 }
 
+.room {
+  width: 240px;
+}
+
 .serials {
   flex: 1 1 320px;
 
@@ -83,5 +87,63 @@
 
   h3 {
     margin: 0 0 4px;
+  }
+}
+
+// D21: cart and receive pages
+.line-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.line-thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--mat-sys-outline);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.cart-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+
+  mat-icon {
+    width: 48px;
+    height: 48px;
+    font-size: 48px;
+    color: var(--mat-sys-outline);
+  }
+}
+
+.picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px 12px;
+  padding: 12px 0;
+
+  @media (max-width: 480px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .empty {
+    grid-column: 1 / -1;
   }
 }

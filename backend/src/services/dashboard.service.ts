@@ -69,7 +69,7 @@ export async function summary() {
     ORDER BY value DESC, c.name`;
 
   const [dataQuality] = await prisma.$queryRaw<
-    { tempSerials: number; defaultMinStock: number; missingDepartments: number }[]
+    { tempSerials: number; defaultMinStock: number; missingDepartments: number; noImage: number }[]
   >`
     SELECT
       (SELECT COUNT(*) FROM material_units WHERE is_temp_serial AND status <> 'VOID')::int AS "tempSerials",
@@ -77,7 +77,9 @@ export async function summary() {
         WHERE min_stock = ${IMPORT_DEFAULT_MIN_STOCK})::int AS "defaultMinStock",
       (SELECT COUNT(*) FROM stock_transactions t
         WHERE ${REAL_WITHDRAWAL}
-          AND (t.requesting_department_id IS NULL OR t.using_department_id IS NULL))::int AS "missingDepartments"`;
+          AND (t.requesting_department_id IS NULL OR t.using_department_id IS NULL))::int AS "missingDepartments",
+      (SELECT COUNT(*) FROM materials m
+        WHERE NOT EXISTS (SELECT 1 FROM material_images i WHERE i.material_id = m.id))::int AS "noImage"`;
 
   return {
     ...counts!,
@@ -319,7 +321,7 @@ export async function exportWorkbook(): Promise<Buffer> {
     unused(undefined),
   ]);
   const wb = new ExcelJS.Workbook();
-  const material: Col[] = [['รหัส', 'code', 14], ['ชื่อวัสดุ', 'name', 40], ['ยี่ห้อ', 'brand', 16], ['รุ่น', 'model', 20]];
+  const material: Col[] = [['SKU', 'code', 14], ['ชื่อวัสดุ', 'name', 40], ['ยี่ห้อ', 'brand', 16], ['รุ่น', 'model', 20]];
 
   addTable(wb, 'สรุป', [['หัวข้อ', 'label', 44], ['ค่า', 'value', 20, INT]], [
     { label: 'วันที่ออกรายงาน', value: bangkokDate() },

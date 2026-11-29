@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ApiSuccess } from '../../shared/models/api';
 import { MaterialUnit, UnitQuery } from '../../shared/models/unit';
+import { MoveUnitsInput, UnitMove, UnitMoveQuery } from '../../shared/models/unit-move';
 import { API, toParams, unwrap, unwrapPage } from '../../shared/utils/http';
 
 /** Serial numbers (spec v2.2 §3). */
@@ -28,5 +29,17 @@ export class UnitService {
     return this.http
       .put<ApiSuccess<MaterialUnit>>(`${API}/units/${id}`, { serialNumber })
       .pipe(unwrap());
+  }
+
+  /** D23 (ADMIN, STAFF): move picked in-stock pieces to another room. */
+  move(input: MoveUnitsInput) {
+    return this.http.post<ApiSuccess<UnitMove>>(`${API}/units/moves`, input).pipe(unwrap());
+  }
+
+  /** D23 (ADMIN, STAFF): history of moves, newest first. */
+  moves(query: UnitMoveQuery) {
+    return this.http
+      .get<ApiSuccess<UnitMove[]>>(`${API}/units/moves`, { params: toParams(query) })
+      .pipe(unwrapPage());
   }
 }

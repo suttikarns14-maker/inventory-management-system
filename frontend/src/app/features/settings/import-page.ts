@@ -6,7 +6,6 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 import { RouterLink } from '@angular/router';
 import { InitialImportPreview, InitialImportReport, Mapping, UnmatchedValue } from '../../shared/models/import';
-import { TRACKING_LABELS, TrackingType } from '../../shared/models/material';
 import { ImportService } from '../../shared/services/import.service';
 import { Notify } from '../../shared/services/notify';
 
@@ -59,12 +58,10 @@ export class ImportPage {
   private imports = inject(ImportService);
   private notify = inject(Notify);
 
-  protected readonly labels = TRACKING_LABELS;
   protected readonly fileName = signal('');
   protected readonly busy = signal(false);
   protected readonly preview = signal<InitialImportPreview | null>(null);
   protected readonly report = signal<InitialImportReport | null>(null);
-  protected readonly tracking = signal<Record<string, TrackingType>>({});
   protected readonly mapping = signal<Record<MappingKind, Mapping>>({
     requestingDepartments: {},
     usingDepartments: {},
@@ -72,10 +69,6 @@ export class ImportPage {
   });
 
   protected readonly blocking = computed(() => this.preview()?.issues.filter((i) => i.blocking) ?? []);
-  protected readonly serialCount = computed(() => {
-    const p = this.preview();
-    return p ? p.materials.filter((m) => (this.tracking()[m.key] ?? m.proposed) === 'SERIAL').length : 0;
-  });
   protected readonly unmatchedGroups = computed(() => {
     const p = this.preview();
     if (!p) return [];
@@ -97,7 +90,6 @@ export class ImportPage {
     this.fileName.set(file.name);
     this.preview.set(null);
     this.report.set(null);
-    this.tracking.set({});
     this.mapping.set({ requestingDepartments: {}, usingDepartments: {}, buildings: {} });
     this.busy.set(true);
     this.imports.previewInitial(file).subscribe({
@@ -112,10 +104,6 @@ export class ImportPage {
     });
   }
 
-  protected setTracking(key: string, value: TrackingType): void {
-    this.tracking.update((t) => ({ ...t, [key]: value }));
-  }
-
   protected setMapping(kind: MappingKind, value: UnmatchedValue, target: string | null): void {
     this.mapping.update((m) => ({ ...m, [kind]: { ...m[kind], [value.value]: target } }));
   }
@@ -125,7 +113,7 @@ export class ImportPage {
     if (!p) return;
     if (!confirm(`นำเข้าวัสดุ ${p.summary.materials} รายการ (${p.summary.rows} ชิ้น) เข้าระบบจริง? ทำได้ครั้งเดียว`)) return;
     this.busy.set(true);
-    this.imports.commitInitial({ importId: p.importId, tracking: this.tracking(), mapping: this.mapping() }).subscribe({
+    this.imports.commitInitial({ importId: p.importId, mapping: this.mapping() }).subscribe({
       next: (r) => {
         this.report.set(r);
         this.preview.set(null);

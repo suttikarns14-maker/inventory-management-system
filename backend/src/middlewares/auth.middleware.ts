@@ -15,7 +15,8 @@ declare global {
   }
 }
 
-export const SESSION_COOKIE = 'ims_session';
+// Cookies on localhost are shared across ports, so the sandbox needs its own name.
+export const SESSION_COOKIE = env.SANDBOX ? 'ims_sandbox_session' : 'ims_session';
 
 const cookieOptions = () => ({
   httpOnly: true,

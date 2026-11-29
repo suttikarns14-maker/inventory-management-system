@@ -84,12 +84,25 @@
       </mat-autocomplete>
     </mat-form-field>
 
+    @if (!isUser) {
+      <mat-form-field>
+        <mat-label>ชื่อผู้เบิก</mat-label>
+        <mat-icon matPrefix>person_search</mat-icon>
+        <input
+          matInput
+          [ngModel]="query().requester ?? ''"
+          (ngModelChange)="setTyped('requester', $event)"
+          placeholder="พิมพ์บางส่วนของชื่อ"
+        />
+      </mat-form-field>
+    }
+
     <mat-form-field>
       <mat-label>S/N</mat-label>
       <input
         matInput
         [ngModel]="query().serial ?? ''"
-        (ngModelChange)="setSerial($event)"
+        (ngModelChange)="setTyped('serial', $event)"
         placeholder="ค้นหาประวัติของ S/N"
       />
     </mat-form-field>

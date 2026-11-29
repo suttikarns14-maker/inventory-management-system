@@ -90,7 +90,7 @@ describe('deleting a material', () => {
     const admin = await loginAs('admin');
     const wrong = await admin.delete(`/api/v1/materials/${fx.paper.id}`).send(del('OFF-002'));
     expect(wrong.status).toBe(400);
-    expect(wrong.body.error.details).toEqual([{ field: 'confirmCode', message: 'รหัสวัสดุไม่ตรง' }]);
+    expect(wrong.body.error.details).toEqual([{ field: 'confirmCode', message: 'SKU ไม่ตรง' }]);
     const noReason = await admin.delete(`/api/v1/materials/${fx.paper.id}`).send(del('OFF-001', ' '));
     expect(noReason.body.error.details[0].field).toBe('reason');
     expect(await prisma.material.count()).toBe(2);
@@ -195,5 +195,43 @@ describe('restoring a deleted material', () => {
     expect(noReason.body.error.details[0].field).toBe('reason');
     await admin.post(`${LOGS}/${log.id}/restore`).send({ reason: 'กู้' });
     await expect(prisma.$executeRaw`UPDATE deletion_restores SET reason = 'x'`).rejects.toThrow(/append-only/);
+  });
+});
+
+describe('the photo through delete and restore (D20)', () => {
+  const LOGS = '/api/v1/deletion-logs';
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9]);
+  const photo = async (agent: Awaited<ReturnType<typeof loginAs>>) =>
+    (await agent.get(`/api/v1/materials/${fx.paper.id}/image`).buffer(true).parse((r, cb) => {
+      const chunks: Buffer[] = [];
+      r.on('data', (c: Buffer) => chunks.push(c));
+      r.on('end', () => cb(null, Buffer.concat(chunks)));
+    }));
+
+  it('keeps the photo in the snapshot and puts it back on restore', async () => {
+    const admin = await loginAs('admin');
+    await admin.put(`/api/v1/materials/${fx.paper.id}/image`).set('Content-Type', 'image/jpeg').send(JPEG);
+    const log = (await admin.delete(`/api/v1/materials/${fx.paper.id}`).send(del('OFF-001'))).body.data;
+    const saved = await prisma.deletionLog.findUniqueOrThrow({ where: { id: log.id } });
+    expect((saved.snapshot as { image: { data: string } }).image.data).toBe(JPEG.toString('base64'));
+    expect(await prisma.materialImage.count()).toBe(0);
+
+    expect((await admin.post(`${LOGS}/${log.id}/restore`).send({ reason: 'กู้' })).status).toBe(200);
+    const res = await photo(admin);
+    expect(res.status).toBe(200);
+    expect(Buffer.compare(res.body as Buffer, JPEG)).toBe(0);
+  });
+
+  it('restores a log written before photos existed', async () => {
+    const admin = await loginAs('admin');
+    const log = (await admin.delete(`/api/v1/materials/${fx.paper.id}`).send(del('OFF-001'))).body.data;
+    const first = await prisma.deletionLog.findUniqueOrThrow({ where: { id: log.id } });
+    const { image: _image, ...oldSnapshot } = first.snapshot as Record<string, unknown>;
+    const { id: _id, snapshot: _s, deletedAt: _d, ...fields } = first;
+    const old = await prisma.deletionLog.create({ data: { ...fields, snapshot: oldSnapshot as object } });
+
+    expect((await admin.post(`${LOGS}/${old.id}/restore`).send({ reason: 'กู้' })).status).toBe(200);
+    expect(await stockOf(fx.paper.id)).toBe(20);
+    expect(await prisma.materialImage.count()).toBe(0);
   });
 });

@@ -39,10 +39,16 @@ export function apiRouter(): Router {
   r.put('/categories/:id', admin, category.update);
 
   r.get('/materials', material.list);
+  // Before /materials/:id so "next-sku" is not taken for an id.
+  r.get('/materials/next-sku', staff, material.nextSku);
   r.get('/materials/:id', material.get);
   r.get('/materials/:id/units', unit.listForMaterial);
   r.post('/materials', staff, material.create);
   r.put('/materials/:id', admin, material.update);
+  // D20: one photo per material, sent as a raw JPEG body (already shrunk by the browser).
+  r.get('/materials/:id/image', material.image);
+  r.put('/materials/:id/image', staff, express.raw({ type: () => true, limit: '1mb' }), material.putImage);
+  r.delete('/materials/:id/image', staff, material.removeImage);
   // D19: delete a test material with its own transactions; every deletion is logged.
   r.get('/materials/:id/deletion-preview', admin, material.deletionPreview);
   r.delete('/materials/:id', admin, material.remove);
@@ -71,6 +77,9 @@ export function apiRouter(): Router {
   // Serial numbers and reference lists (spec v2.2 §3)
   r.get('/units', staff, unit.search);
   r.put('/units/:id', admin, unit.update);
+  // D23: moving pieces between storage rooms, with an append-only history
+  r.post('/units/moves', staff, unit.move);
+  r.get('/units/moves', staff, unit.moves);
   r.get('/lookups', lookup.all);
   r.post('/lookups/departments', admin, lookup.createDepartment);
   r.put('/lookups/departments/:id', admin, lookup.updateDepartment);
@@ -78,6 +87,9 @@ export function apiRouter(): Router {
   r.put('/lookups/buildings/:id', admin, lookup.updateBuilding);
   r.post('/lookups/storage-locations', admin, lookup.createStorageLocation);
   r.put('/lookups/storage-locations/:id', admin, lookup.updateStorageLocation);
+  r.delete('/lookups/departments/:id', admin, lookup.deleteDepartment);
+  r.delete('/lookups/buildings/:id', admin, lookup.deleteBuilding);
+  r.delete('/lookups/storage-locations/:id', admin, lookup.deleteStorageLocation);
 
   // Excel import (spec v2.2 §5): the file is sent as the raw request body.
   const upload = express.raw({ type: () => true, limit: '20mb' });

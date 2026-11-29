@@ -102,7 +102,7 @@ export class HistoryPage {
     from: this.params.get('from') ?? undefined,
     usingDepartmentId: this.params.get('usingDepartmentId') ?? undefined,
   });
-  private serialTimer?: ReturnType<typeof setTimeout>;
+  private typingTimer?: ReturnType<typeof setTimeout>;
   protected readonly result = signal<Page<StockTransaction> | null>(null);
   protected readonly loading = signal(false);
 
@@ -133,9 +133,10 @@ export class HistoryPage {
     this.load();
   }
 
-  protected setSerial(value: string): void {
-    clearTimeout(this.serialTimer);
-    this.serialTimer = setTimeout(() => this.setFilter({ serial: value.trim() || undefined }), 300);
+  /** Free-text filters (S/N, requester name): wait until typing pauses. */
+  protected setTyped(key: 'serial' | 'requester', value: string): void {
+    clearTimeout(this.typingTimer);
+    this.typingTimer = setTimeout(() => this.setFilter({ [key]: value.trim() || undefined }), 300);
   }
 
   protected clearFilters(): void {

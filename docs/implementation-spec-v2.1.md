@@ -322,10 +322,10 @@ export class AppError extends Error {
 | | POST | `/users` | ADMIN | 201 |
 | | PUT | `/users/:id` | ADMIN | `fullName`, `role`, `isActive` (ห้ามแก้ตัวเอง) |
 | | PUT | `/users/:id/password` | ADMIN | ตั้งรหัสผ่านใหม่ |
-| **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า |
+| **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า · มี `codePrefix` = ส่วนหน้า `-` ของรหัสวัสดุที่ใช้มากสุดในหมวด (null ถ้ายังไม่มีวัสดุ) |
 | | POST | `/categories` | ADMIN | 201 |
 | | PUT | `/categories/:id` | ADMIN | |
-| **Materials** | GET | `/materials` | ทุก role | `search`, `categoryId`, `lowStock=true`, `sortBy` (`code`\|`name`\|`currentQuantity`\|`updatedAt`), `sortOrder`, `page`, `limit` |
+| **Materials** | GET | `/materials` | ทุก role | `search`, `categoryId`, `lowStock=true`, `outOfStock=true`, `inStock=true` (คงเหลือ > 0), `noImage=true`, `sortBy` (`code`\|`name`\|`currentQuantity`\|`updatedAt`), `sortOrder`, `page`, `limit` |
 | | GET | `/materials/:id` | ทุก role | |
 | | POST | `/materials` | ADMIN, STAFF | 201 · ไม่รับ `currentQuantity` |
 | | PUT | `/materials/:id` | ADMIN | ไม่รับ `currentQuantity` · แก้ `code` ได้ถ้าไม่ซ้ำ (D6) โดยประวัติอ้างถึงวัสดุด้วย `id` จึงไม่กระทบ แต่จะแสดงรหัสใหม่ |
@@ -333,7 +333,7 @@ export class AppError extends Error {
 | | GET | `/inventory/transactions/:id` | ทุก role | USER ดูได้เฉพาะของตัวเอง |
 | | PATCH | `/inventory/transactions/:id/departments` | ADMIN | เติมหน่วยงานที่ยังว่างของรายการเบิก (D14) ช่องที่มีค่าแล้วตอบ 400 `VALIDATION_ERROR` · history รับ `missingDepartment=true` |
 | | POST | `/inventory/transactions/:id/reverse` | ADMIN | body: `{ note }` (บังคับ) · 201 |
-| | GET | `/inventory/history` | ทุก role | `from`, `to`, `type`, `materialId`, `createdById`, `page`, `limit` · USER ถูกบังคับเป็นของตัวเอง |
+| | GET | `/inventory/history` | ทุก role | `from`, `to`, `type`, `materialId`, `createdById`, `requestingDepartmentId`, `usingDepartmentId`, `serial`, `requester` (บางส่วนของชื่อผู้เบิก ไม่สนตัวพิมพ์), `missingDepartment`, `page`, `limit` · USER ถูกบังคับเป็นของตัวเอง |
 | **Dashboard** | GET | `/dashboard/summary` | ADMIN, STAFF | KPI |
 | | GET | `/dashboard/reorder-suggestions` | ADMIN, STAFF | |
 | | GET | `/dashboard/top-withdrawn` | ADMIN, STAFF | `from`, `to` (ค่าเริ่มต้น 30 วันล่าสุด), `sortBy` (`quantity`\|`count`), `limit` (ค่าเริ่มต้น 10) |
@@ -523,7 +523,7 @@ AND NOT EXISTS (SELECT 1 FROM stock_transactions r WHERE r.reversal_of_id = t.id
 | `stockValue` | มูลค่าคลังคงเหลือ (บาท) = Σ `currentQuantity` × ราคาล่าสุด ของวัสดุ `ACTIVE` |
 | `unpricedCount` | วัสดุ `ACTIVE` ที่มีของ แต่ไม่เคยรับเข้าพร้อมราคา (นับมูลค่าเป็น 0) |
 | `valueByCategory` | `[{ id, name, value }]` มูลค่าแยกตามหมวดหมู่ เรียงมากไปน้อย |
-| `dataQuality` | `{ tempSerials, defaultMinStock, missingDepartments }`: S/N ชั่วคราวที่ไม่ใช่ VOID · วัสดุที่จุดสั่งซื้อยังเป็นค่าเริ่มต้นของ import (5) · รายการเบิกที่ไม่มีหน่วยงานที่เบิกหรือหน่วยงานที่ใช้ |
+| `dataQuality` | `{ tempSerials, defaultMinStock, missingDepartments, noImage }`: S/N ชั่วคราวที่ไม่ใช่ VOID · วัสดุที่จุดสั่งซื้อยังเป็นค่าเริ่มต้นของ import (5) · รายการเบิกที่ไม่มีหน่วยงานที่เบิกหรือหน่วยงานที่ใช้ · วัสดุที่ยังไม่มีรูป (D20) |
 
 **ราคาล่าสุด** (P4-Q2) = `unit_price` ของรายการ IN ล่าสุดที่มีราคาและไม่ถูกยกเลิก
 ### 6.2 `GET /dashboard/reorder-suggestions`

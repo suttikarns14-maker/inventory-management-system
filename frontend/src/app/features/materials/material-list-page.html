@@ -1,5 +1,14 @@
 <div class="page-header">
   <h1>รายการวัสดุ</h1>
+  <mat-button-toggle-group
+    [value]="view()"
+    (change)="setView($event.value)"
+    hideSingleSelectionIndicator
+    aria-label="มุมมอง"
+  >
+    <mat-button-toggle value="cards"><mat-icon>grid_view</mat-icon> การ์ด</mat-button-toggle>
+    <mat-button-toggle value="table"><mat-icon>table_rows</mat-icon> ตาราง</mat-button-toggle>
+  </mat-button-toggle-group>
   @if (canCreate) {
     <a mat-flat-button routerLink="/materials/new">
       <mat-icon>add</mat-icon>
@@ -11,7 +20,7 @@
 <section class="card">
   <div class="filters">
     <mat-form-field>
-      <mat-label>ค้นหารหัสหรือชื่อวัสดุ</mat-label>
+      <mat-label>ค้นหา SKU หรือชื่อวัสดุ</mat-label>
       <mat-icon matPrefix>search</mat-icon>
       <input matInput [formControl]="search" />
     </mat-form-field>
@@ -29,7 +38,6 @@
       </mat-select>
     </mat-form-field>
 
-
     <mat-checkbox
       [checked]="!!query().lowStock"
       (change)="update({ lowStock: $event.checked || undefined })"
@@ -37,100 +45,164 @@
       เฉพาะสต็อกต่ำ
     </mat-checkbox>
 
+    <!-- "มีของ" and "ของหมด" exclude each other: ticking one unticks the other. -->
+    <mat-checkbox
+      [checked]="!!query().inStock"
+      (change)="update({ inStock: $event.checked || undefined, outOfStock: undefined })"
+    >
+      เฉพาะที่มีของ
+    </mat-checkbox>
+
     <mat-checkbox
       [checked]="!!query().outOfStock"
-      (change)="update({ outOfStock: $event.checked || undefined })"
+      (change)="update({ outOfStock: $event.checked || undefined, inStock: undefined })"
     >
       เฉพาะของหมด
     </mat-checkbox>
 
+    <!-- No checkbox on purpose: reached only from the dashboard's data-quality list. -->
+    @if (query().noImage) {
+      <span class="no-image-filter">เฉพาะที่ยังไม่มีรูป</span>
+    }
+
     <button mat-button (click)="clearFilters()">ล้างตัวกรอง</button>
   </div>
+
+  @if (view() === 'cards') {
+    <div class="sort-row">
+      <mat-form-field subscriptSizing="dynamic">
+        <mat-label>เรียงตาม</mat-label>
+        <mat-select
+          [value]="query().sortBy ?? 'code'"
+          (selectionChange)="update({ sortBy: $event.value })"
+        >
+          @for (s of sortOptions; track s.value) {
+            <mat-option [value]="s.value">{{ s.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <button
+        mat-icon-button
+        (click)="update({ sortOrder: query().sortOrder === 'desc' ? 'asc' : 'desc' })"
+        [attr.aria-label]="query().sortOrder === 'desc' ? 'มากไปน้อย' : 'น้อยไปมาก'"
+        [title]="query().sortOrder === 'desc' ? 'มากไปน้อย' : 'น้อยไปมาก'"
+      >
+        <mat-icon>{{ query().sortOrder === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon>
+      </button>
+    </div>
+  }
 
   @if (loading()) {
     <mat-progress-bar mode="indeterminate" />
   }
 
-  <div class="table-wrap">
-    <table
-      mat-table
-      [dataSource]="result()?.items ?? []"
-      matSort
-      [matSortActive]="query().sortBy ?? 'code'"
-      [matSortDirection]="query().sortOrder ?? 'asc'"
-      (matSortChange)="onSort($event)"
-    >
-      <ng-container matColumnDef="code">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>รหัส</th>
-        <td mat-cell *matCellDef="let m">{{ m.code }}</td>
-      </ng-container>
+  @if (view() === 'cards') {
+    <div class="catalog">
+      @for (m of result()?.items ?? []; track m.id) {
+        <app-material-card [material]="m" [link]="['/materials', m.id]" />
+      } @empty {
+        <div class="empty">{{ loading() ? 'กำลังโหลด...' : 'ไม่พบวัสดุตามเงื่อนไขที่เลือก' }}</div>
+      }
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table
+        mat-table
+        [dataSource]="result()?.items ?? []"
+        matSort
+        [matSortActive]="query().sortBy ?? 'code'"
+        [matSortDirection]="query().sortOrder ?? 'asc'"
+        (matSortChange)="onSort($event)"
+      >
+        <ng-container matColumnDef="image">
+          <th mat-header-cell *matHeaderCellDef><span class="cdk-visually-hidden">รูป</span></th>
+          <td mat-cell *matCellDef="let m">
+            <div class="thumb">
+              @if (imageUrl(m); as src) {
+                <img [src]="src" alt="" loading="lazy" />
+              } @else {
+                <mat-icon>image</mat-icon>
+              }
+            </div>
+          </td>
+        </ng-container>
 
-      <ng-container matColumnDef="name">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>ชื่อวัสดุ</th>
-        <td mat-cell *matCellDef="let m">
-          <a class="name-link" [routerLink]="['/materials', m.id]">{{ m.name }}</a>
-          @if (m.brand || m.model) {
-            <div class="muted">{{ m.brand }}{{ m.brand && m.model ? ' · ' : '' }}{{ m.model }}</div>
-          }
-          @if (m.trackingType === 'SERIAL') {
-            <span class="badge badge-neutral">รายชิ้น (S/N)</span>
-          }
-        </td>
-      </ng-container>
+        <ng-container matColumnDef="code">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>SKU</th>
+          <td mat-cell *matCellDef="let m">{{ m.code }}</td>
+        </ng-container>
 
-      <ng-container matColumnDef="category">
-        <th mat-header-cell *matHeaderCellDef>หมวดหมู่</th>
-        <td mat-cell *matCellDef="let m">{{ m.category.name }}</td>
-      </ng-container>
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>ชื่อวัสดุ</th>
+          <td mat-cell *matCellDef="let m">
+            <a class="name-link" [routerLink]="['/materials', m.id]">{{ m.name }}</a>
+            @if (m.brand || m.model) {
+              <div class="muted">
+                {{ m.brand }}{{ m.brand && m.model ? ' · ' : '' }}{{ m.model }}
+              </div>
+            }
+            @if (m.trackingType === 'SERIAL') {
+              <span class="badge badge-neutral">รายชิ้น (S/N)</span>
+            }
+          </td>
+        </ng-container>
 
-      <ng-container matColumnDef="currentQuantity">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="num">
-          คงเหลือ
-        </th>
-        <td mat-cell *matCellDef="let m" class="num">{{ m.currentQuantity }} {{ m.unit }}</td>
-      </ng-container>
+        <ng-container matColumnDef="category">
+          <th mat-header-cell *matHeaderCellDef>หมวดหมู่</th>
+          <td mat-cell *matCellDef="let m">{{ m.category.name }}</td>
+        </ng-container>
 
-      <ng-container matColumnDef="minStock">
-        <th mat-header-cell *matHeaderCellDef class="num">จุดสั่งซื้อ</th>
-        <td mat-cell *matCellDef="let m" class="num">{{ m.minStock }}</td>
-      </ng-container>
+        <ng-container matColumnDef="currentQuantity">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="num">
+            คงเหลือ
+          </th>
+          <td mat-cell *matCellDef="let m" class="num">{{ m.currentQuantity }} {{ m.unit }}</td>
+        </ng-container>
 
-      <ng-container matColumnDef="location">
-        <th mat-header-cell *matHeaderCellDef>ที่จัดเก็บ</th>
-        <td mat-cell *matCellDef="let m" class="location">{{ m.storageLocation?.name ?? '-' }}</td>
-      </ng-container>
+        <ng-container matColumnDef="minStock">
+          <th mat-header-cell *matHeaderCellDef class="num">จุดสั่งซื้อ</th>
+          <td mat-cell *matCellDef="let m" class="num">{{ m.minStock }}</td>
+        </ng-container>
 
-      <ng-container matColumnDef="status">
-        <th mat-header-cell *matHeaderCellDef>สถานะสต็อก</th>
-        <td mat-cell *matCellDef="let m">
-          <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" />
-        </td>
-      </ng-container>
+        <ng-container matColumnDef="location">
+          <th mat-header-cell *matHeaderCellDef>ที่จัดเก็บ</th>
+          <td mat-cell *matCellDef="let m" class="location">
+            {{ m.storageLocation?.name ?? '-' }}
+          </td>
+        </ng-container>
 
-      <ng-container matColumnDef="actions">
-        <th mat-header-cell *matHeaderCellDef></th>
-        <td mat-cell *matCellDef="let m">
-          <a mat-icon-button [routerLink]="['/materials', m.id, 'edit']" aria-label="แก้ไข">
-            <mat-icon>edit</mat-icon>
-          </a>
-        </td>
-      </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>สถานะสต็อก</th>
+          <td mat-cell *matCellDef="let m">
+            <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" />
+          </td>
+        </ng-container>
 
-      <tr mat-header-row *matHeaderRowDef="columns()"></tr>
-      <tr mat-row *matRowDef="let row; columns: columns()"></tr>
-      <tr class="mat-row" *matNoDataRow>
-        <td class="empty" [attr.colspan]="columns().length">
-          {{ loading() ? 'กำลังโหลด...' : 'ไม่พบวัสดุตามเงื่อนไขที่เลือก' }}
-        </td>
-      </tr>
-    </table>
-  </div>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let m">
+            <a mat-icon-button [routerLink]="['/materials', m.id, 'edit']" aria-label="แก้ไข">
+              <mat-icon>edit</mat-icon>
+            </a>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns()"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="empty" [attr.colspan]="columns().length">
+            {{ loading() ? 'กำลังโหลด...' : 'ไม่พบวัสดุตามเงื่อนไขที่เลือก' }}
+          </td>
+        </tr>
+      </table>
+    </div>
+  }
 
   <mat-paginator
     [length]="result()?.meta?.total ?? 0"
     [pageIndex]="(query().page ?? 1) - 1"
-    [pageSize]="query().limit ?? 20"
-    [pageSizeOptions]="[10, 20, 50, 100]"
+    [pageSize]="query().limit ?? 24"
+    [pageSizeOptions]="[24, 48, 96]"
     (page)="onPage($event)"
   />
 </section>

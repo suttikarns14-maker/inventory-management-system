@@ -55,7 +55,6 @@ export type Mapping = Record<string, string | null>;
 
 export interface InitialImportCommit {
   importId: string;
-  tracking: Record<string, TrackingType>;
   mapping: { requestingDepartments: Mapping; usingDepartments: Mapping; buildings: Mapping };
 }
 

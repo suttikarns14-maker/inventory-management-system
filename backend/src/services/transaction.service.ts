@@ -15,6 +15,7 @@ import { AppError, type FieldError, notFound } from '../utils/app-error.js';
 import { FLOORS } from '../utils/constants.js';
 import { bangkokDate, bangkokDayStart, DAY_MS } from '../utils/date.js';
 import { skipTake } from '../utils/http.js';
+import { recordMove } from './unit.service.js';
 
 // ---- response shape: frontend/src/app/shared/models/transaction.ts ----
 
@@ -80,9 +81,9 @@ export function toTransactionDto({ units, ...t }: TransactionRow) {
 // ---- reference numbers ----
 
 /** TXN-YYYYMMDD-NNN from a per-day counter (spec §5.2). The row lock serialises same-day numbering. */
-export async function nextReferenceNo(tx: Tx, date = bangkokDate(), prefix: 'TXN' | 'REQ' = 'TXN'): Promise<string> {
+export async function nextReferenceNo(tx: Tx, date = bangkokDate(), prefix: 'TXN' | 'REQ' | 'MOV' = 'TXN'): Promise<string> {
   const day = date.replaceAll('-', '');
-  // TXN keeps its original key (YYYYMMDD); requests count separately (D17).
+  // TXN keeps its original key (YYYYMMDD); requests (D17) and moves (D23) count separately.
   const key = prefix === 'TXN' ? day : `${prefix}-${day}`;
   const [row] = await tx.$queryRaw<{ last_value: number }[]>`
     INSERT INTO reference_counters (date, last_value) VALUES (${key}, 1)
@@ -101,6 +102,8 @@ export interface Line {
   serialNumbers?: string[];
   /** Subset of serialNumbers that are import placeholders (-TEMP-SN-) */
   tempSerials?: Set<string>;
+  /** D23: room of the new units; null/omitted = the material's usual room */
+  storageLocationId?: string | null;
   /** SERIAL + OUT, or any reversal: existing units */
   units?: { unitId: string; remark: string | null }[];
 }
@@ -169,7 +172,7 @@ export async function applyTransaction(
             materialId: m.id,
             serialNumber,
             isTempSerial: tempSerials.has(serialNumber),
-            storageLocationId: m.storageLocationId,
+            storageLocationId: item.storageLocationId || m.storageLocationId,
           });
           links.push({ unitId: id, remark: null });
         }
@@ -292,11 +295,17 @@ export async function createTransaction(user: SessionUser, input: CreateTransact
     ).map((m) => [m.id, m.trackingType]),
   );
   const lines = input.items.map((item, i) => toLine(input.type, item, trackingTypes.get(item.materialId), i));
+  await assertRooms(input.items.map((item, i) => [`items.${i}.storageLocationId`, item.storageLocationId]));
   return applyTransaction(user, input.type, receiptHeader(user, input), lines);
 }
 
 /** Checks the item has the fields its material's tracking type needs (spec v2.2 §3). */
-export function toLine(type: TransactionType, item: TransactionItemInput, tracking: TrackingType | undefined, i: number): Line {
+export function toLine(
+  type: TransactionType,
+  item: Omit<TransactionItemInput, 'storageLocationId'> & { storageLocationId?: string | null },
+  tracking: TrackingType | undefined,
+  i: number,
+): Line {
   const field = (name: string) => `items.${i}.${name}`;
   if (!tracking) throw notFound('ไม่พบวัสดุบางรายการ');
   if (tracking === 'QUANTITY') {
@@ -310,6 +319,7 @@ export function toLine(type: TransactionType, item: TransactionItemInput, tracki
       quantity: item.serialNumbers.length,
       unitPrice: item.unitPrice,
       serialNumbers: item.serialNumbers,
+      storageLocationId: item.storageLocationId,
     };
   }
   if (!item.units?.length) throw fieldError(field('units'), 'วัสดุนี้ติดตามรายชิ้น กรุณาเลือก S/N ที่เบิก');
@@ -321,6 +331,19 @@ export function toLine(type: TransactionType, item: TransactionItemInput, tracki
     quantity: item.units.length,
     units: item.units.map((u) => ({ unitId: u.unitId, remark: u.remark })),
   };
+}
+
+/** D23: rooms picked for receipts and returns must exist and be in use. */
+async function assertRooms(fields: [field: string, id: string | null | undefined][], db: Tx | typeof prisma = prisma) {
+  const ids = [...new Set(fields.map(([, id]) => id).filter((id): id is string => !!id))];
+  if (!ids.length) return;
+  const active = new Set(
+    (await db.storageLocation.findMany({ where: { id: { in: ids }, isActive: true }, select: { id: true } })).map((l) => l.id),
+  );
+  const errors = fields
+    .filter(([, id]) => id && !active.has(id))
+    .map(([field]) => ({ field, message: 'ไม่พบสถานที่เก็บที่เลือก' }));
+  if (errors.length) throw new AppError(400, 'VALIDATION_ERROR', 'ข้อมูลไม่ถูกต้อง', errors);
 }
 
 function receiptHeader(user: SessionUser, input: CreateTransactionInput): Header {
@@ -444,6 +467,15 @@ export async function returnable(id: string, db: Tx | typeof prisma = prisma) {
     select: { unitId: true },
   });
   const returnedUnits = new Set(back.map((u) => u.unitId));
+  // D23: the room each unit was in, so the return dialog can offer it back.
+  const rooms = new Map(
+    (
+      await db.materialUnit.findMany({
+        where: { id: { in: row.units.map((u) => u.unit.id) } },
+        select: { id: true, storageLocationId: true },
+      })
+    ).map((u) => [u.id, u.storageLocationId]),
+  );
   const transaction = toTransactionDto(row);
   const lines = transaction.items.map(({ materialId, quantity, material, units }) => ({
     materialId,
@@ -453,7 +485,9 @@ export async function returnable(id: string, db: Tx | typeof prisma = prisma) {
     trackingType: material.trackingType,
     issued: quantity,
     returned: row.returns.flatMap((r) => r.items).filter((i) => i.materialId === materialId).reduce((n, i) => n + i.quantity, 0),
-    units: units.filter((u) => !returnedUnits.has(u.id)).map(({ id, serialNumber }) => ({ id, serialNumber })),
+    units: units
+      .filter((u) => !returnedUnits.has(u.id))
+      .map(({ id, serialNumber }) => ({ id, serialNumber, storageLocationId: rooms.get(id) ?? null })),
   }));
   return { transaction, lines };
 }
@@ -491,8 +525,9 @@ export async function returnTransaction(user: SessionUser, id: string, input: Re
       moves.push({ materialId: item.materialId, quantity: item.quantity, units: item.units.map((u) => ({ unitId: u.unitId, remark: null })) });
     }
     if (errors.length) throw new AppError(400, 'VALIDATION_ERROR', 'ข้อมูลไม่ถูกต้อง', errors);
+    await assertRooms(input.items.map((item, i) => [`items.${i}.storageLocationId`, item.storageLocationId]), tx);
 
-    return applyTransaction(
+    const result = await applyTransaction(
       user,
       'IN',
       {
@@ -507,6 +542,18 @@ export async function returnTransaction(user: SessionUser, id: string, input: Re
       null,
       tx,
     );
+    // D23: returned units put in another room are recorded as a move, so no unit changes room silently.
+    for (const item of input.items) {
+      if (!item.storageLocationId || !item.units?.length) continue;
+      const units = await tx.$queryRaw<{ id: string; storage_location_id: string | null }[]>`
+        SELECT id, storage_location_id FROM material_units WHERE id = ANY(${item.units.map((u) => u.unitId)}::text[]) ORDER BY id FOR UPDATE`;
+      await recordMove(tx, user, units, item.storageLocationId, {
+        note: input.note,
+        source: 'RETURN',
+        returnTransactionId: result.id,
+      });
+    }
+    return result;
   });
 }
 
@@ -586,6 +633,8 @@ export async function history(user: SessionUser, q: z.infer<typeof historySchema
       // AND, not OR at the top level: the USER filter below uses OR too.
       AND: [{ OR: [{ requestingDepartmentId: null }, { usingDepartmentId: null }] }],
     }),
+    // requesterName is always stored, also for users picked from the list.
+    ...(q.requester && { requesterName: { contains: q.requester, mode: 'insensitive' } }),
     ...(q.serial && { units: { some: { unit: { serialNumber: { contains: q.serial, mode: 'insensitive' } } } } }),
     // USER sees what they recorded or what was withdrawn in their name.
     ...(user.role === 'USER'

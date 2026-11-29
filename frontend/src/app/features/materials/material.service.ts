@@ -3,7 +3,14 @@ import { inject, Injectable } from '@angular/core';
 import { ApiSuccess } from '../../shared/models/api';
 import { DeletionLog, DeletionLogDetail, DeletionPreview } from '../../shared/models/deletion';
 import { Material, MaterialInput, MaterialQuery } from '../../shared/models/material';
+import { map } from 'rxjs';
 import { API, toParams, unwrap, unwrapPage } from '../../shared/utils/http';
+
+/** D20: photo URL, versioned so a changed photo is fetched again; null when there is none. */
+export const materialImageUrl = (m: Pick<Material, 'id' | 'imageUpdatedAt'>): string | null =>
+  m.imageUpdatedAt
+    ? `${API}/materials/${m.id}/image?v=${encodeURIComponent(m.imageUpdatedAt)}`
+    : null;
 
 @Injectable({ providedIn: 'root' })
 export class MaterialService {
@@ -23,17 +30,41 @@ export class MaterialService {
     return this.http.post<ApiSuccess<Material>>(`${API}/materials`, input).pipe(unwrap());
   }
 
+  /** D23: SKU a new material of this category would get; null = the category has no prefix yet. */
+  nextSku(categoryId: string) {
+    return this.http
+      .get<ApiSuccess<{ sku: string | null }>>(`${API}/materials/next-sku`, { params: { categoryId } })
+      .pipe(unwrap(), map((r) => r.sku));
+  }
+
   update(id: string, input: MaterialInput) {
     return this.http.put<ApiSuccess<Material>>(`${API}/materials/${id}`, input).pipe(unwrap());
   }
 
+  /** D20 (ADMIN/STAFF): the blob must already be shrunk by shrinkImage(). */
+  uploadImage(id: string, blob: Blob) {
+    return this.http
+      .put<ApiSuccess<{ imageUpdatedAt: string }>>(`${API}/materials/${id}/image`, blob, {
+        headers: { 'Content-Type': 'image/jpeg' },
+      })
+      .pipe(unwrap());
+  }
+
+  removeImage(id: string) {
+    return this.http.delete<ApiSuccess<null>>(`${API}/materials/${id}/image`).pipe(unwrap());
+  }
+
   /** D19 (ADMIN): what deleting this material would remove. */
   deletionPreview(id: string) {
-    return this.http.get<ApiSuccess<DeletionPreview>>(`${API}/materials/${id}/deletion-preview`).pipe(unwrap());
+    return this.http
+      .get<ApiSuccess<DeletionPreview>>(`${API}/materials/${id}/deletion-preview`)
+      .pipe(unwrap());
   }
 
   remove(id: string, body: { confirmCode: string; reason: string }) {
-    return this.http.delete<ApiSuccess<DeletionLog>>(`${API}/materials/${id}`, { body }).pipe(unwrap());
+    return this.http
+      .delete<ApiSuccess<DeletionLog>>(`${API}/materials/${id}`, { body })
+      .pipe(unwrap());
   }
 
   deletionLogs(query: { page: number; limit: number }) {
@@ -43,10 +74,14 @@ export class MaterialService {
   }
 
   deletionLog(id: string) {
-    return this.http.get<ApiSuccess<DeletionLogDetail>>(`${API}/deletion-logs/${id}`).pipe(unwrap());
+    return this.http
+      .get<ApiSuccess<DeletionLogDetail>>(`${API}/deletion-logs/${id}`)
+      .pipe(unwrap());
   }
 
   restore(id: string, reason: string) {
-    return this.http.post<ApiSuccess<DeletionLog>>(`${API}/deletion-logs/${id}/restore`, { reason }).pipe(unwrap());
+    return this.http
+      .post<ApiSuccess<DeletionLog>>(`${API}/deletion-logs/${id}/restore`, { reason })
+      .pipe(unwrap());
   }
 }

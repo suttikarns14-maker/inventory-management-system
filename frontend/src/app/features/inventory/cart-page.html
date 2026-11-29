@@ -1,0 +1,188 @@
+<div class="page-header">
+  <h1>ตะกร้าเบิกวัสดุ</h1>
+  <a mat-button routerLink="/materials">
+    <mat-icon>add</mat-icon>
+    เลือกวัสดุเพิ่ม
+  </a>
+</div>
+
+@if (loading()) {
+  <section class="card"><p class="empty">กำลังโหลด...</p></section>
+} @else if (!items.length) {
+  <section class="card cart-empty">
+    <mat-icon>shopping_cart</mat-icon>
+    <p>ตะกร้าว่าง เลือกวัสดุจากหน้ารายการวัสดุ แล้วกด "ใส่ตะกร้า"</p>
+    <a mat-flat-button routerLink="/materials">เลือกวัสดุ</a>
+  </section>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="submit()">
+    <div formArrayName="items" class="lines">
+      @for (line of items.controls; track line; let i = $index) {
+        @let m = line.controls.material.value;
+        <div class="line" [formGroupName]="i">
+          <div class="line-head">
+            <div class="line-title">
+              <span class="line-thumb">
+                @if (imageUrl(m); as src) {
+                  <img [src]="src" alt="" />
+                } @else {
+                  <mat-icon>image_not_supported</mat-icon>
+                }
+              </span>
+              <div>
+                <strong>{{ m.name }}</strong>
+                <span class="muted"> {{ m.code }} · คงเหลือ {{ m.currentQuantity }} {{ m.unit }}</span>
+                @if (m.pendingQuantity) {
+                  <span class="muted"> · รออนุมัติ {{ m.pendingQuantity }} {{ m.unit }}</span>
+                }
+                @if (m.trackingType === 'SERIAL') {
+                  <span class="badge badge-neutral">รายชิ้น (S/N)</span>
+                }
+              </div>
+            </div>
+            <button mat-icon-button type="button" (click)="remove(i)" aria-label="เอาออกจากตะกร้า">
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          </div>
+          <div class="line-fields">
+            <mat-form-field class="qty">
+              <mat-label>จำนวนเบิก</mat-label>
+              <input matInput type="number" min="1" step="1" formControlName="quantity" [errorStateMatcher]="errorMatcher" />
+              <span matTextSuffix>{{ m.unit }}</span>
+              @let q = line.controls.quantity;
+              @if (q.hasError('exceedsStock')) {
+                <mat-error>เกินยอดคงเหลือ (มี {{ q.getError('exceedsStock') }} {{ m.unit }})</mat-error>
+              } @else if (q.hasError('server')) {
+                <mat-error>{{ q.getError('server') }}</mat-error>
+              } @else if (q.hasError('positiveInteger')) {
+                <mat-error>ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป</mat-error>
+              } @else {
+                <mat-error>กรุณากรอกจำนวน</mat-error>
+              }
+            </mat-form-field>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Who / where -->
+    <div class="form-grid header">
+      @if (isStaff) {
+        <mat-form-field>
+          <mat-label>ผู้เบิก</mat-label>
+          <input matInput formControlName="requester" [matAutocomplete]="requesterAuto" placeholder="เลือกผู้ใช้ หรือพิมพ์ชื่อ" />
+          <mat-autocomplete #requesterAuto="matAutocomplete" [displayWith]="displayUser">
+            @for (u of requesterOptions(); track u.id) {
+              <mat-option [value]="u">{{ u.fullName }} <span class="muted">({{ u.username }})</span></mat-option>
+            }
+          </mat-autocomplete>
+          <mat-hint>ไม่มีในรายการก็พิมพ์ชื่อได้เลย</mat-hint>
+          <mat-error>กรุณาระบุผู้เบิก</mat-error>
+        </mat-form-field>
+      } @else {
+        <div class="requester-self">
+          <span class="muted">ผู้เบิก</span>
+          {{ me()?.fullName }}
+        </div>
+      }
+
+      <mat-form-field>
+        <mat-label>หน่วยงานที่เบิก</mat-label>
+        <input
+          matInput
+          formControlName="requestingDepartmentId"
+          [matAutocomplete]="requestingAuto"
+          (input)="requestingText.set(typed($event))"
+          placeholder="หน่วยงานหลักหรือย่อย"
+        />
+        <mat-autocomplete #requestingAuto="matAutocomplete" [displayWith]="displayName" requireSelection (optionSelected)="requestingText.set('')">
+          @for (d of requestingOptions(); track d.id) {
+            <mat-option [value]="d">
+              {{ d.name }}
+              @if (d.kind === 'MAIN') {
+                <span class="muted">(หลัก)</span>
+              }
+            </mat-option>
+          }
+        </mat-autocomplete>
+        <mat-error>
+          {{ form.controls.requestingDepartmentId.getError('server') ?? 'กรุณาเลือกหน่วยงานที่เบิกจากรายการ' }}
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>หน่วยงานที่ใช้</mat-label>
+        <input
+          matInput
+          formControlName="usingDepartmentId"
+          [matAutocomplete]="usingAuto"
+          (input)="usingText.set(typed($event))"
+          placeholder="หน่วยงานหลักหรือย่อย"
+        />
+        <mat-autocomplete #usingAuto="matAutocomplete" [displayWith]="displayName" requireSelection (optionSelected)="usingText.set(''); fillPlace($event.option.value)">
+          @for (d of usingOptions(); track d.id) {
+            <mat-option [value]="d">
+              {{ d.name }}
+              @if (d.kind === 'MAIN') {
+                <span class="muted">(หลัก)</span>
+              }
+            </mat-option>
+          }
+        </mat-autocomplete>
+        <mat-error>
+          {{ form.controls.usingDepartmentId.getError('server') ?? 'กรุณาเลือกหน่วยงานที่ใช้จากรายการ' }}
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>อาคาร</mat-label>
+        <input matInput formControlName="buildingId" [matAutocomplete]="buildingAuto" (input)="buildingText.set(typed($event))" placeholder="ไม่ระบุ" />
+        <mat-autocomplete #buildingAuto="matAutocomplete" [displayWith]="displayName" requireSelection (optionSelected)="buildingText.set('')">
+          @for (b of buildingOptions(); track b.id) {
+            <mat-option [value]="b">{{ b.name }}</mat-option>
+          }
+        </mat-autocomplete>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>ชั้น</mat-label>
+        <input matInput formControlName="floor" [matAutocomplete]="floorAuto" (input)="floorText.set(typed($event))" placeholder="ไม่ระบุ" />
+        <mat-autocomplete #floorAuto="matAutocomplete" requireSelection (optionSelected)="floorText.set('')">
+          @for (f of floorOptions(); track f) {
+            <mat-option [value]="f">{{ f }}</mat-option>
+          }
+        </mat-autocomplete>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>ระบบงานที่ใช้</mat-label>
+        <input matInput formControlName="purpose" placeholder="เช่น Notebook นศพ" />
+      </mat-form-field>
+    </div>
+
+    <mat-form-field class="full note">
+      <mat-label>หมายเหตุ</mat-label>
+      <textarea matInput rows="2" formControlName="note"></textarea>
+    </mat-form-field>
+
+    <section class="signature">
+      <h3>ลายเซ็นผู้เบิก</h3>
+      @if (isStaff) {
+        <p class="muted">ให้ผู้เบิกเซ็นบนจอนี้ คำขอจะรอผู้อนุมัติคนอื่นที่ไม่ใช่ผู้ส่งคำขอ</p>
+      } @else {
+        <p class="muted">คำขอจะรอเจ้าหน้าที่อนุมัติก่อน จึงจะรับของได้</p>
+      }
+      <app-signature-pad formControlName="signature" label="ลายเซ็นผู้เบิก" />
+      @if (form.controls.signature.touched && form.controls.signature.invalid) {
+        <p class="text-danger">{{ form.controls.signature.getError('server') ?? 'กรุณาเซ็นชื่อก่อนส่งคำขอ' }}</p>
+      }
+    </section>
+
+    <div class="actions">
+      <span class="muted count">{{ items.length }} รายการ</span>
+      <button mat-flat-button type="submit" [disabled]="saving() || items.length === 0 || form.invalid">
+        {{ saving() ? 'กำลังบันทึก...' : 'ส่งคำขอเบิก' }}
+      </button>
+    </div>
+  </form>
+}

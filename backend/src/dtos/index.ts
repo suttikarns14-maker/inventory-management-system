@@ -59,6 +59,15 @@ export const resetPasswordSchema = z.object({ password });
 export const categorySchema = z.object({
   name: text('ชื่อหมวดหมู่', 100),
   description: optionalText('คำอธิบาย', 500),
+  /** D23: SKU prefix; missing or blank = none yet. */
+  codePrefix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{2,10}$/, 'รหัสขึ้นต้นต้องเป็นตัวอักษรอังกฤษหรือตัวเลข 2–10 ตัว')
+    .nullish()
+    .or(z.literal('').transform(() => null))
+    .transform((v) => v || null),
 });
 
 // ---- materials ----
@@ -68,6 +77,8 @@ export const listMaterialsSchema = pageQuery.extend({
   categoryId: z.string().optional(),
   lowStock: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   outOfStock: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  inStock: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  noImage: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   storageLocationId: z.string().optional(),
   trackingType: z.enum(['QUANTITY', 'SERIAL']).optional(),
   sortBy: z.enum(['code', 'name', 'currentQuantity', 'updatedAt']).default('code'),
@@ -81,7 +92,6 @@ const optionalId = z
 
 /** No currentQuantity: stock only changes through transactions (business rule). */
 const materialFields = {
-  code: text('รหัสวัสดุ', 50),
   name: text('ชื่อวัสดุ', 200),
   brand: optionalText('ยี่ห้อ', 100),
   model: optionalText('รุ่น', 100),
@@ -91,11 +101,13 @@ const materialFields = {
     .number({ error: 'จุดสั่งซื้อต้องเป็นตัวเลข' })
     .int('จุดสั่งซื้อต้องเป็นจำนวนเต็ม')
     .min(0, 'จุดสั่งซื้อต้องไม่ติดลบ'),
-  trackingType: z.enum(['QUANTITY', 'SERIAL'], { error: 'วิธีติดตามไม่ถูกต้อง' }).default('QUANTITY'),
   storageLocationId: optionalId,
 };
+/** D23: the SKU comes from the category prefix; every new material is tracked per piece. */
 export const createMaterialSchema = z.object(materialFields);
-export const updateMaterialSchema = z.object(materialFields);
+/** ADMIN may change the SKU (D6); tracking type is not editable. */
+export const updateMaterialSchema = z.object({ code: text('SKU', 50), ...materialFields });
+export const nextSkuSchema = z.object({ categoryId: z.string().min(1) });
 
 // ---- inventory ----
 
@@ -121,6 +133,8 @@ const transactionItem = z.object({
     .min(1, 'กรุณาเลือก S/N อย่างน้อย 1 ชิ้น')
     .max(1000)
     .optional(),
+  /** D23: room of the new units (IN); omitted = the material's usual room */
+  storageLocationId: optionalId,
 });
 export type TransactionItemInput = z.infer<typeof transactionItem>;
 
@@ -211,7 +225,7 @@ export const listRequestsSchema = pageQuery.extend({
 
 /** D19: the admin types the material code to confirm and gives a reason for the audit log. */
 export const deleteMaterialSchema = z.object({
-  confirmCode: text('รหัสวัสดุเพื่อยืนยัน', 50),
+  confirmCode: text('SKU เพื่อยืนยัน', 50),
   reason: text('เหตุผลการลบ', 400),
 });
 
@@ -223,7 +237,13 @@ export const reverseTransactionSchema = z.object({ note: text('เหตุผ�
 export const returnSchema = z.object({
   note: text('เหตุผลการคืน', 400),
   items: z
-    .array(createRequestSchema.shape.items.element.extend({ units: transactionItem.shape.units }))
+    .array(
+      createRequestSchema.shape.items.element.extend({
+        units: transactionItem.shape.units,
+        /** D23: room the returned units go to; omitted = each unit keeps its room */
+        storageLocationId: optionalId,
+      }),
+    )
     .min(1, 'ต้องมีรายการวัสดุอย่างน้อย 1 รายการ')
     .max(100, 'รายการวัสดุต้องไม่เกิน 100 รายการ')
     .refine(uniqueMaterials, 'มีวัสดุซ้ำในรายการ'),
@@ -239,6 +259,8 @@ export const historySchema = pageQuery.extend({
   requestingDepartmentId: z.string().optional(),
   usingDepartmentId: z.string().optional(),
   serial: z.string().trim().optional(),
+  /** Part of the requester's name, any case (finds a withdrawal when someone brings items back). */
+  requester: z.string().trim().optional(),
   /** Withdrawals still missing a department (imported history that was not matched). */
   missingDepartment: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 });
@@ -259,6 +281,27 @@ export const listUnitsSchema = pageQuery.extend({
 
 export const updateUnitSchema = z.object({ serialNumber });
 
+/** D23: STAFF/ADMIN pick the units themselves; the system never chooses them. */
+export const moveUnitsSchema = z.object({
+  unitIds: z
+    .array(z.string().min(1))
+    .min(1, 'กรุณาเลือก S/N อย่างน้อย 1 ชิ้น')
+    .max(500, 'ย้ายได้ครั้งละไม่เกิน 500 ชิ้น')
+    .refine((ids) => new Set(ids).size === ids.length, 'เลือก S/N ซ้ำ'),
+  toStorageLocationId: z.string({ error: 'กรุณาเลือกสถานที่เก็บปลายทาง' }).min(1, 'กรุณาเลือกสถานที่เก็บปลายทาง'),
+  note: optionalText('หมายเหตุ', 400),
+});
+export type MoveUnitsInput = z.infer<typeof moveUnitsSchema>;
+
+export const listMovesSchema = pageQuery.extend({
+  from: dateOnly.optional(),
+  to: dateOnly.optional(),
+  /** Moves from or to this room */
+  storageLocationId: z.string().optional(),
+  materialId: z.string().optional(),
+  serial: z.string().trim().optional(),
+});
+
 // ---- lookups ----
 
 export const lookupSchema = z.object({
@@ -274,7 +317,8 @@ export const departmentSchema = lookupSchema.extend({
 
 // ---- import (spec v2.2 §5) ----
 
-const trackingDecisions = z.record(z.string(), z.enum(['QUANTITY', 'SERIAL']));
+// D23: kept for old clients; every new material is tracked per piece whatever is sent.
+const trackingDecisions = z.record(z.string(), z.enum(['SERIAL']));
 const mapping = z.record(z.string(), z.string().nullable());
 
 export const commitInitialImportSchema = z.object({

@@ -55,7 +55,7 @@ const sample: Row[] = [
   { name: 'RAM 16 GB', brand: 'Apacer', model: 'AS16', sn: 'R2', status: 'เบิกแล้ว', by: 'สมชาย', reqDept: IT, useDept: 'ER', date: new Date('2025-01-14'), building: 'อาคารพัชรกิติยาภา', floor: '3', purpose: 'Notebook นศพ', remark: 'VJRNB0300' },
   { name: 'RAM  16 GB', brand: 'Apacer', model: 'AS16', sn: '-' },
   { name: 'RAM 16 GB', brand: 'Apacer', model: 'AS16', sn: 'R3', fy: 2567, project: 'วัสดุปลายเปิดปี 2567' },
-  // Cable ties: repeated product barcode is not a serial; proposed SERIAL, the admin picks QUANTITY
+  // Cable ties: repeated product barcode is not a serial, so every tie gets a temporary serial (D23)
   { name: 'Cable Tie', brand: 'UGREEN', type: CON, sn: '8859596018072', price: 110 },
   { name: 'Cable Tie', brand: 'UGREEN', type: CON, sn: '8859596018072', status: 'เบิกแล้ว', by: 'สมชาย', reqDept: IT, useDept: 'ER', date: new Date('2025-01-14'), building: 'อาคารพัชรกิติยาภา', floor: '3', purpose: 'Notebook นศพ', remark: 'ใช้รัดสาย' },
   { name: 'Cable Tie', brand: 'UGREEN', type: CON, sn: '8859596018072', status: 'เบิกแล้ว', by: '', reqDept: 'ER', useDept: IT, date: '' },
@@ -91,10 +91,9 @@ describe('initial import (spec v2.2 §5.1-5.3)', () => {
       importId: p.importId,
       // Admin maps "ER" for the requesting department to the emergency department.
       mapping: { requestingDepartments: { ER: 'ภาควิชาเวชศาสตร์ฉุกเฉิน' } },
-      tracking: { [p.materials[1].key]: 'QUANTITY' },
     });
     expect(commit.status).toBe(201);
-    expect(commit.body.data).toMatchObject({ materials: 2, serialMaterials: 1, units: 4, tempSerials: 1, receipts: 2, withdrawals: 2, inStock: 4 });
+    expect(commit.body.data).toMatchObject({ materials: 2, serialMaterials: 2, units: 7, tempSerials: 4, receipts: 2, withdrawals: 2, inStock: 4 });
 
     // Sample category replaced by the types from Dropdowndata.
     expect((await prisma.category.findMany({ orderBy: { name: 'asc' } })).map((c) => c.name)).toEqual([HW, CON].sort());
@@ -109,7 +108,9 @@ describe('initial import (spec v2.2 §5.1-5.3)', () => {
       ['R3', 'IN_STOCK', false],
     ]);
     const ties = await prisma.material.findUniqueOrThrow({ where: { code: 'CON-001' } });
-    expect(ties).toMatchObject({ trackingType: 'QUANTITY', currentQuantity: 1 });
+    expect(ties).toMatchObject({ trackingType: 'SERIAL', currentQuantity: 1 });
+    // Categories made by the import get their SKU prefix (D23).
+    expect((await prisma.category.findMany({ orderBy: { codePrefix: 'asc' } })).map((x) => x.codePrefix)).toEqual(['CON', 'HW']);
 
     const staff = await loginAs('staff');
     const history = (await staff.get('/api/v1/inventory/history?limit=10')).body.data;
@@ -124,7 +125,9 @@ describe('initial import (spec v2.2 §5.1-5.3)', () => {
       purpose: 'Notebook นศพ',
     });
     expect(jan.note).toContain('หน่วยงานที่ใช้ (เดิม): ER');
-    expect(jan.note).toContain('ใช้รัดสาย');
+    // Ties are per piece now (D23): the row remark sits on the withdrawn piece, like RAM below.
+    const tieLine = jan.items.find((i: { material: { code: string } }) => i.material.code === 'CON-001');
+    expect(tieLine.units).toEqual([expect.objectContaining({ remark: 'ใช้รัดสาย' })]);
     const ramLine = jan.items.find((i: { material: { code: string } }) => i.material.code === 'HW-001');
     expect(ramLine.units).toEqual([expect.objectContaining({ serialNumber: 'R2', remark: 'VJRNB0300' })]);
     const noName = history.find((t: { requesterName: string }) => t.requesterName === 'ไม่ระบุ');
@@ -156,6 +159,8 @@ describe('receipt import from the receive page (spec v2.2 §5.4)', () => {
     const admin = await loginAs('admin');
     const first = (await upload(admin, '/api/v1/import/initial/preview', await workbook(sample))).body.data;
     await admin.post('/api/v1/import/initial/commit').send({ importId: first.importId });
+    // New materials follow the prefix set on the category, not the built-in one (D23).
+    await prisma.category.update({ where: { name: HW }, data: { codePrefix: 'HD' } });
 
     const template = await admin.get('/api/v1/import/receipt/template').buffer(true).parse((res, cb) => {
       const chunks: Buffer[] = [];
@@ -172,7 +177,7 @@ describe('receipt import from the receive page (spec v2.2 §5.4)', () => {
     ]);
     const preview = (await upload(admin, '/api/v1/import/receipt/preview', purchase)).body.data;
     expect(preview.summary).toMatchObject({ rows: 3, materials: 2, newMaterials: 1, receipts: 1 });
-    expect(preview.materials.find((m: { existing: boolean }) => !m.existing)).toMatchObject({ code: 'HW-002', proposed: 'SERIAL' });
+    expect(preview.materials.find((m: { existing: boolean }) => !m.existing)).toMatchObject({ code: 'HD-001', proposed: 'SERIAL' });
     expect(preview.issues.filter((i: { blocking: boolean }) => i.blocking)).toEqual([]);
 
     const commit = await admin.post('/api/v1/import/receipt/commit').send({ importId: preview.importId });

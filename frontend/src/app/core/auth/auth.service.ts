@@ -38,4 +38,4 @@ export class AuthService {
 
 /** Where each role lands after login (spec §1). */
 export const homeFor = (role: Role | null): string =>
-  role === 'USER' ? '/inventory/transactions' : '/dashboard';
+  role === 'USER' ? '/materials' : '/dashboard';
