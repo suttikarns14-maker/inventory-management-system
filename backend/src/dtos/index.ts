@@ -92,7 +92,6 @@ const optionalId = z
 
 /** No currentQuantity: stock only changes through transactions (business rule). */
 const materialFields = {
-  code: text('รหัสวัสดุ', 50),
   name: text('ชื่อวัสดุ', 200),
   brand: optionalText('ยี่ห้อ', 100),
   model: optionalText('รุ่น', 100),
@@ -102,11 +101,13 @@ const materialFields = {
     .number({ error: 'จุดสั่งซื้อต้องเป็นตัวเลข' })
     .int('จุดสั่งซื้อต้องเป็นจำนวนเต็ม')
     .min(0, 'จุดสั่งซื้อต้องไม่ติดลบ'),
-  trackingType: z.enum(['QUANTITY', 'SERIAL'], { error: 'วิธีติดตามไม่ถูกต้อง' }).default('QUANTITY'),
   storageLocationId: optionalId,
 };
+/** D23: the SKU comes from the category prefix; every new material is tracked per piece. */
 export const createMaterialSchema = z.object(materialFields);
-export const updateMaterialSchema = z.object(materialFields);
+/** ADMIN may change the SKU (D6); tracking type is not editable. */
+export const updateMaterialSchema = z.object({ code: text('SKU', 50), ...materialFields });
+export const nextSkuSchema = z.object({ categoryId: z.string().min(1) });
 
 // ---- inventory ----
 

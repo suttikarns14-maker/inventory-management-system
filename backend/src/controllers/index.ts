@@ -83,6 +83,9 @@ export const material = {
   async create(req: Request, res: Response) {
     ok(res, await materials.createMaterial(dto.createMaterialSchema.parse(req.body)), 201);
   },
+  async nextSku(req: Request, res: Response) {
+    ok(res, await materials.previewSku(dto.nextSkuSchema.parse(req.query).categoryId));
+  },
   async update(req: Request, res: Response) {
     ok(res, await materials.updateMaterial(id(req), dto.updateMaterialSchema.parse(req.body)));
   },

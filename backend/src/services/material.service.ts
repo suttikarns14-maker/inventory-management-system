@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { createMaterialSchema, listMaterialsSchema, updateMaterialSchema } from '../dtos/index.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { prisma } from '../lib/prisma.js';
+import { prisma, type Tx } from '../lib/prisma.js';
 import { AppError, duplicate, notFound } from '../utils/app-error.js';
 import { skipTake } from '../utils/http.js';
 
@@ -81,27 +81,49 @@ export async function getMaterial(id: string) {
 type CreateInput = z.infer<typeof createMaterialSchema>;
 type UpdateInput = z.infer<typeof updateMaterialSchema>;
 
-export async function createMaterial(input: CreateInput) {
-  await assertValid(input);
-  return (await withPending([await prisma.material.create({ data: input, include: materialInclude })]))[0]!;
+/**
+ * D23: next SKU of a prefix = highest PREFIX-<digits> number + 1 (any letter case; SKUs edited into
+ * another shape are skipped), at least 3 digits: CON-083, then CON-1000 after CON-999.
+ */
+export async function nextSku(tx: Pick<Tx, '$queryRaw'>, prefix: string): Promise<string> {
+  const [{ max }] = await tx.$queryRaw<{ max: number | null }[]>`
+    SELECT max(substring(code from '-([0-9]+)$')::int) AS max
+    FROM materials
+    WHERE upper(code) ~ ('^' || ${prefix} || '-[0-9]+$')`;
+  return `${prefix}-${String((max ?? 0) + 1).padStart(3, '0')}`;
 }
 
-/** ADMIN only. The code may change (decision D6); history keeps pointing at the same id. */
-export async function updateMaterial(id: string, input: UpdateInput) {
-  const current = await getMaterial(id);
-  await assertValid(input, id);
-  if (input.trackingType !== current.trackingType) {
-    const used = await prisma.stockTransactionItem.count({ where: { materialId: id } });
-    if (used > 0) {
+/** SKU the next material of this category would get (form preview); null = no prefix yet. */
+export async function previewSku(categoryId: string): Promise<{ sku: string | null }> {
+  const category = await prisma.category.findUnique({ where: { id: categoryId }, select: { codePrefix: true } });
+  return { sku: category?.codePrefix ? await nextSku(prisma, category.codePrefix) : null };
+}
+
+export async function createMaterial(input: CreateInput) {
+  await assertValid(input);
+  const material = await prisma.$transaction(async (tx) => {
+    // Locking the category serializes numbering, so two materials added at once never share a SKU.
+    const [category] = await tx.$queryRaw<{ code_prefix: string | null }[]>`
+      SELECT code_prefix FROM categories WHERE id = ${input.categoryId} FOR UPDATE`;
+    if (!category?.code_prefix) {
       throw new AppError(400, 'VALIDATION_ERROR', 'ข้อมูลไม่ถูกต้อง', [
-        { field: 'trackingType', message: 'เปลี่ยนวิธีติดตามไม่ได้ เพราะวัสดุนี้มีรายการรับ-เบิกแล้ว' },
+        { field: 'categoryId', message: 'หมวดหมู่นี้ยังไม่มีรหัสขึ้นต้น ตั้งที่หน้าหมวดหมู่วัสดุก่อน' },
       ]);
     }
-  }
+    const code = await nextSku(tx, category.code_prefix);
+    return tx.material.create({ data: { ...input, code, trackingType: 'SERIAL' }, include: materialInclude });
+  });
+  return (await withPending([material]))[0]!;
+}
+
+/** ADMIN only. The SKU may change (decision D6); history keeps pointing at the same id. */
+export async function updateMaterial(id: string, input: UpdateInput) {
+  await getMaterial(id);
+  await assertValid(input, id);
   return (await withPending([await prisma.material.update({ where: { id }, data: input, include: materialInclude })]))[0]!;
 }
 
-async function assertValid(input: CreateInput, exceptId?: string): Promise<void> {
+async function assertValid(input: CreateInput & { code?: string }, exceptId?: string): Promise<void> {
   const fieldError = (field: string, message: string) =>
     new AppError(400, 'VALIDATION_ERROR', 'ข้อมูลไม่ถูกต้อง', [{ field, message }]);
   if (!(await prisma.category.findUnique({ where: { id: input.categoryId } }))) {
@@ -112,8 +134,8 @@ async function assertValid(input: CreateInput, exceptId?: string): Promise<void>
     if (!loc?.isActive) throw fieldError('storageLocationId', 'ไม่พบสถานที่เก็บที่เลือก');
   }
   const notSelf = exceptId ? { id: exceptId } : undefined;
-  if (await prisma.material.findFirst({ where: { code: { equals: input.code, mode: 'insensitive' }, NOT: notSelf } })) {
-    throw duplicate('code', 'รหัสวัสดุนี้มีอยู่แล้ว');
+  if (input.code && (await prisma.material.findFirst({ where: { code: { equals: input.code, mode: 'insensitive' }, NOT: notSelf } }))) {
+    throw duplicate('code', 'SKU นี้มีอยู่แล้ว');
   }
   // Same name + brand + model is the same material (ignoring spaces/case).
   const key = materialKey(input.name, input.brand, input.model);

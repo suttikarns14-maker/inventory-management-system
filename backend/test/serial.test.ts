@@ -112,14 +112,15 @@ describe('serial-tracked materials (spec v2.2 §2.3)', () => {
     expect(await stockOf(ramId)).toBe(0);
   });
 
-  it('blocks changing the tracking type once the material has movements', async () => {
+  it('ignores a tracking type sent on edit: every material stays per piece (D23)', async () => {
     const admin = await loginAs('admin');
     await admin.post('/api/v1/inventory/transactions').send(receive(['SN-A']));
     const res = await admin.put(`/api/v1/materials/${ramId}`).send({
       code: 'HW-001', name: 'RAM 16GB', brand: 'Apacer', categoryId: fx.category.id, unit: 'ชิ้น', minStock: 5,
       trackingType: 'QUANTITY',
     });
-    expect(res.body.error.details[0].field).toBe('trackingType');
+    expect(res.status).toBe(200);
+    expect(res.body.data.trackingType).toBe('SERIAL');
   });
 });
 

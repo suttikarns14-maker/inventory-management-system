@@ -39,9 +39,10 @@ describe('imageUpdatedAt and the noImage filter', () => {
   });
 
   it('a new material has imageUpdatedAt null', async () => {
+    await prisma.category.update({ where: { id: fx.category.id }, data: { codePrefix: 'OFF' } });
     const res = await (await loginAs('staff')).post(MAT).send({
-      code: 'OFF-003', name: 'แฟ้ม', categoryId: fx.category.id, unit: 'เล่ม', minStock: 1,
-      brand: null, model: null, trackingType: 'QUANTITY', storageLocationId: null,
+      name: 'แฟ้ม', categoryId: fx.category.id, unit: 'เล่ม', minStock: 1,
+      brand: null, model: null, storageLocationId: null,
     });
     expect(res.status).toBe(201);
     expect(res.body.data.imageUpdatedAt).toBeNull();
