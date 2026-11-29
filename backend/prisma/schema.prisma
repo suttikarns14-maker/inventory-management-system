@@ -68,6 +68,8 @@ model Category {
   id          String     @id @default(uuid())
   name        String     @unique
   description String?
+  /// D23: SKU prefix (CON-001 -> CON); new materials get the next number of it.
+  codePrefix  String?    @unique @map("code_prefix")
   materials   Material[]
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)

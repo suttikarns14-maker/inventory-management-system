@@ -9,11 +9,26 @@ beforeEach(async () => {
 });
 
 describe('categories', () => {
-  it('lists each category with the code prefix its materials use', async () => {
-    const empty = await prisma.category.create({ data: { name: 'ว่าง' } });
+  it('stores and validates the SKU prefix (D23)', async () => {
+    const admin = await loginAs('admin');
+    const url = `/api/v1/categories/${fx.category.id}`;
+    const set = await admin.put(url).send({ name: 'วัสดุสำนักงาน', codePrefix: ' off ' });
+    expect(set.status).toBe(200);
+    expect(set.body.data.codePrefix).toBe('OFF');
+    expect((await admin.put(url).send({ name: 'วัสดุสำนักงาน', codePrefix: 'O' })).body.error.details[0].field).toBe('codePrefix');
+    expect((await admin.put(url).send({ name: 'วัสดุสำนักงาน', codePrefix: 'O-1' })).status).toBe(400);
+    const clash = await admin.post('/api/v1/categories').send({ name: 'อื่น', codePrefix: 'OFF' });
+    expect(clash.status).toBe(409);
+    expect(clash.body.error.details[0].field).toBe('codePrefix');
+
+    // Changing the prefix leaves existing SKUs alone.
+    await admin.put(url).send({ name: 'วัสดุสำนักงาน', codePrefix: 'STA' });
+    expect((await prisma.material.findUniqueOrThrow({ where: { id: fx.paper.id } })).code).toBe('OFF-001');
+
+    const empty = await admin.post('/api/v1/categories').send({ name: 'ว่าง' });
     const list = (await (await loginAs('user')).get('/api/v1/categories')).body.data;
-    expect(list.find((c: { id: string }) => c.id === fx.category.id).codePrefix).toBe('OFF');
-    expect(list.find((c: { id: string }) => c.id === empty.id).codePrefix).toBeNull();
+    expect(list.find((c: { id: string }) => c.id === fx.category.id).codePrefix).toBe('STA');
+    expect(list.find((c: { id: string }) => c.id === empty.body.data.id).codePrefix).toBeNull();
   });
 });
 

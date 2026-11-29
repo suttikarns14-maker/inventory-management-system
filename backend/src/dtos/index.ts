@@ -59,6 +59,15 @@ export const resetPasswordSchema = z.object({ password });
 export const categorySchema = z.object({
   name: text('ชื่อหมวดหมู่', 100),
   description: optionalText('คำอธิบาย', 500),
+  /** D23: SKU prefix; missing or blank = none yet. */
+  codePrefix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{2,10}$/, 'รหัสขึ้นต้นต้องเป็นตัวอักษรอังกฤษหรือตัวเลข 2–10 ตัว')
+    .nullish()
+    .or(z.literal('').transform(() => null))
+    .transform((v) => v || null),
 });
 
 // ---- materials ----
