@@ -186,6 +186,8 @@ export type WithdrawalHeaderInput = z.infer<typeof withdrawalHeaderSchema>;
 
 export const createRequestSchema = withdrawalHeaderSchema.extend({
   signature,
+  /** D25: required when withdrawing for someone else (checked in the service). */
+  signedByProxy: z.boolean({ error: 'กรุณาเลือกว่าใครเป็นผู้เซ็น' }).optional(),
   items: z
     .array(
       z.object({

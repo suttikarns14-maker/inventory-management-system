@@ -31,7 +31,7 @@ export async function loginAs(username: string) {
 }
 
 /** Department ids every withdrawal needs (spec v2.2 Q2); filled by seedBasics(). */
-export const depts = { requestingDepartmentId: '', usingDepartmentId: '', requesterName: 'ผู้เบิกทดสอบ' };
+export const depts = { requestingDepartmentId: '', usingDepartmentId: '', requesterName: 'ผู้เบิกทดสอบ', signedByProxy: false };
 
 /** Body of a simple withdrawal of a QUANTITY material. */
 export const out = (materialId: string, quantity: number, extra: object = {}) => ({

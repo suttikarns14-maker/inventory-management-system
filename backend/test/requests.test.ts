@@ -80,6 +80,35 @@ describe('withdrawal requests: create, read, cancel', () => {
     expect(again.body.error.code).toBe('REQUEST_NOT_PENDING');
   });
 
+  it('needs to know who signed when withdrawing for someone else', async () => {
+    const staff = await loginAs('staff');
+    const missing = await staff.post(REQ).send(request(fx.paper.id, 1, { signedByProxy: undefined }));
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.code).toBe('VALIDATION_ERROR');
+    expect(missing.body.error.details[0].field).toBe('signedByProxy');
+    for (const signedByProxy of [true, false]) {
+      const res = await staff.post(REQ).send(request(fx.paper.id, 1, { signedByProxy }));
+      expect(res.status).toBe(201);
+      expect(res.body.data).toMatchObject({ signedByProxy, receivedAt: null, receivedBy: null });
+    }
+  });
+
+  it('refuses a proxy signature on your own withdrawal', async () => {
+    const staffUser = await prisma.user.findUniqueOrThrow({ where: { username: 'staff' } });
+    for (const [who, extra] of [
+      ['user', {}],
+      ['staff', { requesterId: staffUser.id }],
+    ] as const) {
+      const agent = await loginAs(who);
+      const own = (signedByProxy?: boolean) => agent.post(REQ).send(request(fx.paper.id, 1, { ...extra, signedByProxy }));
+      const bad = await own(true);
+      expect(bad.status).toBe(400);
+      expect(bad.body.error.details[0].field).toBe('signedByProxy');
+      expect((await own()).body.data.signedByProxy).toBe(false);
+      expect((await own(false)).body.data.signedByProxy).toBe(false);
+    }
+  });
+
   it('refuses a direct OUT transaction', async () => {
     const admin = await loginAs('admin');
     const res = await admin

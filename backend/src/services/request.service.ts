@@ -25,9 +25,12 @@ export const requestSelect = {
   note: true,
   decidedAt: true,
   rejectReason: true,
+  signedByProxy: true,
+  receivedAt: true,
   createdBy: person,
   requester: person,
   decidedBy: person,
+  receivedBy: person,
   requestingDepartment: ref,
   usingDepartment: ref,
   building: ref,
@@ -54,6 +57,10 @@ const invalid = (field: string, message: string) =>
 
 export async function createRequest(user: SessionUser, input: CreateRequestInput) {
   const header = await withdrawalHeader(user, input);
+  // D25: the form must name who really signed. A typed name is always someone else.
+  const onBehalf = header.requesterId !== user.id;
+  if (onBehalf && input.signedByProxy === undefined) throw invalid('signedByProxy', 'กรุณาเลือกว่าใครเป็นผู้เซ็น');
+  if (!onBehalf && input.signedByProxy) throw invalid('signedByProxy', 'เบิกให้ตัวเองไม่ต้องเซ็นแทน');
   const materials = await prisma.material.findMany({
     where: { id: { in: input.items.map((i) => i.materialId) } },
     select: { id: true, name: true, unit: true, currentQuantity: true },
@@ -82,6 +89,7 @@ export async function createRequest(user: SessionUser, input: CreateRequestInput
         purpose: header.purpose ?? null,
         note: header.note ?? null,
         requesterSignature: input.signature,
+        signedByProxy: input.signedByProxy ?? false,
         items: { create: input.items.map((i) => ({ materialId: i.materialId, quantity: i.quantity })) },
       },
       select: requestSelect,
