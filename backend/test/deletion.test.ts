@@ -161,6 +161,45 @@ describe('restoring a deleted material', () => {
     expect(await stockOf(ram.id)).toBe(1);
   });
 
+  /** D25: an approved proxy withdrawal of paper that the requester has signed for. */
+  async function signedProxy() {
+    const REQ = '/api/v1/inventory/requests';
+    const staff = await loginAs('staff');
+    const items = [{ materialId: fx.paper.id, quantity: 2 }];
+    const { id } = (await staff.post(REQ).send({ ...depts, signedByProxy: true, signature: SIG, items })).body.data;
+    const admin = await loginAs('admin');
+    expect((await admin.post(`${REQ}/${id}/approve`).send({ signature: SIG, items })).status).toBe(200);
+    expect((await staff.post(`${REQ}/${id}/receive`).send({ signature: SIG })).status).toBe(200);
+    return { admin, id: id as string };
+  }
+
+  it('restores the proxy signature and receipt', async () => {
+    const { admin, id } = await signedProxy();
+    const before = await prisma.withdrawalRequest.findUniqueOrThrow({ where: { id } });
+    const log = (await admin.delete(`/api/v1/materials/${fx.paper.id}`).send(del('OFF-001'))).body.data;
+    expect((await admin.post(`${LOGS}/${log.id}/restore`).send({ reason: 'กู้' })).status).toBe(200);
+    expect(await prisma.withdrawalRequest.findUniqueOrThrow({ where: { id } })).toEqual(before);
+  });
+
+  it('restores a log written before proxy signatures existed', async () => {
+    const { admin, id } = await signedProxy();
+    const log = (await admin.delete(`/api/v1/materials/${fx.paper.id}`).send(del('OFF-001'))).body.data;
+    const { id: _id, snapshot, deletedAt: _d, ...fields } = await prisma.deletionLog.findUniqueOrThrow({ where: { id: log.id } });
+    const now = snapshot as { requests: Record<string, unknown>[] };
+    const requests = now.requests.map(
+      ({ signedByProxy: _p, receiverSignature: _s, receivedAt: _a, receivedById: _b, ...r }) => r,
+    );
+    const old = await prisma.deletionLog.create({ data: { ...fields, snapshot: { ...now, requests } as object } });
+
+    expect((await admin.post(`${LOGS}/${old.id}/restore`).send({ reason: 'กู้' })).status).toBe(200);
+    expect(await prisma.withdrawalRequest.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      signedByProxy: false,
+      receiverSignature: null,
+      receivedAt: null,
+      receivedById: null,
+    });
+  });
+
   it('refuses when the code or a serial was taken again, and restores nothing', async () => {
     const admin = await loginAs('admin');
     const ram = await prisma.material.create({

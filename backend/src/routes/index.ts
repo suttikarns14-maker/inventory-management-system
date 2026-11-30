@@ -74,6 +74,7 @@ export function apiRouter(): Router {
   r.post('/inventory/requests/:id/cancel', requests.cancel);
   r.post('/inventory/requests/:id/approve', staff, requests.approve);
   r.post('/inventory/requests/:id/reject', staff, requests.reject);
+  r.post('/inventory/requests/:id/receive', requests.receive); // D25: USER only as the requester
 
   // Serial numbers and reference lists (spec v2.2 §3)
   r.get('/units', staff, unit.search);
