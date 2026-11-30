@@ -1,15 +1,39 @@
 import { HttpClient } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, tap } from 'rxjs';
 import { ApiSuccess } from '../../shared/models/api';
 import { Role, User } from '../../shared/models/user';
 import { API, unwrap } from '../../shared/utils/http';
+
+/** D27: what tabs tell each other after a login (an account) or a logout (null). Nothing personal. */
+type SessionMessage = Pick<User, 'id' | 'role'> | null;
+
+/** D27: the account as the server compares it (X-Session-User). */
+export const sessionKey = ({ id, role }: Pick<User, 'id' | 'role'>): string => `${id}:${role}`;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);
   readonly user = signal<User | null>(null);
   readonly role = computed(() => this.user()?.role ?? null);
+  /** D27: this tab no longer matches the session. Never goes back to false: only a reload helps. */
+  readonly sessionChanged = signal(false);
+  /** Other tabs of this site share the session cookie. */
+  private readonly channel = new BroadcastChannel('ims-session');
+
+  constructor() {
+    this.channel.onmessage = ({ data }: MessageEvent<SessionMessage>) => {
+      const mine = this.user();
+      if (mine && (!data || sessionKey(data) !== sessionKey(mine))) this.sessionChanged.set(true);
+    };
+    inject(DestroyRef).onDestroy(() => this.channel.close());
+  }
+
+  /** Called by every successful login and logout; a new login method must call it too. */
+  private setSession(user: User | null): void {
+    this.user.set(user);
+    this.channel.postMessage((user && { id: user.id, role: user.role }) satisfies SessionMessage);
+  }
 
   /** Called once at startup (provideAppInitializer). A 401 simply means "not logged in". */
   async loadMe(): Promise<void> {
@@ -23,11 +47,11 @@ export class AuthService {
   login(username: string, password: string) {
     return this.http
       .post<ApiSuccess<User>>(`${API}/auth/login`, { username, password })
-      .pipe(unwrap(), tap((user) => this.user.set(user)));
+      .pipe(unwrap(), tap((user) => this.setSession(user)));
   }
 
   logout() {
-    return this.http.post<ApiSuccess<null>>(`${API}/auth/logout`, {}).pipe(tap(() => this.user.set(null)));
+    return this.http.post<ApiSuccess<null>>(`${API}/auth/logout`, {}).pipe(tap(() => this.setSession(null)));
   }
 
   hasRole(...roles: Role[]): boolean {

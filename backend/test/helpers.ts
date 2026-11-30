@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import type { Role } from '../src/generated/prisma/client.js';
 import { prisma } from '../src/lib/prisma.js';
+import { SESSION_HEADER } from '../src/middlewares/auth.middleware.js';
 
 export const app = createApp();
 export const PASSWORD = 'password123';
@@ -22,11 +23,12 @@ export async function createUser(username: string, role: Role, isActive = true) 
   });
 }
 
-/** A supertest agent that keeps the session cookie, like a browser. */
+/** A supertest agent that keeps the session cookie and sends its login account (D27), like an open page. */
 export async function loginAs(username: string) {
   const agent = request.agent(app);
   const res = await agent.post('/api/v1/auth/login').send({ username, password: PASSWORD });
   if (res.status !== 200) throw new Error(`login ${username} failed: ${JSON.stringify(res.body)}`);
+  agent.set(SESSION_HEADER, `${res.body.data.id}:${res.body.data.role}`);
   return agent;
 }
 

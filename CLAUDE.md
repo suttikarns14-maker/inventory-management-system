@@ -28,6 +28,7 @@ docs/       spec v2.1 และ spec review
 ### Auth
 - JWT อยู่ใน **HttpOnly cookie** และ front-end ไม่ต้องแตะ token
 - front-end และ API ต้องอยู่ **origin เดียวกัน**: ตอนพัฒนาใช้ Angular `proxy.conf.json` ส่ง `/api` ไป `localhost:3000` ส่วนบน server ใช้ reverse proxy จึง**ไม่ต้องตั้ง CORS**
+- **กันบันทึกผิดบัญชี (D27):** `authInterceptor` ส่ง `X-Session-User: <userId>:<role>` ของบัญชีที่แท็บจำไว้ (ห้ามถาม server ใหม่ก่อนส่ง) และ `requireSameSession` ตอบ 409 `SESSION_CHANGED` ถ้าไม่ตรงกับ session (`GET`/`HEAD` ไม่ส่งได้ การบันทึกต้องส่งเสมอ) · ใช้เทียบเท่านั้น **ห้ามใช้ให้สิทธิ์** · route ใหม่ที่บันทึกข้อมูลและ router ย่อยต้องอยู่ใต้ `r.use(requireSameSession)` (router ย่อยต้องเพิ่มใน `session-guard.test.ts` ด้วย) · เมื่อไม่มีผู้ใช้หรือ session เปลี่ยน `App` ปิดทุก dialog เพื่อไม่ให้บัญชีถัดไปบันทึกงานที่ค้าง และ front-end ต้องเรียก API ที่บันทึกข้อมูลผ่าน `HttpClient` · วิธีล็อกอิน/ล็อกเอาต์ใหม่ต้องแจ้งแท็บอื่นผ่าน `AuthService` (`BroadcastChannel`) · error middleware ต้องอ่าน body ที่เหลือทิ้งก่อนตอบ ไม่งั้นการอัปโหลดไฟล์ใหญ่ที่ถูกปฏิเสธอาจได้ connection reset แทน error
 
 ### Frontend (`frontend/src/app/`)
 - `core/auth`: `AuthService` (เก็บ `user` เป็น signal และโหลดจาก `/auth/me` ตอนเปิดแอปผ่าน `provideAppInitializer`), `authGuard` (ตรวจ `route.data.roles`) และ `authInterceptor` (redirect ไป `/login` เมื่อได้ 401) ส่วน `core/layout` เก็บ shell
