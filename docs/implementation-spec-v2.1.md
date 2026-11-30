@@ -305,6 +305,7 @@ export class AppError extends Error {
 | `UNAUTHORIZED` | 401 | ไม่มี token, token ไม่ถูกต้อง หรือหมดอายุ |
 | `USER_INACTIVE` | 403 | บัญชีถูกปิด |
 | `FORBIDDEN` | 403 | role ไม่มีสิทธิ์ |
+| `SESSION_CHANGED` | 409 | (D27) header `X-Session-User` (`<userId>:<role>`) ไม่ตรงกับ session หรือไม่มี header ตอนบันทึก (ไม่ใช่ `GET`/`HEAD`) · ตรวจทุก endpoint ยกเว้น `/auth/login`, `/auth/logout`, `/auth/me` และตรวจก่อน role · ถ้าไม่มี session ยังได้ 401 · header นี้ไม่ให้สิทธิ์ |
 | `NOT_FOUND` | 404 | ไม่พบข้อมูล |
 | `DUPLICATE_CODE` | 409 | `code` วัสดุ, ชื่อหมวดหมู่ หรือ username ซ้ำ |
 | `ALREADY_REVERSED` | 409 | ยกเลิกรายการซ้ำ หรือยกเลิกรายการกลับ |
