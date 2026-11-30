@@ -1,0 +1,74 @@
+<div class="page-header">
+  <h1>เซ็นรับของ</h1>
+  <a mat-button routerLink="/inventory/requests">
+    <mat-icon>arrow_back</mat-icon>
+    กลับไปรายการคำขอ
+  </a>
+</div>
+
+@if (data(); as d) {
+  @let r = d.request;
+  <form class="card" [formGroup]="form" (ngSubmit)="submit()">
+    <dl class="summary">
+      <div><dt>เลขที่คำขอ</dt><dd>{{ r.requestNo }}</dd></div>
+      <div><dt>เลขที่รายการ</dt><dd>{{ d.transaction?.referenceNo ?? '-' }}</dd></div>
+      <div><dt>ผู้เบิก</dt><dd>{{ r.requesterName }}</dd></div>
+      @if (r.signedByProxy) {
+        <div><dt>การเซ็น</dt><dd>เซ็นแทนโดย {{ r.createdBy.fullName }}</dd></div>
+      }
+    </dl>
+
+    @if (d.transaction; as t) {
+      <div class="table-wrap">
+        <table class="history">
+          <thead>
+            <tr>
+              <th>รายการ</th>
+              <th>จำนวนที่จ่าย</th>
+              <th>คืนแล้ว</th>
+              <th>S/N</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of t.items; track item.id) {
+              <tr>
+                <td>{{ item.material.name }} <span class="muted">{{ item.material.code }}</span></td>
+                <td class="nowrap">{{ item.quantity }} {{ item.material.unit }}</td>
+                <td class="nowrap">{{ returned(t, item.materialId) || '-' }}</td>
+                <td>{{ serials(item.units) || '-' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (canSign()) {
+      <section class="signature">
+        <h3>ลายเซ็นผู้รับของ</h3>
+        <p class="muted">ตรวจรายการให้ถูกต้องก่อนเซ็น เซ็นแล้วแก้ไขไม่ได้</p>
+        @if (!isRequester()) {
+          <p class="muted">
+            ให้ {{ r.requesterName }} เซ็นด้วยตัวเองบนจอนี้ ระบบจะบันทึกชื่อคุณเป็นผู้เปิดให้เซ็น
+          </p>
+        }
+        <app-signature-pad formControlName="signature" label="ลายเซ็นผู้รับของ" />
+        @if (form.controls.signature.touched && form.controls.signature.invalid) {
+          <p class="text-danger">{{ form.controls.signature.getError('server') ?? 'กรุณาเซ็นชื่อก่อนยืนยัน' }}</p>
+        }
+      </section>
+
+      <div class="actions">
+        <button mat-flat-button type="submit" [disabled]="saving()">
+          {{ saving() ? 'กำลังบันทึก...' : 'ยืนยันการรับของ' }}
+        </button>
+      </div>
+    } @else if (r.receivedAt) {
+      <p><span class="badge badge-ok">เซ็นรับแล้ว</span> {{ r.receivedAt | date }} · {{ receiptMethod(r) }}</p>
+    } @else {
+      <p>ใบนี้เซ็นรับไม่ได้ อาจเซ็นรับแล้วหรือรายการเบิกถูกยกเลิก</p>
+    }
+  </form>
+} @else {
+  <div class="card loading">กำลังโหลด...</div>
+}

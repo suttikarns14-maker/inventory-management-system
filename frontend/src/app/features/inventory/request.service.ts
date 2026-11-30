@@ -34,6 +34,11 @@ export class RequestService {
     return this.http.post<ApiSuccess<WithdrawalRequest>>(`${URL}/${id}/approve`, input).pipe(unwrap());
   }
 
+  /** D25: the requester signs for the issued goods. */
+  receive(id: string, signature: string) {
+    return this.http.post<ApiSuccess<WithdrawalRequest>>(`${URL}/${id}/receive`, { signature }).pipe(unwrap());
+  }
+
   reject(id: string, reason: string) {
     return this.http.post<ApiSuccess<WithdrawalRequest>>(`${URL}/${id}/reject`, { reason }).pipe(unwrap());
   }

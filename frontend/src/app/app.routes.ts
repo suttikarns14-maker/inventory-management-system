@@ -114,6 +114,12 @@ export const routes: Routes = [
           import('./features/inventory/request-approve-page').then((m) => m.RequestApprovePage),
       },
       {
+        path: 'inventory/requests/:id/receive',
+        title: 'เซ็นรับของ',
+        loadComponent: () =>
+          import('./features/inventory/request-receipt-page').then((m) => m.RequestReceiptPage),
+      },
+      {
         path: 'inventory/history',
         title: 'ประวัติรับ-จ่าย',
         loadComponent: () =>

@@ -10,11 +10,15 @@
   <div class="filters">
     <mat-form-field>
       <mat-label>สถานะ</mat-label>
-      <mat-select [value]="query().status ?? ''" (selectionChange)="setStatus($event.value || undefined)">
+      <mat-select
+        [value]="query().awaitingReceipt ? 'AWAITING_RECEIPT' : (query().status ?? '')"
+        (selectionChange)="setFilter($event.value)"
+      >
         <mat-option value="">ทั้งหมด</mat-option>
         @for (s of statuses; track s) {
           <mat-option [value]="s">{{ statusLabels[s] }}</mat-option>
         }
+        <mat-option value="AWAITING_RECEIPT">รอเซ็นรับ</mat-option>
       </mat-select>
     </mat-form-field>
   </div>
@@ -60,13 +64,21 @@
               <div>{{ r.requesterName }}</div>
               <div class="muted">{{ r.requestingDepartment.name }} → {{ r.usingDepartment.name }}</div>
               @if (r.createdBy.id !== r.requester?.id) {
-                <div class="muted">ส่งโดย {{ r.createdBy.fullName }}</div>
+                <div class="muted">{{ r.signedByProxy ? 'เซ็นแทนโดย' : 'ส่งโดย' }} {{ r.createdBy.fullName }}</div>
               }
             </td>
             <td>
               <span [class]="badge[r.status]">{{ statusLabels[r.status] }}</span>
               @if (r.decidedBy && r.status !== 'CANCELLED') {
                 <div class="muted">โดย {{ r.decidedBy.fullName }} · {{ r.decidedAt | date }}</div>
+              }
+              @if (awaitsReceipt(r)) {
+                <div><span class="badge badge-warn">รอเซ็นรับ</span></div>
+              } @else if (r.receivedAt) {
+                <div>
+                  <span class="badge badge-ok">เซ็นรับแล้ว</span>
+                  <span class="muted"> {{ r.receivedAt | date }}</span>
+                </div>
               }
               @if (r.rejectReason) {
                 <div class="text-danger">เหตุผล: {{ r.rejectReason }}</div>
@@ -88,6 +100,9 @@
               @if (canDecide(r)) {
                 <a mat-flat-button [routerLink]="[r.id, 'approve']">อนุมัติ</a>
                 <button mat-button type="button" (click)="reject(r)">ไม่อนุมัติ</button>
+              }
+              @if (canSign(r)) {
+                <a mat-flat-button [routerLink]="[r.id, 'receive']">เซ็นรับ</a>
               }
               @if (canCancel(r)) {
                 <button mat-button type="button" (click)="cancel(r)">ยกเลิกคำขอ</button>
