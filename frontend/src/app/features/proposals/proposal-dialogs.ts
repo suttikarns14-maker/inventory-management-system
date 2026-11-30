@@ -8,21 +8,21 @@ import { PROPOSAL_STATUS_LABELS, Proposal } from '../../shared/models/proposal';
 import { ProposalForm } from './proposal-form';
 import { ProposalService } from './proposal.service';
 
-/** Edit a pending proposal. Closes with the saved proposal, or undefined on cancel. */
+/** Edit a pending proposal. Closes with the saved proposal, 'stale' on a 409, or undefined on cancel. */
 @Component({
   selector: 'app-proposal-edit-dialog',
   imports: [MatDialogModule, ProposalForm],
   template: `
     <h2 mat-dialog-title>แก้ไขรายการเสนอซื้อ</h2>
     <mat-dialog-content>
-      <app-proposal-form [proposal]="data" (saved)="ref.close($event)" (cancelled)="ref.close()" />
+      <app-proposal-form [proposal]="data" (saved)="ref.close($event)" (cancelled)="ref.close()" (stale)="ref.close('stale')" />
     </mat-dialog-content>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProposalEditDialog {
   protected readonly data = inject<Proposal>(MAT_DIALOG_DATA);
-  protected readonly ref = inject<MatDialogRef<ProposalEditDialog, Proposal>>(MatDialogRef);
+  protected readonly ref = inject<MatDialogRef<ProposalEditDialog, Proposal | 'stale'>>(MatDialogRef);
 }
 
 /** Every ADMIN decision on one proposal, newest first (append-only history). */

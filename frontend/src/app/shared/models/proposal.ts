@@ -64,4 +64,6 @@ export interface ProposalQuery {
 export interface DecideProposalInput {
   status: 'APPROVED' | 'REJECTED';
   reason?: string | null;
+  /** The row's updatedAt as shown, so an edit made meanwhile is not approved unseen (409 PROPOSAL_CHANGED). */
+  updatedAt: string;
 }
