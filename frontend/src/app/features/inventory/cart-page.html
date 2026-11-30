@@ -173,7 +173,8 @@
           <mat-radio-button [value]="false">ผู้เบิกเซ็นเอง</mat-radio-button>
           <mat-radio-button [value]="true">เซ็นแทน (เบิกให้ก่อน)</mat-radio-button>
         </mat-radio-group>
-        @if (proxy.touched && proxy.invalid) {
+        <!-- Always shown: the send button is disabled until the choice is made. -->
+        @if (proxy.invalid) {
           <p class="text-danger">{{ proxy.getError('server') ?? 'กรุณาเลือกว่าใครเป็นผู้เซ็น' }}</p>
         }
       }
