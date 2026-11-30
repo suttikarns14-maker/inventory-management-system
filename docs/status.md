@@ -154,7 +154,7 @@
 - [x] Test: BE 153, FE 41, browser 12 ข้อ (42 จุดตรวจ) บน DB ทดสอบ (รวม PDF และจอ 390px)
 - เอกสารออกแบบ `docs/superpowers/specs/2026-11-30-proxy-signature-design.md` · แผน `docs/superpowers/plans/2026-11-30-proxy-signature.md`
 
-### Part 13: กันบันทึกผิดบัญชี (D27) 🔄 (branch `feat/session-guard` ยังไม่ merge)
+### Part 13: กันบันทึกผิดบัญชี (D27) ✅ (merge เข้า `develop` แล้ว 2026-12-01)
 - [x] BE: `requireSameSession` ก่อนทุก route ที่บันทึกข้อมูล ยกเว้น login/logout · error middleware อ่าน body ที่เหลือก่อนตอบ (เดิมการอัปโหลดไฟล์ใหญ่ที่ถูกปฏิเสธอาจได้ connection reset แทน error)
 - [x] FE: ส่งบัญชีของแท็บในทุกการเรียก API ผ่าน `HttpClient`, แท็บแจ้งกันด้วย `BroadcastChannel`, หน้าจอเตือนแทนหน้าเดิมและปิดหน้าต่างที่ค้าง
 - [x] Review: แก้หน้าต่างที่ค้างหลัง session หมดอายุ (ยืนยันใน Chrome ว่าบัญชีถัดไปกดบันทึกได้), 409 จากการดาวน์โหลดไฟล์ไม่บังจอ, error หลังเริ่มตอบแล้วอาจทำให้ API หยุดทำงาน และ test ไม่ครอบคลุม router ย่อย
