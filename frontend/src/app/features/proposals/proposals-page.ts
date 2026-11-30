@@ -160,7 +160,7 @@ export class ProposalsPage {
       .afterClosed()
       .pipe(
         filter((reason): reason is string => reason !== undefined),
-        switchMap((reason) => this.service.decide(p.id, { status, reason: reason || null })),
+        switchMap((reason) => this.service.decide(p.id, { status, reason: reason || null, updatedAt: p.updatedAt })),
       )
       .subscribe({
         next: () => {

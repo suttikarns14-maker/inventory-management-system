@@ -59,6 +59,14 @@ describe('create', () => {
     expect(fields(res)).toContain('name');
   });
 
+  it('price allows 2 decimals, refuses 3 instead of rounding silently', async () => {
+    const staff = await loginAs('staff');
+    expect((await staff.post(URL).send({ ...body, estimatedUnitPrice: 1250.55 })).body.data.estimatedUnitPrice).toBe('1250.55');
+    const res = await staff.post(URL).send({ ...body, estimatedUnitPrice: 1250.555 });
+    expect(res.status).toBe(400);
+    expect(fields(res)).toContain('estimatedUnitPrice');
+  });
+
   it('rejects a PNG or garbage image', async () => {
     const staff = await loginAs('staff');
     for (const image of [PNG_URL, 'data:image/jpeg;base64,iVBORw0KGgo=', 'data:image/jpeg;base64,!!!']) {
@@ -145,8 +153,12 @@ describe('update and delete', () => {
 });
 
 describe('decision (ADMIN)', () => {
-  const decide = async (who: string, id: string, payload: object) =>
-    (await loginAs(who)).post(`${URL}/${id}/decision`).send(payload);
+  /** Sends the row's current updatedAt unless the payload gives one (as the page does). */
+  const decide = async (who: string, id: string, payload: object) => {
+    const agent = await loginAs(who);
+    const current = (await agent.get(`${URL}/${id}`)).body.data?.updatedAt ?? new Date().toISOString();
+    return agent.post(`${URL}/${id}/decision`).send({ updatedAt: current, ...payload });
+  };
   const create = async () => (await (await loginAs('staff')).post(URL).send(body)).body.data.id as string;
 
   it('STAFF cannot decide', async () => {
@@ -194,5 +206,25 @@ describe('decision (ADMIN)', () => {
     expect(again.status).toBe(409);
     expect(again.body.error.code).toBe('PROPOSAL_SAME_STATUS');
     expect((await decide('admin', '00000000-0000-0000-0000-000000000000', { status: 'APPROVED' })).status).toBe(404);
+  });
+
+  it('an edit made after the ADMIN loaded the row → 409 PROPOSAL_CHANGED, nothing decided', async () => {
+    const id = await create();
+    const admin = await loginAs('admin');
+    const seen = (await admin.get(`${URL}/${id}`)).body.data.updatedAt as string;
+    await (await loginAs('staff')).put(`${URL}/${id}`).send({ ...body, estimatedUnitPrice: 3000 }).expect(200);
+
+    const res = await decide('admin', id, { status: 'APPROVED', updatedAt: seen });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PROPOSAL_CHANGED');
+    expect((await admin.get(`${URL}/${id}`)).body.data).toMatchObject({ status: 'PENDING', decisions: [] });
+    expect((await decide('admin', id, { status: 'APPROVED' })).status).toBe(200);
+  });
+
+  it('updatedAt is required', async () => {
+    const id = await create();
+    const res = await (await loginAs('admin')).post(`${URL}/${id}/decision`).send({ status: 'APPROVED' });
+    expect(res.status).toBe(400);
+    expect(fields(res)).toContain('updatedAt');
   });
 });

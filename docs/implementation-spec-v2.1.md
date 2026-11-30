@@ -351,7 +351,7 @@ export class AppError extends Error {
 | | POST | `/purchase-proposals` | ADMIN, STAFF | `fiscalYear`, `proposerName`, `name`, `shopUrl` (http/https), `image` (JPEG data URL) บังคับ · `brand`, `model`, `estimatedUnitPrice` ไม่บังคับ · body ≤ 512 KB → 201 |
 | | PUT | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) · ไม่ส่ง `image` = ใช้รูปเดิม |
 | | DELETE | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) |
-| | POST | `/purchase-proposals/:id/decision` | ADMIN | `{ status: APPROVED\|REJECTED, reason? }` · เหตุผลบังคับเมื่อไม่อนุมัติหรือเปลี่ยนผล · สถานะเดิมซ้ำ 409 `PROPOSAL_SAME_STATUS` · ชนกัน 409 `PROPOSAL_CHANGED` · เก็บประวัติใน `purchase_proposal_decisions` |
+| | POST | `/purchase-proposals/:id/decision` | ADMIN | `{ status: APPROVED\|REJECTED, reason?, updatedAt }` (updatedAt ของแถวที่ ADMIN เห็น ถ้ามีคนแก้ไขระหว่างนั้น → 409 `PROPOSAL_CHANGED`) · ราคาทศนิยมไม่เกิน 2 ตำแหน่ง · เหตุผลบังคับเมื่อไม่อนุมัติหรือเปลี่ยนผล · สถานะเดิมซ้ำ 409 `PROPOSAL_SAME_STATUS` · ชนกัน 409 `PROPOSAL_CHANGED` · เก็บประวัติใน `purchase_proposal_decisions` |
 
 Filter สต็อกต่ำเทียบสอง column จึงใช้ field reference ของ Prisma:
 `where: { currentQuantity: { lte: prisma.material.fields.minStock } }`

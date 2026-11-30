@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -128,6 +129,7 @@ export class ProposalForm implements OnInit {
   readonly proposal = input<Proposal | null>(null);
   readonly saved = output<Proposal>();
   readonly cancelled = output<void>();
+  readonly stale = output<void>();
 
   /** resetForm() also clears the submitted state, so a fresh form shows no red errors. */
   private readonly formDir = viewChild.required(FormGroupDirective);
@@ -210,6 +212,12 @@ export class ProposalForm implements OnInit {
       },
       error: (err) => {
         this.busy.set(false);
+        // 409: decided or changed by someone else meanwhile; the caller closes and shows the current row.
+        if (err instanceof HttpErrorResponse && err.status === 409) {
+          this.notify.error(err);
+          this.stale.emit();
+          return;
+        }
         const imageMsg = this.serverImageError(err);
         if (imageMsg) this.imageError.set(imageMsg);
         if (!applyServerErrors(this.form, err) && !imageMsg) this.notify.error(err);
