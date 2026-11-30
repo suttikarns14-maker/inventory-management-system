@@ -173,8 +173,17 @@ describe('serial search and fixes (spec v2.2 §3)', () => {
     const [a] = await unitsOf();
     await withdraw('staff', issue([a!.id]));
 
+    const noPhoto = (await staff.get('/api/v1/units?search=sn-a')).body.data;
+    expect(noPhoto[0].material.imageUpdatedAt).toBeNull();
+    const { id: updatedById } = await prisma.user.findFirstOrThrow({ where: { username: 'admin' } });
+    const photo = await prisma.materialImage.create({
+      data: { materialId: noPhoto[0].material.id, data: Buffer.from([0xff, 0xd8, 0xff]), updatedById },
+    });
+
     const found = (await staff.get('/api/v1/units?search=sn-a')).body.data;
     expect(found).toHaveLength(2);
+    expect(found[0].material.imageUpdatedAt).toBe(photo.updatedAt.toISOString());
+    expect(found[0].material).not.toHaveProperty('image');
     expect(found[0]).toMatchObject({
       serialNumber: 'SN-A',
       status: 'ISSUED',

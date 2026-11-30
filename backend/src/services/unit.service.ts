@@ -16,7 +16,9 @@ const unitSelect = {
   isTempSerial: true,
   status: true,
   createdAt: true,
-  material: { select: { id: true, code: true, name: true, brand: true, model: true } },
+  material: {
+    select: { id: true, code: true, name: true, brand: true, model: true, image: { select: { updatedAt: true } } },
+  },
   storageLocation: { select: { id: true, name: true } },
   // Latest movement tells where an issued unit went.
   movements: {
@@ -40,8 +42,9 @@ const unitSelect = {
 
 type UnitRow = Prisma.MaterialUnitGetPayload<{ select: typeof unitSelect }>;
 
-const toDto = ({ movements, ...u }: UnitRow) => ({
+const toDto = ({ movements, material: { image, ...material }, ...u }: UnitRow) => ({
   ...u,
+  material: { ...material, imageUpdatedAt: image?.updatedAt ?? null },
   lastMovement: movements[0] ? { ...movements[0].transaction, remark: movements[0].remark } : null,
 });
 
