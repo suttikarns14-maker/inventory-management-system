@@ -57,6 +57,7 @@ model User {
   createdRequests   WithdrawalRequest[]        @relation("RequestCreatedBy")
   requestedRequests WithdrawalRequest[]        @relation("RequestRequester")
   decidedRequests   WithdrawalRequest[]        @relation("RequestDecidedBy")
+  requestsReceived  WithdrawalRequest[]        @relation("RequestReceivedBy")
   deletionLogs      DeletionLog[]
   deletionRestores  DeletionRestore[]
   materialImages    MaterialImage[]
@@ -279,6 +280,8 @@ model WithdrawalRequest {
   note                   String?
   /// PNG data URL
   requesterSignature     String                  @map("requester_signature")
+  /// D25: requesterSignature belongs to createdBy, who signed for the requester
+  signedByProxy          Boolean                 @default(false) @map("signed_by_proxy")
   createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   decidedById            String?                 @map("decided_by_id")
   decidedBy              User?                   @relation("RequestDecidedBy", fields: [decidedById], references: [id])
@@ -286,6 +289,12 @@ model WithdrawalRequest {
   rejectReason           String?                 @map("reject_reason")
   /// PNG data URL
   approverSignature      String?                 @map("approver_signature")
+  /// D25: PNG data URL; the requester signs once for the issued goods
+  receiverSignature      String?                 @map("receiver_signature")
+  receivedAt             DateTime?               @map("received_at") @db.Timestamptz(3)
+  /// The account logged in when the requester signed
+  receivedById           String?                 @map("received_by_id")
+  receivedBy             User?                   @relation("RequestReceivedBy", fields: [receivedById], references: [id])
   transactionId          String?                 @unique @map("transaction_id")
   transaction            StockTransaction?       @relation(fields: [transactionId], references: [id])
   items                  WithdrawalRequestItem[]

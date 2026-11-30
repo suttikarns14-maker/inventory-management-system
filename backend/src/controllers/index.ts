@@ -174,6 +174,10 @@ export const requests = {
   async approve(req: Request, res: Response) {
     ok(res, await withdrawals.approveRequest(currentUser(req), id(req), dto.approveRequestSchema.parse(req.body)));
   },
+  async receive(req: Request, res: Response) {
+    const { signature } = dto.receiveRequestSchema.parse(req.body);
+    ok(res, await withdrawals.receiveRequest(currentUser(req), id(req), signature));
+  },
   async reject(req: Request, res: Response) {
     const { reason } = dto.rejectRequestSchema.parse(req.body);
     ok(res, await withdrawals.rejectRequest(currentUser(req), id(req), reason));

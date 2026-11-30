@@ -5,7 +5,7 @@ import { prisma } from '../lib/prisma.js';
 import type { SessionUser } from '../middlewares/auth.middleware.js';
 import { AppError, type FieldError, notFound } from '../utils/app-error.js';
 import { skipTake } from '../utils/http.js';
-import { applyTransaction, getTransaction, nextReferenceNo, toLine, withdrawalHeader } from './transaction.service.js';
+import { applyTransaction, getTransaction, lockTransaction, nextReferenceNo, toLine, withdrawalHeader } from './transaction.service.js';
 
 // D17: every withdrawal is a signed request. STAFF/ADMIN other than its creator and requester
 // approve it (signing too), and only then does stock move, through applyTransaction.
@@ -25,9 +25,12 @@ export const requestSelect = {
   note: true,
   decidedAt: true,
   rejectReason: true,
+  signedByProxy: true,
+  receivedAt: true,
   createdBy: person,
   requester: person,
   decidedBy: person,
+  receivedBy: person,
   requestingDepartment: ref,
   usingDepartment: ref,
   building: ref,
@@ -48,12 +51,24 @@ export const requestSelect = {
 const visibleTo = (user: SessionUser): Prisma.WithdrawalRequestWhereInput =>
   user.role === 'USER' ? { OR: [{ createdById: user.id }, { requesterId: user.id }] } : {};
 
+/** D25: issued proxy withdrawals the requester can still sign for. */
+const awaitingReceipt = {
+  status: 'APPROVED',
+  signedByProxy: true,
+  receivedAt: null,
+  transaction: { reversedBy: { is: null } },
+} satisfies Prisma.WithdrawalRequestWhereInput;
+
 const notPending = () => new AppError(409, 'REQUEST_NOT_PENDING', 'คำขอนี้ได้รับการพิจารณาหรือถูกยกเลิกไปแล้ว');
 const invalid = (field: string, message: string) =>
   new AppError(400, 'VALIDATION_ERROR', 'ข้อมูลไม่ถูกต้อง', [{ field, message }]);
 
 export async function createRequest(user: SessionUser, input: CreateRequestInput) {
   const header = await withdrawalHeader(user, input);
+  // D25: the form must name who really signed. A typed name is always someone else.
+  const onBehalf = header.requesterId !== user.id;
+  if (onBehalf && input.signedByProxy === undefined) throw invalid('signedByProxy', 'กรุณาเลือกว่าใครเป็นผู้เซ็น');
+  if (!onBehalf && input.signedByProxy) throw invalid('signedByProxy', 'เบิกให้ตัวเองไม่ต้องเซ็นแทน');
   const materials = await prisma.material.findMany({
     where: { id: { in: input.items.map((i) => i.materialId) } },
     select: { id: true, name: true, unit: true, currentQuantity: true },
@@ -82,6 +97,7 @@ export async function createRequest(user: SessionUser, input: CreateRequestInput
         purpose: header.purpose ?? null,
         note: header.note ?? null,
         requesterSignature: input.signature,
+        signedByProxy: input.signedByProxy ?? false,
         items: { create: input.items.map((i) => ({ materialId: i.materialId, quantity: i.quantity })) },
       },
       select: requestSelect,
@@ -97,11 +113,17 @@ export async function withdrawalDocument(user: SessionUser, transactionId: strin
     select: {
       requestNo: true,
       createdAt: true,
+      createdBy: person,
+      requester: person,
       requesterName: true,
       requesterSignature: true,
+      signedByProxy: true,
       decidedBy: person,
       decidedAt: true,
       approverSignature: true,
+      receiverSignature: true,
+      receivedAt: true,
+      receivedBy: person,
     },
   });
   return { transaction, request };
@@ -117,10 +139,13 @@ export async function listRequests(user: SessionUser, q: z.infer<typeof listRequ
   const where: Prisma.WithdrawalRequestWhereInput = {
     ...(q.status && { status: q.status }),
     ...visibleTo(user),
-    // AND keeps the USER OR filter from visibleTo intact.
-    ...(q.decidable && {
-      AND: [{ createdById: { not: user.id } }, { OR: [{ requesterId: null }, { requesterId: { not: user.id } }] }],
-    }),
+    // AND keeps status and the USER OR filter from visibleTo intact.
+    AND: [
+      ...(q.decidable
+        ? [{ createdById: { not: user.id } }, { OR: [{ requesterId: null }, { requesterId: { not: user.id } }] }]
+        : []),
+      ...(q.awaitingReceipt ? [awaitingReceipt] : []),
+    ],
   };
   const [items, total] = await Promise.all([
     prisma.withdrawalRequest.findMany({
@@ -219,6 +244,32 @@ export async function approveRequest(user: SessionUser, id: string, input: Appro
       });
     }
     return tx.withdrawalRequest.update({ where: { id }, data: { transactionId: txn.id }, select: requestSelect });
+  });
+}
+
+/**
+ * D25: the requester signs once for goods issued on a proxy signature, from their own account or on
+ * a STAFF/ADMIN device. Stock already moved on approval, so nothing else changes.
+ */
+export async function receiveRequest(user: SessionUser, id: string, signature: string) {
+  const notReceivable = () =>
+    new AppError(409, 'REQUEST_NOT_RECEIVABLE', 'คำขอนี้เซ็นรับไม่ได้ อาจเซ็นรับแล้วหรือรายการเบิกถูกยกเลิก');
+  return prisma.$transaction(async (tx) => {
+    // Not visibleTo(): a creator who has become a USER still sees the request but must not sign it.
+    const request = await tx.withdrawalRequest.findFirst({
+      where: { id, ...(user.role === 'USER' && { requesterId: user.id }) },
+      select: { transactionId: true },
+    });
+    if (!request) throw notFound('ไม่พบคำขอเบิก');
+    if (!request.transactionId) throw notReceivable();
+    // A reversal takes the same lock, so it is either visible to the update below or waits for it.
+    await lockTransaction(tx, request.transactionId);
+    const { count } = await tx.withdrawalRequest.updateMany({
+      where: { id, ...awaitingReceipt },
+      data: { receiverSignature: signature, receivedAt: new Date(), receivedById: user.id },
+    });
+    if (count === 0) throw notReceivable();
+    return tx.withdrawalRequest.findUniqueOrThrow({ where: { id }, select: requestSelect });
   });
 }
 

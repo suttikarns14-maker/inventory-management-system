@@ -186,6 +186,8 @@ export type WithdrawalHeaderInput = z.infer<typeof withdrawalHeaderSchema>;
 
 export const createRequestSchema = withdrawalHeaderSchema.extend({
   signature,
+  /** D25: required when withdrawing for someone else (checked in the service). */
+  signedByProxy: z.boolean({ error: 'กรุณาเลือกว่าใครเป็นผู้เซ็น' }).optional(),
   items: z
     .array(
       z.object({
@@ -215,12 +217,17 @@ export const approveRequestSchema = z.object({
 });
 export type ApproveRequestInput = z.infer<typeof approveRequestSchema>;
 
+/** D25: the requester signs for the issued goods. */
+export const receiveRequestSchema = z.object({ signature });
+
 export const rejectRequestSchema = z.object({ reason: text('เหตุผลที่ไม่อนุมัติ', 400) });
 
 export const listRequestsSchema = pageQuery.extend({
   status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']).optional(),
   /** Only requests this user may decide: not created by them nor in their name (menu badge). */
   decidable: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  /** D25: only issued proxy withdrawals the requester has not signed for yet. */
+  awaitingReceipt: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 });
 
 /** D19: the admin types the material code to confirm and gives a reason for the audit log. */

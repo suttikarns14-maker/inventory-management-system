@@ -49,4 +49,23 @@ describe('SignaturePad', () => {
     el.querySelector<HTMLButtonElement>('button')!.click();
     expect(control.value).toBe('');
   });
+
+  // D25: otherwise the rest of the stroke would be saved under the next person's name.
+  it('drops a stroke in progress when the form resets the signature', () => {
+    const { control, pointer } = setup();
+    pointer('pointerdown');
+    control.reset();
+    pointer('pointermove');
+    pointer('pointerup');
+    expect(control.value).toBe('');
+  });
+
+  it('drops a stroke in progress when the pad is cleared', () => {
+    const { control, el, pointer } = setup();
+    pointer('pointerdown');
+    el.querySelector('button')!.click();
+    pointer('pointermove');
+    pointer('pointerup');
+    expect(control.value).toBe('');
+  });
 });

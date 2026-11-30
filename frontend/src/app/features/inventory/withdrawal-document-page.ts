@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { WithdrawalDocument } from '../../shared/models/request';
 import { apiError } from '../../shared/utils/api-error';
+import { receiptMethod } from './request-receipt';
 import { RequestService } from './request.service';
 
 /**
@@ -24,6 +25,7 @@ export class WithdrawalDocumentPage implements OnInit {
   readonly id = input.required<string>();
   protected readonly doc = signal<WithdrawalDocument | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly receiptMethod = receiptMethod;
   protected readonly isWithdrawal = computed(() => {
     const t = this.doc()?.transaction;
     return !!t && t.type === 'OUT' && !t.reversalOf;

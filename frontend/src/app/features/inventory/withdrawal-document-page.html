@@ -76,15 +76,16 @@
         <p><strong>หมายเหตุ:</strong> {{ t.note }}</p>
       }
 
-      <div class="signatures">
+      <div class="signatures" [class.three]="r?.signedByProxy">
         <div class="sign">
           <div class="sign-box">
             @if (r?.requesterSignature; as src) {
-              <img [src]="src" alt="ลายเซ็นผู้เบิก" />
+              <img [src]="src" [alt]="r?.signedByProxy ? 'ลายเซ็นผู้เบิกแทน' : 'ลายเซ็นผู้เบิก'" />
             }
           </div>
-          <div>( {{ t.requesterName }} )</div>
-          <div>ผู้เบิก</div>
+          <!-- D25: the name is always the person who really signed -->
+          <div>( {{ r?.signedByProxy ? r?.createdBy?.fullName : t.requesterName }} )</div>
+          <div>{{ r?.signedByProxy ? 'ผู้เบิกแทน ' + t.requesterName : 'ผู้เบิก' }}</div>
           <div class="muted">วันที่ {{ r ? (r.createdAt | date: 'd MMM y') : '........................' }}</div>
         </div>
         <div class="sign">
@@ -97,6 +98,23 @@
           <div>ผู้อนุมัติ / ผู้จ่าย</div>
           <div class="muted">วันที่ {{ r?.decidedAt ? (r!.decidedAt | date: 'd MMM y') : '........................' }}</div>
         </div>
+        @if (r?.signedByProxy) {
+          <div class="sign">
+            <div class="sign-box">
+              @if (r?.receiverSignature; as src) {
+                <img [src]="src" alt="ลายเซ็นผู้รับของ" />
+              } @else {
+                <span>{{ t.reversedBy ? 'ไม่มีการเซ็นรับ' : 'รอเซ็นรับ' }}</span>
+              }
+            </div>
+            <div>( {{ t.requesterName }} )</div>
+            <div>ผู้รับของ</div>
+            @if (r?.receivedAt; as at) {
+              <div class="muted">วันที่ {{ at | date: 'd MMM y HH:mm' }}</div>
+              <div class="muted">{{ receiptMethod(r!) }}</div>
+            }
+          </div>
+        }
       </div>
     </article>
   }

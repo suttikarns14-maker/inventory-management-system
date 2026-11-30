@@ -166,13 +166,29 @@
     </mat-form-field>
 
     <section class="signature">
-      <h3>ลายเซ็นผู้เบิก</h3>
-      @if (isStaff) {
+      @let proxy = form.controls.signedByProxy;
+      @let signatureLabel = proxy.value ? 'ลายเซ็นผู้เบิกแทน' : 'ลายเซ็นผู้เบิก';
+      @if (onBehalf()) {
+        <mat-radio-group class="who-signs" formControlName="signedByProxy" aria-label="ใครเป็นผู้เซ็น">
+          <mat-radio-button [value]="false">ผู้เบิกเซ็นเอง</mat-radio-button>
+          <mat-radio-button [value]="true">เซ็นแทน (เบิกให้ก่อน)</mat-radio-button>
+        </mat-radio-group>
+        <!-- Always shown: the send button is disabled until the choice is made. -->
+        @if (proxy.invalid) {
+          <p class="text-danger">{{ proxy.getError('server') ?? 'กรุณาเลือกว่าใครเป็นผู้เซ็น' }}</p>
+        }
+      }
+      <h3>{{ signatureLabel }}</h3>
+      @if (proxy.value) {
+        <p class="muted">เซ็นชื่อของคุณเอง หลังอนุมัติแล้วให้ผู้เบิกมาเซ็นรับที่หน้าคำขอเบิก</p>
+      } @else if (isStaff && form.controls.requester.value && !onBehalf()) {
+        <p class="muted">เซ็นชื่อของคุณ คำขอจะรอผู้อนุมัติคนอื่นที่ไม่ใช่ผู้ส่งคำขอ</p>
+      } @else if (isStaff) {
         <p class="muted">ให้ผู้เบิกเซ็นบนจอนี้ คำขอจะรอผู้อนุมัติคนอื่นที่ไม่ใช่ผู้ส่งคำขอ</p>
       } @else {
         <p class="muted">คำขอจะรอเจ้าหน้าที่อนุมัติก่อน จึงจะรับของได้</p>
       }
-      <app-signature-pad formControlName="signature" label="ลายเซ็นผู้เบิก" />
+      <app-signature-pad formControlName="signature" [label]="signatureLabel" />
       @if (form.controls.signature.touched && form.controls.signature.invalid) {
         <p class="text-danger">{{ form.controls.signature.getError('server') ?? 'กรุณาเซ็นชื่อก่อนส่งคำขอ' }}</p>
       }
