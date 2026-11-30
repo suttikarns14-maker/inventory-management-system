@@ -129,5 +129,5 @@ Backend (รันใน `backend/`, ต้องเปิด Docker Desktop):
 - `npm run db:up`: เปิด PostgreSQL · `npm run dev`: API ที่ http://localhost:3000/api/v1
 - `npm test`: Vitest + Supertest กับ DB แยก `inventory_test` (ห้ามชี้ test ไปที่ DB จริง)
 - `npm run typecheck`, `npm run db:migrate`, `npm run db:seed`, `npm run db:studio`
-- วันเวลาทุกคอลัมน์เป็น `timestamptz` (container ตั้ง timezone เป็นเวลาไทย) ถ้าเพิ่มคอลัมน์ DateTime ใหม่ต้องใส่ `@db.Timestamptz(3)`
+- วันเวลาทุกคอลัมน์เป็น `timestamptz` (container ตั้ง timezone เป็นเวลาไทย · **บั๊ก D28:** Prisma เก็บเวลาช้ากว่าจริง 7 ชม. แต่อ่านกลับถูก SQL ที่แบ่งวัน/เดือน/ปีเองจึงผิดได้ ห้ามเปลี่ยน timezone ของ DB หรือการเชื่อมต่อโดยไม่ปรับข้อมูลเดิม ดู `docs/status.md`) ถ้าเพิ่มคอลัมน์ DateTime ใหม่ต้องใส่ `@db.Timestamptz(3)`
 - `prisma migrate reset` ต้องได้รับอนุญาตจากผู้ใช้ก่อนเสมอ
