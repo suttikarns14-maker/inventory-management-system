@@ -147,7 +147,7 @@
 - [x] FE: หน้า + เมนู, ฟอร์มบน/ตารางล่าง, dialog แก้ไข/ประวัติ, `ReasonDialog` มี `optional`
 - [x] Test: BE 135, FE 32, browser 23 ข้อบน DB ทดสอบ (รวมจอ 390px)
 
-### Part 12: เซ็นแทน + เซ็นรับของ (D25) 🔄 (branch `feat/proxy-signature` ยังไม่ merge)
+### Part 12: เซ็นแทน + เซ็นรับของ (D25) ✅ (merge เข้า `develop` แล้ว 2026-11-30)
 - [x] DB: 4 คอลัมน์ใน `withdrawal_requests` (migration `20261130120000_request_receipt` รันกับ DB จริงแล้ว 2026-11-30 สำรองก่อนที่ `backend/backups/before-request-receipt-20261130-220552.sql` · ข้อมูลก่อน/หลังตรงกัน)
 - [x] API: `signedByProxy`, `POST /inventory/requests/:id/receive`, filter `awaitingReceipt`, ข้อมูลผู้เซ็นในใบเบิก · ลบ/กู้คืนวัสดุเก็บข้อมูลเซ็นรับครบ
 - [x] FE: ตัวเลือกการเซ็นในตะกร้า, ชื่อคนเซ็นแทนในหน้าอนุมัติ, ป้าย/ตัวกรอง/ปุ่มเซ็นรับ, หน้าเซ็นรับ, ใบเบิก 3 ช่อง
