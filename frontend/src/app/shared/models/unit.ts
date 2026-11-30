@@ -14,7 +14,15 @@ export interface MaterialUnit {
   isTempSerial: boolean;
   status: UnitStatus;
   createdAt: string;
-  material: { id: string; code: string; name: string; brand: string | null; model: string | null };
+  material: {
+    id: string;
+    code: string;
+    name: string;
+    brand: string | null;
+    model: string | null;
+    /** D20: null when the material has no photo. */
+    imageUpdatedAt: string | null;
+  };
   storageLocation: { id: string; name: string } | null;
   lastMovement: {
     id: string;
