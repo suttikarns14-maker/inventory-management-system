@@ -6,6 +6,7 @@ export type ErrorCode =
   | 'UNAUTHORIZED'
   | 'USER_INACTIVE'
   | 'FORBIDDEN'
+  | 'SESSION_CHANGED'
   | 'NOT_FOUND'
   | 'DUPLICATE_CODE'
   | 'ALREADY_REVERSED'

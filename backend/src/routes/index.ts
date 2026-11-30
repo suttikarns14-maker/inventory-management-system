@@ -13,7 +13,7 @@ import {
   unit,
   user,
 } from '../controllers/index.js';
-import { requireAuth, requireRole } from '../middlewares/auth.middleware.js';
+import { requireAuth, requireRole, requireSameSession } from '../middlewares/auth.middleware.js';
 import { loginLimiter } from '../middlewares/rate-limit.middleware.js';
 
 /** All routes of spec §4.3, mounted at /api/v1. Roles follow spec §1. */
@@ -28,6 +28,8 @@ export function apiRouter(): Router {
   r.use(requireAuth);
   r.post('/auth/logout', auth.logout);
   r.get('/auth/me', auth.me);
+  // D27: every route that writes must stay below this line (test/session-guard.test.ts checks).
+  r.use(requireSameSession);
 
   r.get('/users/options', staff, user.options);
   r.get('/users', admin, user.list);
