@@ -9,6 +9,7 @@ import { RouterLink } from '@angular/router';
 import { ReasonDialog, ReasonDialogData } from '../../shared/components/reason-dialog';
 import { MaterialUnit, UNIT_STATUS_LABELS } from '../../shared/models/unit';
 import { Notify } from '../../shared/services/notify';
+import { materialImageUrl } from '../materials/material.service';
 import { UnitService } from './unit.service';
 
 /** Serial numbers with where each one is; ADMIN can correct a serial (spec v2.2 §3). */
@@ -65,8 +66,19 @@ import { UnitService } from './unit.service';
               </td>
               @if (showMaterial()) {
                 <td>
-                  <a class="name-link" [routerLink]="['/materials', u.material.id]">{{ u.material.name }}</a>
-                  <div class="muted">{{ u.material.code }}</div>
+                  <div class="material">
+                    <div class="thumb">
+                      @if (imageUrl(u.material); as src) {
+                        <img [src]="src" alt="" loading="lazy" />
+                      } @else {
+                        <mat-icon>image_not_supported</mat-icon>
+                      }
+                    </div>
+                    <div>
+                      <a class="name-link" [routerLink]="['/materials', u.material.id]">{{ u.material.name }}</a>
+                      <div class="muted">{{ u.material.code }}</div>
+                    </div>
+                  </div>
                 </td>
               }
               <td>
@@ -118,6 +130,7 @@ import { UnitService } from './unit.service';
       th {
         font: var(--mat-sys-label-large);
         color: var(--mat-sys-on-surface-variant);
+        white-space: nowrap;
       }
     }
     .serial {
@@ -126,6 +139,30 @@ import { UnitService } from './unit.service';
     }
     .nowrap {
       white-space: nowrap;
+    }
+    .material {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 220px;
+    }
+    .thumb {
+      flex: none;
+      width: 64px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--mat-sys-outline);
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -149,6 +186,7 @@ export class UnitTable {
   private unitService = inject(UnitService);
   private notify = inject(Notify);
 
+  protected readonly imageUrl = materialImageUrl;
   protected readonly statusLabels = UNIT_STATUS_LABELS;
   protected readonly statusClass = {
     IN_STOCK: 'badge badge-ok',

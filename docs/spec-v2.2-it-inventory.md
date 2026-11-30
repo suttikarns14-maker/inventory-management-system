@@ -170,7 +170,7 @@ model StockTransaction {
 |---|---|---|---|
 | GET | `/lookups` | ทุก role | `{ departments, buildings, floors, storageLocations }` ส่งรายการทั้งหมดในครั้งเดียว ใช้ทำ dropdown |
 | GET | `/materials/:id/units` | ทุก role | `status`, `search` (S/N), แบ่งหน้า ใช้ตอนเลือก S/N ที่จะเบิก |
-| GET | `/units` | ADMIN, STAFF | ค้นหา S/N ทั้งระบบ, `tempOnly=true` ดูเฉพาะ S/N ชั่วคราว ผลลัพธ์บอกวัสดุ, สถานะ, รายการเบิกล่าสุด (ผู้เบิก/หน่วยงาน) |
+| GET | `/units` | ADMIN, STAFF | ค้นหา S/N ทั้งระบบ, `tempOnly=true` ดูเฉพาะ S/N ชั่วคราว ผลลัพธ์บอกวัสดุ (มี `material.imageUpdatedAt` ใช้แสดงรูปย่อ), สถานะ, รายการเบิกล่าสุด (ผู้เบิก/หน่วยงาน) |
 | PUT | `/units/:id` | ADMIN | แก้ `serialNumber` แล้วตั้ง `isTempSerial = false` อัตโนมัติ |
 | POST | `/import/preview` | ADMIN | อัปโหลด .xlsx ได้ผลตรวจและข้อเสนอ (ดู §5) ยังไม่บันทึกอะไร |
 | POST | `/import/commit` | ADMIN | บันทึกตามผลตรวจ + การตัดสินใจของ Admin ทำใน DB transaction เดียว |

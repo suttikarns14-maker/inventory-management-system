@@ -89,15 +89,15 @@ model PurchaseProposalDecision {     // append-only ห้ามแก้/ลบ
 | POST | `/purchase-proposals` | staff | สร้าง (มีรูปในตัว) → 201 |
 | PUT | `/purchase-proposals/:id` | staff | แก้ได้เฉพาะ `PENDING` · `image` ไม่ส่ง = ใช้รูปเดิม · ไม่ใช่ PENDING → 409 `PROPOSAL_DECIDED` |
 | DELETE | `/purchase-proposals/:id` | staff | ลบได้เฉพาะ `PENDING` (ยังไม่เคยถูกตัดสิน) ลบจริงพร้อมรูป · ไม่ใช่ PENDING → 409 `PROPOSAL_DECIDED` |
-| POST | `/purchase-proposals/:id/decision` | **admin** | body `{ status: 'APPROVED'|'REJECTED', reason? }` |
+| POST | `/purchase-proposals/:id/decision` | **admin** | body `{ status: 'APPROVED'|'REJECTED', reason?, updatedAt }` (updatedAt ที่ ADMIN เห็น, 2026-11-30) |
 
 **body ของ POST/PUT** (Zod ใน `dtos/index.ts`): `fiscalYear` (int 2500–2700), `proposerName` (≤200), `name` (≤200), `brand`/`model` (≤100, ไม่บังคับ), `estimatedUnitPrice` (≥0, ≤99,999,999.99, ไม่บังคับ), `shopUrl` (URL ขึ้นต้น `http://` หรือ `https://` เท่านั้น, ≤1000), `image` (`data:image/jpeg;base64,...`)
-- ตรวจรูปที่ server: ถอด base64 แล้วต้องขึ้นต้นด้วย JPEG magic (`FF D8 FF`) ไม่งั้น 400 `INVALID_IMAGE` · body เพดาน 512 KB (เพิ่ม `express.json({ limit: '512kb' })` ให้ path นี้ใน `app.ts` แบบ `/inventory/requests`)
+- ตรวจรูปที่ server: ถอด base64 แล้วต้องขึ้นต้นด้วย JPEG magic (`FF D8 FF`) ไม่งั้น 400 `VALIDATION_ERROR` ที่ field `image` (แก้ 2026-11-30: โค้ดตรวจใน Zod ไม่ได้ใช้ `INVALID_IMAGE`) · body เพดาน 512 KB (เพิ่ม `express.json({ limit: '512kb' })` ให้ path นี้ใน `app.ts` แบบ `/inventory/requests`)
 
 **กติกาการตัดสิน** (`decide` ใน service, `$transaction` เดียว):
 - `reason` **บังคับ** เมื่อ `REJECTED` หรือเมื่อรายการเคยถูกตัดสินแล้ว (เปลี่ยนผล) · อนุมัติครั้งแรกไม่บังคับ → ขาดเหตุผล 400 `VALIDATION_ERROR` ที่ field `reason`
 - ตัดสินเป็นสถานะเดิมซ้ำ → 409 `PROPOSAL_SAME_STATUS`
-- เปลี่ยนสถานะแบบมีเงื่อนไข `updateMany where { id, status: <สถานะที่อ่านมา> }` แล้วเช็ก `count` (กันสอง ADMIN กดพร้อมกัน → 409 `PROPOSAL_CHANGED`) แล้วเพิ่มแถว `purchase_proposal_decisions`
+- เปลี่ยนสถานะแบบมีเงื่อนไข `updateMany where { id, status: <สถานะที่อ่านมา> }` แล้วเช็ก `count` (กันสอง ADMIN กดพร้อมกัน → 409 `PROPOSAL_CHANGED`) · 2026-11-30: where มี `updatedAt` ที่ ADMIN เห็นด้วย ถ้ามีคนแก้ระหว่างนั้นก็ 409 เช่นกัน (ไม่อนุมัติข้อมูลที่ไม่ได้เห็น) แล้วเพิ่มแถว `purchase_proposal_decisions`
 - ไม่กลับไปเป็น PENDING ได้
 
 ## 6. หน้าเว็บ (`/purchase-proposals`, `roles: ['ADMIN','STAFF']`)

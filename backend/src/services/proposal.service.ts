@@ -126,8 +126,11 @@ export async function decideProposal(user: SessionUser, id: string, input: Decid
     if (!input.reason && (input.status === 'REJECTED' || p._count.decisions > 0)) {
       throw new AppError(400, 'VALIDATION_ERROR', 'ข้อมูลไม่ถูกต้อง', [{ field: 'reason', message: 'กรุณากรอกเหตุผล' }]);
     }
-    const { count } = await tx.purchaseProposal.updateMany({ where: { id, status: p.status }, data: { status: input.status } });
-    if (count === 0) throw new AppError(409, 'PROPOSAL_CHANGED', 'รายการนี้เพิ่งถูกเปลี่ยน กรุณาโหลดใหม่');
+    const { count } = await tx.purchaseProposal.updateMany({
+      where: { id, status: p.status, updatedAt: new Date(input.updatedAt) },
+      data: { status: input.status },
+    });
+    if (count === 0) throw new AppError(409, 'PROPOSAL_CHANGED', 'รายการนี้เพิ่งถูกแก้ไขหรือพิจารณา กรุณาตรวจข้อมูลอีกครั้ง');
     await tx.purchaseProposalDecision.create({
       data: { proposalId: id, status: input.status, reason: input.reason, decidedById: user.id },
     });

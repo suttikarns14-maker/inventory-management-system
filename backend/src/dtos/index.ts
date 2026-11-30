@@ -357,7 +357,7 @@ export const daysSchema = z.object({
 /** The browser shrinks the photo to an 800x800 JPEG and sends it as a data URL with the form. */
 const jpegDataUrl = z
   .string({ error: 'กรุณาเลือกรูป' })
-  .max(700_000, 'รูปมีขนาดใหญ่เกินไป')
+  .max(500_000, 'รูปมีขนาดใหญ่เกินไป') // under the 512 KB body limit in app.ts, so this message can show
   .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/, 'ไฟล์ต้องเป็นรูป JPG')
   .transform((s) => new Uint8Array(Buffer.from(s.slice(23), 'base64')))
   .refine((b) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff, 'ไฟล์ต้องเป็นรูป JPG');
@@ -368,7 +368,7 @@ const proposalFields = {
   name: text('ชื่อวัสดุ', 200),
   brand: optionalText('ยี่ห้อ', 100),
   model: optionalText('รุ่น', 100),
-  estimatedUnitPrice: z.number().nonnegative('ราคาต้องไม่ติดลบ').max(99_999_999.99).nullish().transform((v) => v ?? null),
+  estimatedUnitPrice: z.number().nonnegative('ราคาต้องไม่ติดลบ').max(99_999_999.99).multipleOf(0.01, 'ราคาใส่ทศนิยมได้ไม่เกิน 2 ตำแหน่ง').nullish().transform((v) => v ?? null),
   // http(s) only, so a stored link can never run script when clicked.
   shopUrl: z
     .url({ protocol: /^https?$/, error: 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://' })
@@ -389,5 +389,7 @@ export type ListProposalsQuery = z.infer<typeof listProposalsSchema>;
 export const decideProposalSchema = z.object({
   status: z.enum(['APPROVED', 'REJECTED'], { error: 'ผลการพิจารณาไม่ถูกต้อง' }),
   reason: optionalText('เหตุผล', 400),
+  /** The row's updatedAt as the ADMIN saw it, so an edit made meanwhile is not approved unseen. */
+  updatedAt: z.iso.datetime({ offset: true, error: 'ข้อมูลไม่ถูกต้อง' }),
 });
 export type DecideProposalInput = z.infer<typeof decideProposalSchema>;
