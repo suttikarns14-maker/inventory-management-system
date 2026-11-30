@@ -46,13 +46,15 @@ const SANDBOX = typeof IMS_SANDBOX !== 'undefined' && IMS_SANDBOX;
 })
 export class App {
   protected readonly sandbox = SANDBOX;
-  protected readonly sessionChanged = inject(AuthService).sessionChanged;
+  private readonly auth = inject(AuthService);
+  protected readonly sessionChanged = this.auth.sessionChanged;
 
   constructor() {
     const dialog = inject(MatDialog);
-    // D27: dialogs live outside the router outlet, so removing the page does not close them.
+    // D27: dialogs live outside the router outlet, so neither the warning nor going to /login after
+    // a 401 closes them. Left open, the next person to log in could save the last one's work.
     effect(() => {
-      if (this.sessionChanged()) dialog.closeAll();
+      if (this.sessionChanged() || !this.auth.user()) dialog.closeAll();
     });
   }
 }

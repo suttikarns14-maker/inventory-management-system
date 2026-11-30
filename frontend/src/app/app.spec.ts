@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { AuthService } from './core/auth/auth.service';
+import { User } from './shared/models/user';
 
 @Component({ template: 'หน้าเดิม <button type="button">บันทึก</button>' })
 class OldPage {}
@@ -39,6 +40,21 @@ describe('App when the account changes (D27)', () => {
     const { el } = await setup();
     expect(el.textContent).toContain('หน้าเดิม');
     expect(el.querySelector('app-session-changed')).toBeNull();
+  });
+
+  // Otherwise the next person to log in on this tab finds the last one's dialog, data included.
+  it('closes open dialogs when the session is lost', async () => {
+    const { fixture, auth } = await setup();
+    auth.user.set({ id: 'u1', role: 'STAFF' } as User);
+    await fixture.whenStable();
+    const dialog = TestBed.inject(MatDialog);
+    dialog.open(OldDialog);
+    await fixture.whenStable();
+    expect(dialog.openDialogs).toHaveLength(1);
+
+    auth.user.set(null); // what the interceptor does on a 401
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(dialog.openDialogs).toHaveLength(0));
   });
 
   it('replaces the page and closes open dialogs when it changes', async () => {

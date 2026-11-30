@@ -18,7 +18,17 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const sent = user && req.url.startsWith(`${API}/`) ? req.clone({ setHeaders: { 'X-Session-User': sessionKey(user) } }) : req;
   return next(sent).pipe(
     catchError((err: unknown) => {
-      if (apiError(err)?.code === 'SESSION_CHANGED') auth.sessionChanged.set(true);
+      const stop = (e: unknown) => {
+        if (apiError(e)?.code === 'SESSION_CHANGED') auth.sessionChanged.set(true);
+      };
+      stop(err);
+      // A file download (responseType 'blob') gets its JSON error as a blob too.
+      if (err instanceof HttpErrorResponse && err.status === 409 && err.error instanceof Blob) {
+        err.error
+          .text()
+          .then((text) => stop(new HttpErrorResponse({ status: err.status, error: JSON.parse(text) })))
+          .catch(() => undefined); // not JSON, so not one of our errors
+      }
       const isAuthCall = req.url.endsWith('/auth/me') || req.url.endsWith('/auth/login');
       if (err instanceof HttpErrorResponse && err.status === 401 && !isAuthCall) {
         auth.user.set(null);

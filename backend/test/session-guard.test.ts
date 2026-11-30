@@ -1,6 +1,9 @@
+import express from 'express';
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/lib/prisma.js';
+import { requireAuth, requireSameSession } from '../src/middlewares/auth.middleware.js';
+import { errorHandler } from '../src/middlewares/error.middleware.js';
 import { apiRouter } from '../src/routes/index.js';
 import { app, depts, loginAs, PASSWORD, seedBasics, SIG, stockOf } from './helpers.js';
 
@@ -30,7 +33,7 @@ const refused = (res: { status: number; body: { error?: { code: string } } }, wh
 /** Too big for the socket buffers: replying before reading it all resets the connection. */
 const BIG = Buffer.alloc(10_000_000, 0xff);
 
-type Layer = { route?: { path: string; methods: Record<string, boolean> } };
+type Layer = { route?: { path: string; methods: Record<string, boolean> }; handle: { stack?: unknown } };
 
 describe('session guard (D27)', () => {
   it('refuses reads and writes for another account or role', async () => {
@@ -64,6 +67,15 @@ describe('session guard (D27)', () => {
       const url = API + path.replace(/:\w+/g, 'x');
       refused(await agent[method as 'post' | 'put' | 'patch' | 'delete'](url), what);
     }
+  });
+
+  // The walk above cannot see inside these, so a new one must be added here on purpose.
+  it('has no sub-router or extra handler that could skip the guard', () => {
+    const api = (apiRouter() as unknown as { stack: Layer[] }).stack;
+    expect(api.filter((l) => !l.route).map((l) => l.handle)).toEqual([requireAuth, requireSameSession]);
+    const top = (app as unknown as { router: { stack: Layer[] } }).router.stack;
+    expect(top.filter((l) => l.handle.stack && !l.route)).toHaveLength(1); // only /api/v1
+    expect(top.flatMap((l) => (l.route ? Object.keys(l.route.methods) : []))).toEqual(['get']); // only /api/health
   });
 
   it('saves nothing when the account differs', async () => {
@@ -143,5 +155,19 @@ describe('session guard (D27)', () => {
       .set('Content-Type', 'image/jpeg')
       .send(BIG);
     expect(res.status).toBe(401);
+  });
+});
+
+describe('error replies', () => {
+  it('an error after the reply has started closes the connection instead of crashing the API', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const late = express();
+    late.get('/', (_req, res) => {
+      res.write('half');
+      throw new Error('late');
+    });
+    late.use(errorHandler);
+    await expect(request(late).get('/').timeout(2000)).rejects.toMatchObject({ code: 'ECONNRESET' });
+    log.mockRestore();
   });
 });

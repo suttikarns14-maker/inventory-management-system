@@ -4,14 +4,19 @@ import { Prisma } from '../generated/prisma/client.js';
 import { AppError, type FieldError } from '../utils/app-error.js';
 
 /** Turns every error into the spec §4.2 envelope. Stack traces never leave the server. */
-export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
+export function errorHandler(err: unknown, req: Request, res: Response, next: NextFunction): void {
   const e = toAppError(err);
   if (e.status >= 500) console.error(err);
-  const send = () =>
+  // Too late for an error reply: Express closes the connection.
+  if (res.headersSent) return next(err);
+  const send = () => {
+    // Runs outside Express when deferred, so a second reply would crash the process.
+    if (res.headersSent) return;
     res.status(e.status).json({
       success: false,
       error: { code: e.code, message: e.message, ...(e.details ? { details: e.details } : {}) },
     });
+  };
   // Read and discard the rest of an upload first. Replying early on a "Connection: close" request
   // (the dev proxy sends those) resets the connection, and the page never sees the error.
   if (req.readableEnded || req.destroyed) {

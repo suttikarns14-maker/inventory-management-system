@@ -79,6 +79,24 @@ describe('stale tabs (D27)', () => {
     expect(auth.sessionChanged()).toBe(true);
   });
 
+  // Excel templates are downloaded as blobs, so their error bodies are blobs too.
+  it('SESSION_CHANGED on a file download also stops the tab; other conflicts do not', async () => {
+    const { auth, http, ctrl } = setup();
+    const fail = (code: string) => {
+      const failed = new Promise<unknown>((done) =>
+        http.get('/api/v1/file', { responseType: 'blob' }).subscribe({ error: done }),
+      );
+      const body = JSON.stringify({ success: false, error: { code, message: 'x' } });
+      ctrl.expectOne('/api/v1/file').flush(new Blob([body]), { status: 409, statusText: 'x' });
+      return failed;
+    };
+    await fail('IN_USE');
+    await new Promise((r) => setTimeout(r, 50)); // long enough for a blob to be read
+    expect(auth.sessionChanged()).toBe(false);
+    expect(await fail('SESSION_CHANGED')).toMatchObject({ status: 409 });
+    await vi.waitFor(() => expect(auth.sessionChanged()).toBe(true));
+  });
+
   it('tells other tabs about login and logout, with no personal data', () => {
     const { auth, channel, ctrl } = setup(null);
     expect(channel.name).toBe('ims-session');

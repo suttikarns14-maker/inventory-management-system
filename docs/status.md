@@ -155,9 +155,10 @@
 - เอกสารออกแบบ `docs/superpowers/specs/2026-11-30-proxy-signature-design.md` · แผน `docs/superpowers/plans/2026-11-30-proxy-signature.md`
 
 ### Part 13: กันบันทึกผิดบัญชี (D27) 🔄 (branch `feat/session-guard` ยังไม่ merge)
-- [x] BE: `requireSameSession` ก่อนทุก route ที่บันทึกข้อมูล · error middleware อ่าน body ที่เหลือก่อนตอบ (เดิมการอัปโหลดไฟล์ใหญ่ที่ถูกปฏิเสธอาจได้ connection reset แทน error)
+- [x] BE: `requireSameSession` ก่อนทุก route ที่บันทึกข้อมูล ยกเว้น login/logout · error middleware อ่าน body ที่เหลือก่อนตอบ (เดิมการอัปโหลดไฟล์ใหญ่ที่ถูกปฏิเสธอาจได้ connection reset แทน error)
 - [x] FE: ส่งบัญชีของแท็บในทุกการเรียก API ผ่าน `HttpClient`, แท็บแจ้งกันด้วย `BroadcastChannel`, หน้าจอเตือนแทนหน้าเดิมและปิดหน้าต่างที่ค้าง
-- [x] Test: BE 163, FE 50, browser 10 ข้อ (42 จุดตรวจ) บน DB ทดสอบ (หลายแท็บจริง, แท็บที่ไม่ได้รับสัญญาณ, คีย์บอร์ด, จอ 390px) · ไม่มี migration
+- [x] Review: แก้หน้าต่างที่ค้างหลัง session หมดอายุ (ยืนยันใน Chrome ว่าบัญชีถัดไปกดบันทึกได้), 409 จากการดาวน์โหลดไฟล์ไม่บังจอ, error หลังเริ่มตอบแล้วอาจทำให้ API หยุดทำงาน และ test ไม่ครอบคลุม router ย่อย
+- [x] Test: BE 165, FE 52, browser 10 ข้อ (42 จุดตรวจ) บน DB ทดสอบ (หลายแท็บจริง, แท็บที่ไม่ได้รับสัญญาณ, คีย์บอร์ด, จอ 390px) · ไม่มี migration
 - เอกสารออกแบบ `docs/superpowers/specs/2026-11-30-session-guard-design.md` · แผน `docs/superpowers/plans/2026-11-30-session-guard.md`
 
 ### Part 10: ที่เก็บรายชิ้น + ย้าย + ประวัติการย้าย (D23 ส่วน 2) ✅ (branch `feat/sku-unit-locations` ยังไม่ merge)

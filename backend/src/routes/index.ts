@@ -28,7 +28,8 @@ export function apiRouter(): Router {
   r.use(requireAuth);
   r.post('/auth/logout', auth.logout);
   r.get('/auth/me', auth.me);
-  // D27: every route that writes must stay below this line (test/session-guard.test.ts checks).
+  // D27: every route that writes, and every sub-router, must stay below this line
+  // (test/session-guard.test.ts checks, and a sub-router must also be added to that test).
   r.use(requireSameSession);
 
   r.get('/users/options', staff, user.options);
