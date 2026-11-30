@@ -39,6 +39,11 @@ export interface WithdrawalRequest {
   decidedBy: Person | null;
   decidedAt: string | null;
   rejectReason: string | null;
+  /** D25: createdBy signed for the requester, who signs for the goods after approval. */
+  signedByProxy: boolean;
+  receivedAt: string | null;
+  /** The account logged in when the requester signed: their own, or a STAFF/ADMIN device. */
+  receivedBy: Person | null;
   /** reversedBy is set when the withdrawal was cancelled after approval. */
   transaction: (TransactionRef & { reversedBy: TransactionRef | null }) | null;
   items: WithdrawalRequestItem[];
@@ -55,6 +60,8 @@ export interface CreateRequestInput {
   note?: string;
   /** PNG data URL */
   signature: string;
+  /** D25: required when withdrawing for someone else; true = the sender signed. */
+  signedByProxy?: boolean;
   items: { materialId: string; quantity: number }[];
 }
 
@@ -67,6 +74,8 @@ export interface RequestQuery {
   status?: RequestStatus;
   /** Only requests the viewer may decide (not created by them nor in their name). */
   decidable?: boolean;
+  /** D25: only issued proxy withdrawals the requester has not signed for. */
+  awaitingReceipt?: boolean;
   page?: number;
   limit?: number;
 }
@@ -77,10 +86,17 @@ export interface WithdrawalDocument {
   request: {
     requestNo: string;
     createdAt: string;
+    createdBy: Person;
+    requester: Person | null;
     requesterName: string;
+    /** Signed by createdBy when signedByProxy (D25). */
     requesterSignature: string;
+    signedByProxy: boolean;
     decidedBy: Person | null;
     decidedAt: string | null;
     approverSignature: string | null;
+    receiverSignature: string | null;
+    receivedAt: string | null;
+    receivedBy: Person | null;
   } | null;
 }

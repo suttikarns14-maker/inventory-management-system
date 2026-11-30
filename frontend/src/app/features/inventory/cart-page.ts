@@ -7,6 +7,7 @@ import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
@@ -58,6 +59,7 @@ const picked = (c: AbstractControl): ValidationErrors | null =>
     MatInputModule,
     MatButtonModule,
     MatIconModule,
+    MatRadioModule,
     SignaturePad,
   ],
   templateUrl: './cart-page.html',
@@ -102,10 +104,19 @@ export class CartPage implements OnInit {
     buildingId: new FormControl<string | LookupItem | null>(''),
     floor: new FormControl('', { nonNullable: true }),
     purpose: new FormControl('', { nonNullable: true, validators: Validators.maxLength(200) }),
+    /** D25: true = the sender signs for the requester; asked only when they differ. */
+    signedByProxy: new FormControl<boolean | null>(null),
     signature: new FormControl('', { nonNullable: true, validators: Validators.required }),
     items: new FormArray<Line>([]),
   });
   protected readonly items = this.form.controls.items;
+
+  private isSomeoneElse(requester: string | UserOption): boolean {
+    return this.isStaff && (typeof requester === 'string' ? !!requester.trim() : requester.id !== this.me()?.id);
+  }
+  protected readonly onBehalf = toSignal(this.form.controls.requester.valueChanges.pipe(map((v) => this.isSomeoneElse(v))), {
+    initialValue: false,
+  });
 
   // Autocomplete filters for the header.
   private readonly requesterText = toSignal(
@@ -139,6 +150,16 @@ export class CartPage implements OnInit {
     this.form.patchValue({
       buildingId: this.buildings().find((b) => b.id === d.buildingId) ?? '',
       floor: d.floor ?? '',
+    });
+  }
+
+  constructor() {
+    // D25: a signature must never end up under another person's name, so start over when either changes.
+    const { requester, signedByProxy, signature } = this.form.controls;
+    signedByProxy.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => signature.reset());
+    requester.valueChanges.pipe(takeUntilDestroyed()).subscribe((v) => {
+      signedByProxy.setValidators(this.isSomeoneElse(v) ? Validators.required : null);
+      signedByProxy.reset(); // re-validates and clears the signature
     });
   }
 
@@ -196,6 +217,7 @@ export class CartPage implements OnInit {
         floor: v.floor || null,
         purpose: v.purpose.trim() || null,
         signature: v.signature,
+        ...(this.onBehalf() && { signedByProxy: v.signedByProxy! }),
         items: v.items.map((l) => ({ materialId: l.material.id, quantity: l.quantity! })),
       })
       .subscribe({
