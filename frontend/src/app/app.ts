@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { RouterOutlet } from '@angular/router';
+import { AuthService } from './core/auth/auth.service';
+import { SessionChanged } from './core/auth/session-changed';
 
 /** Set by `ng serve --configuration sandbox` (angular.json define). */
 declare const IMS_SANDBOX: boolean | undefined;
@@ -7,9 +10,13 @@ const SANDBOX = typeof IMS_SANDBOX !== 'undefined' && IMS_SANDBOX;
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, SessionChanged],
   template: `
-    <router-outlet />
+    @if (sessionChanged()) {
+      <app-session-changed />
+    } @else {
+      <router-outlet />
+    }
     @if (sandbox) {
       <div class="sandbox-frame" role="note">
         <span>โหมดทดลอง · ไม่กระทบระบบจริง</span>
@@ -39,4 +46,13 @@ const SANDBOX = typeof IMS_SANDBOX !== 'undefined' && IMS_SANDBOX;
 })
 export class App {
   protected readonly sandbox = SANDBOX;
+  protected readonly sessionChanged = inject(AuthService).sessionChanged;
+
+  constructor() {
+    const dialog = inject(MatDialog);
+    // D27: dialogs live outside the router outlet, so removing the page does not close them.
+    effect(() => {
+      if (this.sessionChanged()) dialog.closeAll();
+    });
+  }
 }
