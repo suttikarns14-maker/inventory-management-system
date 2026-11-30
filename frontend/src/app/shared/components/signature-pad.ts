@@ -111,6 +111,7 @@ export class SignaturePad implements ControlValueAccessor {
   }
 
   private erase(): void {
+    this.drawing = false; // the rest of a stroke in progress must not become the new signature
     const c = this.canvas().nativeElement;
     this.context()?.clearRect(0, 0, c.width, c.height);
   }
