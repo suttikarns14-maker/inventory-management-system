@@ -382,9 +382,16 @@ const proposalFields = {
     .max(1000, 'ลิงก์ยาวเกิน 1000 ตัวอักษร'),
 };
 export const proposalSchema = z.object({ ...proposalFields, image: jpegDataUrl });
+/** The row's updatedAt as the user saw it, so a change made meanwhile is never overwritten or approved unseen. */
+const seenUpdatedAt = z.iso.datetime({ offset: true, error: 'ข้อมูลไม่ถูกต้อง' });
 /** Editing: no image = keep the current one. */
-export const updateProposalSchema = z.object({ ...proposalFields, image: jpegDataUrl.optional() });
-export type ProposalInput = z.infer<typeof updateProposalSchema>;
+export const updateProposalSchema = z.object({
+  ...proposalFields,
+  image: jpegDataUrl.optional(),
+  updatedAt: seenUpdatedAt,
+});
+export type CreateProposalInput = z.infer<typeof proposalSchema>;
+export type UpdateProposalInput = z.infer<typeof updateProposalSchema>;
 
 export const listProposalsSchema = pageQuery.extend({
   fiscalYear: z.coerce.number().int().optional(),
@@ -393,10 +400,15 @@ export const listProposalsSchema = pageQuery.extend({
 });
 export type ListProposalsQuery = z.infer<typeof listProposalsSchema>;
 
+export const listProposalLogsSchema = pageQuery.extend({
+  proposalId: z.string().optional(),
+  action: z.enum(['UPDATED', 'DELETED', 'RESTORED']).optional(),
+});
+export type ListProposalLogsQuery = z.infer<typeof listProposalLogsSchema>;
+
 export const decideProposalSchema = z.object({
   status: z.enum(['APPROVED', 'REJECTED'], { error: 'ผลการพิจารณาไม่ถูกต้อง' }),
   reason: optionalText('เหตุผล', 400),
-  /** The row's updatedAt as the ADMIN saw it, so an edit made meanwhile is not approved unseen. */
-  updatedAt: z.iso.datetime({ offset: true, error: 'ข้อมูลไม่ถูกต้อง' }),
+  updatedAt: seenUpdatedAt,
 });
 export type DecideProposalInput = z.infer<typeof decideProposalSchema>;

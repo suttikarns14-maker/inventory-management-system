@@ -64,6 +64,7 @@ model User {
   unitMoves         UnitMove[]
   proposalsCreated  PurchaseProposal[]
   proposalDecisions PurchaseProposalDecision[]
+  proposalLogs      PurchaseProposalLog[]
 
   @@map("users")
 }
@@ -424,14 +425,41 @@ model PurchaseProposal {
   createdBy          User                       @relation(fields: [createdById], references: [id])
   createdAt          DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// D29: set = deleted (hidden, can be restored). Rows are never really deleted.
+  deletedAt          DateTime?                  @map("deleted_at") @db.Timestamptz(3)
   image              PurchaseProposalImage?
   decisions          PurchaseProposalDecision[]
+  logs               PurchaseProposalLog[]
 
   @@index([fiscalYear, status])
   @@map("purchase_proposals")
 }
 
 /// D24: the proposal's photo, a browser-shrunk 800x800 JPEG (kept apart so lists skip the bytes).
+enum ProposalAction {
+  UPDATED
+  DELETED
+  RESTORED
+}
+
+/// D29: who edited, deleted or restored a proposal. Append-only (a database trigger refuses changes).
+model PurchaseProposalLog {
+  id            String           @id @default(uuid())
+  proposalId    String           @map("proposal_id")
+  proposal      PurchaseProposal @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  action        ProposalAction
+  /// UPDATED only: [{ field, from, to }]; field "image" = the photo was replaced (see previousImage).
+  changes       Json?
+  previousImage Bytes?           @map("previous_image")
+  userId        String           @map("user_id")
+  user          User             @relation(fields: [userId], references: [id])
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([proposalId])
+  @@index([createdAt])
+  @@map("purchase_proposal_logs")
+}
+
 model PurchaseProposalImage {
   proposalId String           @id @map("proposal_id")
   proposal   PurchaseProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
