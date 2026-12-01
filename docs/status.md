@@ -162,7 +162,7 @@
 - [x] Test: BE 165, FE 52, browser 10 ข้อ (42 จุดตรวจ) บน DB ทดสอบ (หลายแท็บจริง, แท็บที่ไม่ได้รับสัญญาณ, คีย์บอร์ด, จอ 390px) · ไม่มี migration
 - เอกสารออกแบบ `docs/superpowers/specs/2026-11-30-session-guard-design.md` · แผน `docs/superpowers/plans/2026-11-30-session-guard.md`
 
-### Part 14: แก้เวลาใน DB (D28) ✅ (branch `fix/db-time-zone` ยังไม่ merge)
+### Part 14: แก้เวลาใน DB (D28) ✅ (merge เข้า `develop` แล้ว 2026-12-01)
 - [x] Migration `20261201120000_fix_stored_times` (คำสั่งเดียว มีด่านตรวจ timezone), การเชื่อมต่อ UTC ในแอปและ seed และตัวตรวจก่อนเปิด BE
 - [x] Review: ไม่มี Critical และไม่ต้องแก้ migration · แก้ error ที่ไม่บอกสาเหตุเมื่อ DB ปิดอยู่, เพิ่มชื่อ DB ในข้อความ และให้ตรวจชื่อ DB ก่อน deploy ทุกครั้ง
 - [x] ซ้อมบนสำเนา DB จริง: 10,283 ค่า (รวมข้อมูลตัวอย่าง) ไม่ตรง 0 ทั้ง migrate, รันซ้ำ และกู้ไฟล์สำรองก่อน/หลัง
