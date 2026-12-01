@@ -50,7 +50,7 @@ export class RequestListPage {
   protected readonly statusLabels = REQUEST_STATUS_LABELS;
   protected readonly statuses = Object.keys(REQUEST_STATUS_LABELS) as RequestStatus[];
   protected readonly badge = STATUS_BADGE;
-  protected readonly query = signal<RequestQuery>({ page: 1, limit: 20, status: this.isStaff ? 'PENDING' : undefined });
+  protected readonly query = signal<RequestQuery>({ page: 1, limit: 20 });
   protected readonly result = signal<Page<WithdrawalRequest> | null>(null);
   protected readonly loading = signal(false);
 
