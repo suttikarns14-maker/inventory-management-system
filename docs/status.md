@@ -153,6 +153,7 @@
 - [x] API: `signedByProxy`, `POST /inventory/requests/:id/receive`, filter `awaitingReceipt`, ข้อมูลผู้เซ็นในใบเบิก · ลบ/กู้คืนวัสดุเก็บข้อมูลเซ็นรับครบ
 - [x] FE: ตัวเลือกการเซ็นในตะกร้า, ชื่อคนเซ็นแทนในหน้าอนุมัติ, ป้าย/ตัวกรอง/ปุ่มเซ็นรับ, หน้าเซ็นรับ, ใบเบิก 3 ช่อง
 - [x] Test: BE 153, FE 41, browser 12 ข้อ (42 จุดตรวจ) บน DB ทดสอบ (รวม PDF และจอ 390px)
+- [x] ปรับหน้าเว็บ (2026-12-01, `feat/sn-search-menu-order`): เมนู "ค้นหา S/N" อยู่ใต้ "ภาพรวมคลัง" · หน้าคำขอเบิกเริ่มที่สถานะ "ทั้งหมด" ทุก role (เดิม ADMIN/STAFF เริ่มที่ "รออนุมัติ") · FE 52 ข้อ และ build ผ่าน ยังไม่ได้ลองในเบราว์เซอร์
 - เอกสารออกแบบ `docs/superpowers/specs/2026-11-30-proxy-signature-design.md` · แผน `docs/superpowers/plans/2026-11-30-proxy-signature.md`
 
 ### Part 13: กันบันทึกผิดบัญชี (D27) ✅ (merge เข้า `develop` แล้ว 2026-12-01)
