@@ -128,6 +128,6 @@ Frontend (รันใน `frontend/`):
 Backend (รันใน `backend/`, ต้องเปิด Docker Desktop):
 - `npm run db:up`: เปิด PostgreSQL · `npm run dev`: API ที่ http://localhost:3000/api/v1
 - `npm test`: Vitest + Supertest กับ DB แยก `inventory_test` (ห้ามชี้ test ไปที่ DB จริง)
-- `npm run typecheck`, `npm run db:migrate`, `npm run db:seed`, `npm run db:studio`
-- วันเวลาทุกคอลัมน์เป็น `timestamptz` (container ตั้ง timezone เป็นเวลาไทย · **บั๊ก D28:** Prisma เก็บเวลาช้ากว่าจริง 7 ชม. แต่อ่านกลับถูก SQL ที่แบ่งวัน/เดือน/ปีเองจึงผิดได้ ห้ามเปลี่ยน timezone ของ DB หรือการเชื่อมต่อโดยไม่ปรับข้อมูลเดิม ดู `docs/status.md`) ถ้าเพิ่มคอลัมน์ DateTime ใหม่ต้องใส่ `@db.Timestamptz(3)`
+- `npm run typecheck`, `npm run db:migrate` (`migrate dev` ใช้ตอนสร้าง migration เท่านั้น), `npm run db:seed`, `npm run db:studio`
+- **เวลาใน DB (D28):** ทุกคอลัมน์วันเวลาเป็น `timestamptz` และเก็บเวลาจริง ถ้าเพิ่มคอลัมน์ DateTime ใหม่ต้องใส่ `@db.Timestamptz(3)` · adapter ส่งเวลา UTC โดยไม่มี offset **ทุก client ที่ใช้ `PrismaPg` (รวม script) ต้องตั้ง `options: '-c TimeZone=UTC'`** และห้ามตั้ง timezone อื่นใน `DATABASE_URL` · SQL ที่แบ่งวัน/เดือน/ปีต้องใช้ `AT TIME ZONE 'Asia/Bangkok'` · BE ไม่เปิดถ้ายังไม่ได้รัน migration `20261201120000_fix_stored_times` หรือ timezone ไม่ใช่ UTC (`assertDatabaseReady`) · migrate ก่อนเปิด BE, seed หรือ script เสมอ DB ที่มีข้อมูลอยู่แล้วต้องทำตามข้อ 7–8 ใน `docs/superpowers/specs/2026-12-01-db-time-zone-design.md` และใช้ `npx prisma migrate deploy` · **ห้ามใช้โค้ดก่อน D28 กับ DB ที่ migrate แล้ว** · ข้อยกเว้นที่ให้แก้เวลาของรายการเดิมและ log ใช้ได้กับ migration นี้เท่านั้น
 - `prisma migrate reset` ต้องได้รับอนุญาตจากผู้ใช้ก่อนเสมอ

@@ -241,7 +241,7 @@ CREATE UNIQUE INDEX users_username_lower_key ON users (lower(username));
 - `@@unique([transactionId, materialId])` กันวัสดุซ้ำในรายการเดียวระดับ DB (C3)
 - `reversalOfId @unique` ทำให้รายการหนึ่งถูกยกเลิกได้ครั้งเดียว
 - ไม่ใช้ `onDelete: Cascade` เพราะรายการรับ-จ่ายจะไม่ถูกลบ
-- ทุกคอลัมน์ `DateTime` ใช้ `@db.Timestamptz(3)` เพื่อให้การเทียบเวลาใน SQL ถูกต้องไม่ว่า server จะตั้ง timezone อะไร
+- ทุกคอลัมน์ `DateTime` ใช้ `@db.Timestamptz(3)` **และ** ทุกการเชื่อมต่อผ่าน `PrismaPg` ต้องเป็น UTC (`options: '-c TimeZone=UTC'`) เพราะ adapter ส่งเวลาโดยไม่มี offset ถ้าใช้ `Timestamptz` อย่างเดียว เวลาที่เก็บจะผิดตาม timezone ของ session ([D28](superpowers/specs/2026-12-01-db-time-zone-design.md))
 - `unitPrice` เป็น optional ใช้บันทึกราคาตอนรับเข้าไว้อ้างอิงเท่านั้น ไม่ได้ใช้ใน Dashboard และไม่บันทึกในรายการ OUT
 - Prisma แปลง `Decimal` เป็น **string** ใน JSON ดังนั้นต้องกำหนด type ฝั่ง front-end ให้ตรงกัน
 
