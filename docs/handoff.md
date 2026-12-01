@@ -6,10 +6,10 @@
 ## 1. สถานะตอนนี้
 
 ### อ่านก่อนเริ่ม
-- **ไม่มีโค้ดค้าง:** D25, D27, D28, การแก้ `.bat` ของ sandbox, `.gitattributes` และการปรับเมนู/ตัวกรองคำขอเบิก อยู่ใน `develop` และ push แล้ว **ยังไม่ปล่อยเข้า `main`** · งานถัดไปให้ผู้ใช้เลือกจากข้อ 2 **ห้ามเริ่มเอง**
+- **D29 ยังไม่ merge** (ดูหัวข้อถัดไป) · นอกนั้นไม่มีโค้ดค้าง: D25, D27, D28, การแก้ `.bat` ของ sandbox, `.gitattributes` และการปรับเมนู/ตัวกรองคำขอเบิก อยู่ใน `develop` และ push แล้ว **ยังไม่ปล่อยเข้า `main`** · งานถัดไปให้ผู้ใช้เลือกจากข้อ 2 **ห้ามเริ่มเอง**
 - **⚠️ ห้ามเปิด BE จาก `main` หรือโค้ดก่อน D28 กับ DB จริง:** เวลาเดิมจะแสดงเร็วไป 7 ชม. และเวลาใหม่จะถูกเก็บช้าไป 7 ชม. ตัวตรวจก่อนเปิด BE กันโค้ดเก่าไม่ได้ · ใช้ `develop` หรือ branch ที่แตกหลัง D28 และห้ามสลับ working copy ไป `main` ตอนที่ BE เปิดอยู่ (BE โหลดโค้ดใหม่เอง)
 - **⚠️ sandbox มีข้อมูลที่ผู้ใช้อาจกำลังทดลอง:** มีใบเซ็นแทน `REQ-20261201-001` ที่อนุมัติแล้วและรอเซ็นรับ (ตรวจเมื่อ 14:35) และ `REQ-20261201-002` (15:26) ที่รอเซ็นรับตามภาพหน้าจอของผู้ใช้ ตัวเลข sandbox ในตารางยังไม่รวมใบนี้ · **ห้ามรัน `reset-sandbox.bat`** (ข้อมูลทดลองจะหาย) หรือปิด server ที่พอร์ต 3100/4210 ถ้าผู้ใช้ไม่ได้สั่ง
-- **Git:** เหลือ branch `develop` และ `main` บน GitHub · branch ของงานลบแล้ว (ไม่เคย push) · ตอนจบ session working copy อยู่ที่ `develop` ตรงกับ `origin/develop` (รวม handoff นี้)
+- **Git:** บน GitHub มีแค่ `develop` และ `main` · ในเครื่องมี `feat/proposal-log` ที่ยังไม่ merge (ไม่เคย push) ส่วน branch งานเก่าลบแล้ว · ตอนจบ session working copy อยู่ที่ `develop` ตรงกับ `origin/develop` (รวม handoff นี้)
 
 ### DB, server และบัญชี
 
@@ -27,12 +27,20 @@
 - **ไฟล์สำรอง** (`backend/backups/`, ไม่ขึ้น Git): ล่าสุด `before-fix-stored-times-20261201-104650.sql` · ก่อนหน้า `before-request-receipt-20261130-220552.sql`, `before-purchase-proposals-20261129-221534.sql` และ `before-*` เก่ากว่า · **ไฟล์ก่อน D28 ทุกไฟล์ (รวมไฟล์ล่าสุด) มีเวลาช้าไป 7 ชม.** ถ้าจะกู้ ให้ทำตาม `backend/README.md` และ migrate ก่อนเปิด BE
 - **บัญชี:** `Admin`, `Admin2` และผู้ใช้อื่นรวม 4 คน · ผู้ใช้ตั้งรหัส `Admin`/`Admin2` เอง (ห้ามเขียนลงเอกสาร) · `SEED_ADMIN_PASSWORD` ใน `backend/.env` เป็นค่าเก่า ใช้แค่ตอน seed **ห้ามพิมพ์ค่านี้ในแชท โค้ด หรือเอกสาร** · login ผิด 5 ครั้งโดนล็อก 15 นาที (เก็บในหน่วยความจำ restart BE แล้วหาย) · Admin อนุมัติคำขอของตัวเองไม่ได้ ต้องมี STAFF/ADMIN อีกคน
 
+### งานที่ยังไม่ merge: D29 log และกู้คืนรายการเสนอซื้อ (branch `feat/proposal-log`, 2026-12-01)
+- **worktree:** `.worktrees/proposal-log` (ซ่อนด้วย `.git/info/exclude`) ใช้แยกเพราะ sandbox ของผู้ใช้โหลดโค้ดจากโฟลเดอร์หลัก · `backend/.env` ในนั้นตั้ง `DATABASE_URL` เป็น `inventory_test` **ห้ามใช้ migrate DB จริง** · ลบ worktree หลัง merge
+- **⚠️ ต้อง migrate ก่อนใช้โค้ด:** DB จริงและ sandbox ยังไม่มี `20261201190000_proposal_logs` ถ้า merge เข้าโฟลเดอร์หลักตอน server เปิดอยู่ หน้าเสนอซื้อจะ error · ลำดับ: ขออนุญาต → ผู้ใช้ปิด BE/FE ทั้งระบบจริงและ sandbox → สำรอง DB จริง → merge → ตรวจชื่อ DB → `npx prisma migrate deploy` → `npx prisma generate` → เปิดใหม่และรีเฟรชทุกแท็บ · sandbox ที่มีข้อมูลทดลอง: ใช้ `migrate deploy` กับ DB sandbox โดยตั้ง `DATABASE_URL` ให้ตรง จะได้ไม่ต้อง reset
+- **หลัง migrate ห้ามใช้โค้ดก่อน D29:** โค้ดเก่าแสดงรายการที่ลบแล้ว แก้โดยไม่มี log และลบรายการที่ยังไม่มี log ออกจริง · หน้าเว็บรุ่นเก่าแก้รายการไม่ได้ (400) จนกว่าจะรีเฟรช
+- **ผล:** BE 197, FE 54, browser 23 จุดตรวจบน DB ทดสอบ · ยังไม่ได้ลองกับ DB จริงหรือมือถือจริง · หน้า log บนจอ 390px ต้องเลื่อนตารางไปทางขวาเพื่อดูสิ่งที่เปลี่ยนและปุ่มกู้คืน
+- **ข้อจำกัด:** log ไม่มีช่องเหตุผลหรือค้นหาชื่อ (กรองตามการทำรายการ และตามรายการผ่านปุ่มของแถวได้) · การเพิ่มรายการไม่มีแถวใน log (ดูจาก `created_by_id`/`created_at`) · รูปเดิมเก็บไว้ถาวร ทำให้ DB โตขึ้นทุกครั้งที่เปลี่ยนรูป
+- **เทียบข้อเสนอโครงการ VIMS-69-0212 แล้ว:** ผู้ใช้ยืนยันว่า "Catalog" กับ "สถิติการเบิก" เป็นคนละเรื่อง จึงไม่เพิ่มสถิติในหน้าวัสดุ · D29 ปิดช่องว่างเรื่อง log การขอจัดซื้อ · เหลือขึ้นระบบจริงและเก็บตัวเลขก่อน-หลัง (ควรเก็บจาก Google Sheet ก่อนเลิกใช้)
+
 ### งานที่อยู่ใน `develop` แต่ยังไม่อยู่ใน `main`
 
 **ปรับเมนูและหน้าคำขอเบิก (2026-12-01)**
 - เมนู "ค้นหา S/N" อยู่ใต้ "ภาพรวมคลัง" · หน้าคำขอเบิกเริ่มที่สถานะ "ทั้งหมด" ทุก role (แผน D17 ที่เขียนว่า "รออนุมัติ" เป็นบันทึกการออกแบบเดิม) · ใบรออนุมัติเก่าอาจอยู่หน้าถัดไปถ้ามีเกิน 20 ใบ ให้ดูตัวเลขบนเมนูแล้วกรอง
 - **ผล:** FE 52 ข้อ และ build ผ่าน · ยังไม่ได้ลองในเบราว์เซอร์ · ไม่มี migration และไม่ได้แก้ BE
-- เสนอปุ่ม "เซ็นรับ" ในหน้าใบเบิกแล้ว ผู้ใช้ยังไม่ได้สั่ง **ห้ามทำเอง**
+- ปุ่ม "เซ็นรับ" ในหน้าใบเบิก: **ผู้ใช้ตัดสินใจไม่ทำ** (ตอนแรกหาไม่เจอว่าเซ็นรับที่ไหน ตอนนี้รู้แล้ว)
 
 **D28 แก้เวลาใน DB (2026-12-01)** · เอกสาร `docs/superpowers/specs/2026-12-01-db-time-zone-design.md` · แผน `docs/superpowers/plans/2026-12-01-db-time-zone.md`
 - **ผล:** BE 188 ข้อ · ซ้อมบนสำเนา 10,283 ค่า ไม่ตรง 0 · DB จริง 5,423 แถว เวลา 10,262 ค่าเพิ่ม 7 ชม. พอดี เวลาที่แอปเห็นและข้อมูลอื่นไม่ตรง 0 · trigger เปิดอยู่ · ไฟล์สำรองทดลองกู้แล้วตรงทุกแถว · ลองเปิด BE กับ DB จริงแล้ว แต่ไม่ได้ล็อกอิน · เวลาของใบเซ็นแทนใน sandbox (ส่ง 14:31, อนุมัติ 14:33) สอดคล้องกับนาฬิกาเครื่อง
@@ -120,8 +128,8 @@ D17–D24, ที่อยู่ประจำหน่วยงาน, ไฟ�
 
 ## 5. วิธีทดสอบที่ใช้มา
 
-- **BE:** `cd backend && npm test` ใช้ DB `inventory_test` (ห้ามชี้ไป DB จริง) ตอนนี้ **188 ข้อ** (D28 ใน `test/time-zone.test.ts`, `test/time-migration.test.ts` และ `test/database-ready.test.ts` · D27 ใน `test/session-guard.test.ts` · `loginAs` ส่ง header D27 ให้เอง · D25 ใน `test/requests.test.ts` และ `test/deletion.test.ts`) (import รวมไฟล์ตัวอย่าง/กันนำเข้าซ้ำใน `test/import.test.ts`) (D24 ใน `test/proposals.test.ts`, D23 ย้ายห้องใน `test/moves.test.ts`) (D19 อยู่ใน `test/deletion.test.ts`, D20 รูปวัสดุใน `test/images.test.ts`) · test ที่ต้องการรายการเบิกใช้ `withdraw(username, body)` ใน `test/helpers.ts` (สร้างคำขอแล้วให้คนอื่นอนุมัติ) · รับคืนอยู่ใน `test/returns.test.ts`
-- **FE:** `cd frontend && npm test -- --watch=false` (52 ข้อ เช่น D27 `auth.spec.ts`/`app.spec.ts`, mock + ช่องเซ็นชื่อ + payload รับคืน + D25 ตะกร้า/เซ็นรับ) และ `npx ng build`
+- **BE:** `cd backend && npm test` ใช้ DB `inventory_test` (ห้ามชี้ไป DB จริง) ตอนนี้ **197 ข้อ** (D29 อยู่ใน `test/proposals.test.ts` · D28 ใน `test/time-zone.test.ts`, `test/time-migration.test.ts` และ `test/database-ready.test.ts` · D27 ใน `test/session-guard.test.ts` · `loginAs` ส่ง header D27 ให้เอง · D25 ใน `test/requests.test.ts` และ `test/deletion.test.ts`) (import รวมไฟล์ตัวอย่าง/กันนำเข้าซ้ำใน `test/import.test.ts`) (D24 ใน `test/proposals.test.ts`, D23 ย้ายห้องใน `test/moves.test.ts`) (D19 อยู่ใน `test/deletion.test.ts`, D20 รูปวัสดุใน `test/images.test.ts`) · test ที่ต้องการรายการเบิกใช้ `withdraw(username, body)` ใน `test/helpers.ts` (สร้างคำขอแล้วให้คนอื่นอนุมัติ) · รับคืนอยู่ใน `test/returns.test.ts`
+- **FE:** `cd frontend && npm test -- --watch=false` (54 ข้อ เช่น D29 `proposal-form.spec.ts`, D27 `auth.spec.ts`/`app.spec.ts`, mock + ช่องเซ็นชื่อ + payload รับคืน + D25 ตะกร้า/เซ็นรับ) และ `npx ng build`
 - **Playwright กับปุ่มที่ชื่อซ้ำบางส่วน:** `getByRole('link', { name: 'อนุมัติ' })` จะเจอเมนู "คำขอเบิก" ที่มีป้าย "รออนุมัติ" ด้วย ให้ใส่ `exact: true`
 - **ตรวจไฟล์ Excel ก่อน import (อ่านอย่างเดียว):** script ชั่วคราวใน `backend/` เรียก `previewInitialImport(admin, buffer)` แล้วพิมพ์ `summary`, `unmatched`, `issues` (DB ต้องไม่มีวัสดุ ไม่งั้นเรียกไม่ได้) · ตรวจเพิ่มเอง: หัวคอลัมน์ครบไหม (ถ้าชื่อไม่ตรง ระบบไม่ error แต่ข้อมูลคอลัมน์นั้นจะหายไปเฉยๆ เช่น "สถานะการเบิก"), S/N ซ้ำข้ามวัสดุ, แถวที่ไม่มีประเภท
 - **ทดสอบในเบราว์เซอร์:** ติดตั้ง `playwright-core` ใน scratchpad ใช้ `chromium.launch({ channel: 'chrome' })` (มี Chrome ในเครื่อง ไม่ต้องดาวน์โหลด browser)
