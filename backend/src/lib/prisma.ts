@@ -18,8 +18,9 @@ const TIMES_MIGRATION = '20261201120000_fix_stored_times';
  * would show old times 7 hours off and save new ones the migration would then move again.
  */
 export async function assertDatabaseReady(db: Pick<Tx, '$queryRaw'> = prisma): Promise<void> {
-  const [session] = await db.$queryRaw<{ timeZone: string; hasMigrations: boolean }[]>`
-    SELECT current_setting('TimeZone') AS "timeZone", to_regclass('_prisma_migrations') IS NOT NULL AS "hasMigrations"`;
+  const [session] = await db.$queryRaw<{ database: string; timeZone: string; hasMigrations: boolean }[]>`
+    SELECT current_database()::text AS database, current_setting('TimeZone') AS "timeZone",
+           to_regclass('_prisma_migrations') IS NOT NULL AS "hasMigrations"`;
   const done = session!.hasMigrations
     ? await db.$queryRaw<unknown[]>`
         SELECT 1 FROM _prisma_migrations
@@ -27,7 +28,7 @@ export async function assertDatabaseReady(db: Pick<Tx, '$queryRaw'> = prisma): P
     : [];
   if (!done.length) {
     throw new Error(
-      `ยังไม่ได้รัน migration ${TIMES_MIGRATION} (D28) ห้ามเปิด BE รุ่นเก่าแทน ให้ทำตามข้อ 8 ใน docs/superpowers/specs/2026-12-01-db-time-zone-design.md`,
+      `ฐานข้อมูล ${session!.database} ยังไม่ได้รัน migration ${TIMES_MIGRATION} (D28) ห้ามเปิด BE รุ่นเก่าแทน ให้ทำตามข้อ 8 ใน docs/superpowers/specs/2026-12-01-db-time-zone-design.md (ถ้าเป็น sandbox ให้รัน reset-sandbox.bat หลัง migrate DB จริงแล้วเท่านั้น)`,
     );
   }
   if (session!.timeZone !== 'UTC') {

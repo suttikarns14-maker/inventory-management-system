@@ -5,7 +5,9 @@ import { assertDatabaseReady, prisma } from './lib/prisma.js';
 try {
   await assertDatabaseReady();
 } catch (error) {
-  // The message only: the whole error object could include the connection settings.
+  // Prisma's message can lack the reason (localhost refused), so always print a hint. Never print
+  // the whole error object: it could include the connection settings.
+  console.error('เปิด BE ไม่ได้: ตรวจฐานข้อมูลไม่สำเร็จ (ถ้าเชื่อมต่อไม่ได้ ให้ตรวจว่า PostgreSQL เปิดอยู่)');
   console.error(error instanceof Error ? error.message : 'Database check failed');
   await prisma.$disconnect();
   process.exit(1);

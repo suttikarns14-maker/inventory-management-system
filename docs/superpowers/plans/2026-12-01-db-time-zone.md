@@ -169,7 +169,7 @@ $$;
 **Interfaces:**
 - Consumes: ชื่อ migration `20261201120000_fix_stored_times`
 - Produces: `export async function assertDatabaseReady(db: Pick<Tx, '$queryRaw'> = prisma): Promise<void>` ถ้าไม่พร้อมให้ throw `Error` ด้วยข้อความนี้ (`<tz>` คือค่าที่พบ):
-  - `ยังไม่ได้รัน migration 20261201120000_fix_stored_times (D28) ห้ามเปิด BE รุ่นเก่าแทน ให้ทำตามข้อ 8 ใน docs/superpowers/specs/2026-12-01-db-time-zone-design.md`
+  - `ฐานข้อมูล <ชื่อ DB> ยังไม่ได้รัน migration 20261201120000_fix_stored_times (D28) …` (รวมคำแนะนำของ sandbox ดู `lib/prisma.ts`)
   - `การเชื่อมต่อ DB ใช้ TimeZone=<tz> แต่ต้องเป็น UTC (D28) ให้ตรวจ options ใน DATABASE_URL หรือ connection pooler`
 
 - [ ] **Step 1: เขียน test ที่ยังไม่ผ่าน** ใช้ `inRollback` แบบ Task 1 (คัดลอกมาเป็นฟังก์ชันในไฟล์นี้ได้) และ `SET LOCAL TimeZone` ก่อนเรียก `assertDatabaseReady(tx)` ทุกกรณี
@@ -258,8 +258,10 @@ it('exits without showing the password when the database is unreachable', async 
 **URL ของ DB ชั่วคราว** (ทำซ้ำในทุก Bash call เพราะตัวแปรไม่คงอยู่ และเปลี่ยนชื่อเป็น `inventory_d28_restore` เมื่อใช้ DB นั้น):
 ```bash
 export DATABASE_URL="$(node --env-file=.env -e "const u=new URL(process.env.DATABASE_URL);u.pathname='/inventory_d28_check';process.stdout.write(u.href)")"
-npx prisma migrate status   # ต้องเห็น inventory_d28_check ก่อนทำต่อ
+[ "$(node -p 'new URL(process.env.DATABASE_URL).pathname')" = "/inventory_d28_check" ] || { echo "wrong DB"; exit 1; }
+npx prisma migrate status   # ดูรายการที่ค้าง
 ```
+**ทุก `migrate deploy` ใน Step 4–7 ต้องตั้ง URL และตรวจชื่อแบบตรงตัวใน Bash call เดียวกับ deploy** รวมถึงการรันซ้ำ (ใช้ `/inventory_d28_restore` ใน Step 6–7) เพราะถ้าลืม `export` Prisma จะใช้ DB จริงจาก `.env`
 
 - [ ] **Step 1: ทำสำเนา** ตรวจว่ายังไม่มี DB ชั่วคราวทั้งสองตัว สร้าง `inventory_d28_check` แล้วใช้ `pg_dump` DB จริงลงไฟล์ใน scratchpad กู้ด้วย `psql -v ON_ERROR_STOP=1` ตรวจ exit code ของทั้งสองคำสั่ง แล้วลบไฟล์ dump ของ DB จริงทันที (อย่า pipe เพราะอาจไม่เห็น error ของ `pg_dump`)
 - [ ] **Step 2: พิสูจน์ว่า BE ไม่เปิดก่อน migrate** รัน `SANDBOX=false PORT=3999 npx tsx --env-file=.env src/server.ts` ด้วย URL ของสำเนา → exit code 1 และมี `ยังไม่ได้รัน migration`
@@ -272,7 +274,7 @@ npx prisma migrate status   # ต้องเห็น inventory_d28_check ก�
   - เปิด BE กับสำเนาที่พอร์ต 3999 ต้องเห็น `API listening` และ `GET /api/v1/auth/me` ได้ 401 แล้วปิด BE
   - เปิด `npx prisma studio --port 5560 --browser none` กับสำเนา เทียบ `stock_transactions.created_at` 1 แถวกับ `check-after.json` โดยไม่แก้ข้อมูล แล้วปิด Studio
   - พอร์ต 3999/5560 ต้องว่าง ถ้าเวลาใน Studio ไม่ตรงให้รายงานและเพิ่มข้อห้ามใช้ Studio แก้เวลาในเอกสาร ไม่ต้องแก้ Studio
-- [ ] **Step 9: เก็บกวาดและรายงาน** ลบ DB ชั่วคราวทั้งสองตัว รวมถึงไฟล์ JSON และ dump ของสำเนา แต่เก็บ script ไว้ใช้ใน Task 5 · `git status --short` ต้องเห็นแค่ script นี้ · สรุปจำนวนแถว จำนวนค่า จำนวนที่ไม่ตรง ผลการรันซ้ำ ผลการกู้ไฟล์ทั้งสองแบบ ผลของ BE และ Studio
+- [ ] **Step 9: เก็บกวาดและรายงาน** ลบ DB ชั่วคราวทั้งสองตัว รวมถึงไฟล์ JSON และ dump ของสำเนา แต่เก็บ script ไว้ใช้ใน Task 5 และจด SHA-256 ของ script กับ commit ที่ซ้อมลง ledger · `git status --short` ต้องเห็นแค่ script นี้ · สรุปจำนวนแถว จำนวนค่า จำนวนที่ไม่ตรง ผลการรันซ้ำ ผลการกู้ไฟล์ทั้งสองแบบ ผลของ BE และ Studio
 
 **ถ้าผลข้อใดใน Step 2–7 ไม่ตรง ให้หยุดและรายงาน ห้ามไป Task 5** ก่อนซ้อมใหม่ให้ลบ DB ชั่วคราวและไฟล์ของรอบเดิม แล้วเริ่ม Step 1 ใหม่
 
@@ -291,14 +293,15 @@ npx prisma migrate status   # ต้องเห็น inventory_d28_check ก�
 คำสั่งที่ใช้กับ DB จริงต้อง `unset DATABASE_URL` ก่อน และ `npx prisma migrate status` ต้องแสดง `inventory_db` ส่วน script ให้รันด้วย `npx tsx --env-file=.env d28-rehearsal.tmp.ts …` และ `db` ใน snapshot ต้องเป็น `inventory_db`
 
 - [ ] **Step 1: ⛔ ขออนุญาต** ส่งผลซ้อม แล้วถามว่า: **"อนุญาตให้สำรองและ migrate DB จริง (`inventory_db`) ตาม Task 5 ไหมครับ"** หยุดจนกว่าผู้ใช้จะตอบอนุญาต การอนุมัติสเปก แผน หรือวิธีทำงาน **ไม่นับ**
-- [ ] **Step 2: ตรวจก่อนเริ่ม** ผู้ใช้ยืนยันว่าปิด BE/Studio/script แล้ว · พอร์ต 3000/3100 ว่าง · ไม่มี client อื่นของ `inventory_db` ใน `pg_stat_activity` · `git status --short` มีแค่ script ชั่วคราว · `git diff <commit ที่ซ้อม> -- src prisma test` ว่าง · `migrate status` ค้างแค่ `20261201120000_fix_stored_times`
+- [ ] **Step 2: ตรวจก่อนเริ่ม** ผู้ใช้ยืนยันว่าปิด BE/Studio/script แล้ว · พอร์ต 3000/3100 ว่าง · ไม่มี client อื่นของ `inventory_db` ใน `pg_stat_activity` · `git status --short` มีแค่ script ชั่วคราว · `git diff <commit ที่ซ้อม> -- .` (ทั้ง `backend/`) ว่าง และ SHA-256 ของ script ตรงกับตอนซ้อม ถ้าไม่ตรงให้ซ้อมใหม่ · `migrate status` ค้างแค่ `20261201120000_fix_stored_times`
 - [ ] **Step 3: เก็บข้อมูลและสำรอง** `snapshot Asia/Bangkok <scratchpad>/real-before.json` แล้วสำรองเป็น `backups/before-fix-stored-times-$(date +%Y%m%d-%H%M%S).sql` ด้วยคำสั่งใน handoff §4 · exit code ต้องเป็น 0 ไฟล์ต้องไม่ว่าง และมี `PostgreSQL database dump complete`
 - [ ] **Step 4: พิสูจน์ว่าไฟล์สำรองกู้ได้** กู้ลง `inventory_d28_restore` ด้วย `ON_ERROR_STOP=1` → `snapshot Asia/Bangkok …/backup-check.json` → `compare …/real-before.json …/backup-check.json 0` → exit code 0 แล้วลบ DB ชั่วคราว
-- [ ] **Step 5: Migrate** ตรวจ `pg_stat_activity` อีกครั้ง → `snapshot Asia/Bangkok …/real-last.json` → `compare …/real-before.json …/real-last.json 0` → exit code 0 · ถ้าไม่ผ่านแปลว่าข้อมูลเปลี่ยนหลังสำรอง ให้หยุด หาสาเหตุ แล้วกลับไป Step 2 · ถ้าผ่าน `unset DATABASE_URL` แล้วรัน `npx prisma migrate status` ต้องเห็น `inventory_db` และค้างแค่ migration นี้ → รัน `npx prisma migrate deploy` แยกอีกคำสั่ง (ห้ามต่อด้วย `&&` เพราะ `status` จบด้วย exit code 1 เมื่อมี migration ค้าง)
+- [ ] **Step 5: Migrate** ตรวจ `pg_stat_activity` อีกครั้ง → `snapshot Asia/Bangkok …/real-last.json` → `compare …/real-before.json …/real-last.json 0` → exit code 0 · ถ้าไม่ผ่านแปลว่าข้อมูลเปลี่ยนหลังสำรอง ให้หยุด หาสาเหตุ แล้วกลับไป Step 2 · ถ้าผ่าน `unset DATABASE_URL` แล้วรัน `npx prisma migrate status` ต้องเห็น `inventory_db` และค้างแค่ migration นี้ → รัน `npx prisma migrate deploy` แยกอีกคำสั่ง โดยตรวจใน Bash call เดียวกันว่าชื่อ DB ใน URL ที่โหลดจาก `.env` คือ `/inventory_db` พอดี (ห้ามต่อด้วย `&&` เพราะ `status` จบด้วย exit code 1 เมื่อมี migration ค้าง)
 - [ ] **Step 6: เทียบข้อมูล** `snapshot UTC …/real-after.json` → `compare …/real-before.json …/real-after.json 7` → exit code 0 · ไม่ใส่ `--all-columns` เพราะบางตารางยังว่าง · **ถ้าไม่ตรง ห้ามเปิด BE, กู้ทับ หรือ `resolve`** ให้รายงานและรอผู้ใช้
 - [ ] **Step 7: ลองเปิด BE** `SANDBOX=false PORT=3999 npx tsx --env-file=.env src/server.ts` ต้องเห็น `API listening` และ `GET /api/v1/auth/me` ได้ 401 แล้วปิด BE โดยไม่ล็อกอินหรือบันทึกข้อมูล
 - [ ] **Step 8: อัปเดตเอกสาร**
   - `CLAUDE.md`: แทนข้อความบั๊ก D28 ด้วยกติกาใหม่: DB เก็บเวลาจริง · ทุก client ที่ใช้ `PrismaPg` ต้องตั้ง `TimeZone=UTC` · ห้ามใช้โค้ดก่อน D28 กับ DB ที่ migrate แล้ว · migrate ก่อนเปิด BE · ข้อยกเว้นการแก้ log ใช้ได้กับ migration นี้เท่านั้น
+  - `backend/README.md` และ `docs/handoff.md`: แทนคำแนะนำเดิมที่ให้อัปเดตด้วย `npm run db:migrate` (คือ `migrate dev`) ด้วยขั้นตอน D28 และ `npx prisma migrate deploy`
   - `backend/README.md`: วิธีกู้ไฟล์สำรองคือปิด BE → กู้ลง DB ใหม่ที่ว่างด้วย `ON_ERROR_STOP=1` → เปลี่ยนชื่อ DB เดิมเพื่อเก็บไว้ → เปลี่ยนชื่อ DB ใหม่เป็น `inventory_db` → `npx prisma migrate deploy` → เปิด BE · ห้ามกู้ทับ DB เดิม · ไฟล์ต้องมี `_prisma_migrations` · ถ้า server ไม่ใช่ Bangkok ให้ทำตามสเปก D28 ข้อ 7 ก่อน migrate
   - สเปก v2.1: ต้องใช้ทั้ง `@db.Timestamptz(3)` และการเชื่อมต่อ UTC
   - `status.md`: ย้าย D28 ไปส่วนที่เสร็จแล้ว พร้อมจำนวน test และผลเทียบข้อมูล
