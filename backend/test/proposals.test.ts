@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma.js';
-import { loginAs, seedBasics } from './helpers.js';
+import { createUser, loginAs, seedBasics } from './helpers.js';
 
 // D24: purchase proposals for a coming fiscal year.
 
@@ -124,31 +124,177 @@ describe('list, years and image', () => {
 });
 
 describe('update and delete', () => {
-  it('PUT without image keeps the old one; DELETE removes row and image', async () => {
+  it('PUT without image keeps the old one; DELETE hides the row everywhere but keeps its data', async () => {
     const staff = await loginAs('staff');
-    const { id } = (await staff.post(URL).send(body)).body.data;
+    const { id, updatedAt } = (await staff.post(URL).send(body)).body.data;
     const { image: _, ...noImage } = body;
-    const put = await staff.put(`${URL}/${id}`).send({ ...noImage, name: 'เมาส์ไร้สายรุ่นใหม่', brand: null });
+    const put = await staff.put(`${URL}/${id}`).send({ ...noImage, updatedAt, name: 'เมาส์ไร้สายรุ่นใหม่', brand: null });
     expect(put.status).toBe(200);
     expect(put.body.data).toMatchObject({ name: 'เมาส์ไร้สายรุ่นใหม่', brand: null });
     expect(await prisma.purchaseProposalImage.count({ where: { proposalId: id } })).toBe(1);
 
     expect((await staff.delete(`${URL}/${id}`)).status).toBe(200);
-    expect(await prisma.purchaseProposal.count()).toBe(0);
-    expect(await prisma.purchaseProposalImage.count()).toBe(0);
+    expect((await staff.get(URL)).body).toMatchObject({ data: [], meta: { total: 0 } });
+    expect((await staff.get(`${URL}/years`)).body.data).toEqual([]);
+    expect((await staff.get(`${URL}/${id}`)).status).toBe(404);
+    expect((await staff.delete(`${URL}/${id}`)).status).toBe(404);
+    const { updatedAt: latest } = put.body.data;
+    expect((await staff.put(`${URL}/${id}`).send({ ...body, updatedAt: latest })).status).toBe(404);
+    const decision = { status: 'APPROVED', updatedAt: latest };
+    expect((await (await loginAs('admin')).post(`${URL}/${id}/decision`).send(decision)).status).toBe(404);
+    expect(await prisma.purchaseProposal.count()).toBe(1);
+    expect(await prisma.purchaseProposalImage.count()).toBe(1);
+  });
+
+  it('a save based on an old copy → 409 PROPOSAL_CHANGED and changes nothing; updatedAt is required', async () => {
+    const staff = await loginAs('staff');
+    const { id, updatedAt } = (await staff.post(URL).send(body)).body.data;
+    await staff.put(`${URL}/${id}`).send({ ...body, updatedAt, name: 'คนแรก' }).expect(200);
+    const late = await staff.put(`${URL}/${id}`).send({ ...body, updatedAt, name: 'คนที่สอง' });
+    expect(late.status).toBe(409);
+    expect(late.body.error.code).toBe('PROPOSAL_CHANGED');
+    expect((await staff.get(`${URL}/${id}`)).body.data.name).toBe('คนแรก');
+    expect(await prisma.purchaseProposalLog.count()).toBe(1);
+    expect(fields(await staff.put(`${URL}/${id}`).send(body))).toContain('updatedAt');
+  });
+
+  it('two saves at once from the same copy: exactly one wins', async () => {
+    const staff = await loginAs('staff');
+    const { id, updatedAt } = (await staff.post(URL).send(body)).body.data;
+    const res = await Promise.all(
+      ['ก', 'ข'].map((name) => staff.put(`${URL}/${id}`).send({ ...body, updatedAt, name })),
+    );
+    expect(res.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await prisma.purchaseProposalLog.count()).toBe(1);
   });
 
   it('PUT and DELETE after a decision → 409 PROPOSAL_DECIDED; unknown id → 404', async () => {
     const staff = await loginAs('staff');
-    const { id } = (await staff.post(URL).send(body)).body.data;
+    const { id, updatedAt } = (await staff.post(URL).send(body)).body.data;
     await prisma.purchaseProposal.update({ where: { id }, data: { status: 'APPROVED' } });
-    const put = await staff.put(`${URL}/${id}`).send(body);
+    const put = await staff.put(`${URL}/${id}`).send({ ...body, updatedAt });
     expect(put.status).toBe(409);
     expect(put.body.error.code).toBe('PROPOSAL_DECIDED');
     const del = await staff.delete(`${URL}/${id}`);
     expect(del.status).toBe(409);
     expect(del.body.error.code).toBe('PROPOSAL_DECIDED');
     expect((await staff.delete(`${URL}/00000000-0000-0000-0000-000000000000`)).status).toBe(404);
+  });
+});
+
+describe('log and restore (D29)', () => {
+  const LOGS = `${URL}/logs`;
+  const NEW_JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9, 0xff, 0xd9]);
+  const { image: _, ...noImage } = body;
+
+  it('an edit logs who changed which field, from what to what; saving no change logs nothing', async () => {
+    const staff = await loginAs('staff');
+    const { id, updatedAt } = (await staff.post(URL).send(body)).body.data;
+    const same = await staff.put(`${URL}/${id}`).send({ ...noImage, updatedAt });
+    expect(same.status).toBe(200);
+    expect(same.body.data.updatedAt).toBe(updatedAt);
+    expect((await staff.get(LOGS)).body.data).toEqual([]);
+
+    const admin = await loginAs('admin');
+    const edit = { ...noImage, updatedAt, proposerName: 'สมหญิง', brand: null, estimatedUnitPrice: 350.5 };
+    await admin.put(`${URL}/${id}`).send(edit).expect(200);
+    const res = await staff.get(LOGS);
+    expect(res.body.meta.total).toBe(1);
+    expect(res.body.data[0]).toMatchObject({
+      action: 'UPDATED',
+      canRestore: false,
+      user: { fullName: 'ผู้ใช้ admin' },
+      proposal: { id, name: 'เมาส์ไร้สาย' },
+    });
+    expect(res.body.data[0].changes).toEqual([
+      { field: 'proposerName', from: 'สมชาย ใจดี', to: 'สมหญิง' },
+      { field: 'brand', from: 'Logitech', to: null },
+      { field: 'estimatedUnitPrice', from: '350', to: '350.5' },
+    ]);
+  });
+
+  it('replacing the photo keeps the old one in the log, never in the list', async () => {
+    const staff = await loginAs('staff');
+    const { id, updatedAt } = (await staff.post(URL).send(body)).body.data;
+    const image = 'data:image/jpeg;base64,' + NEW_JPEG.toString('base64');
+    await staff.put(`${URL}/${id}`).send({ ...body, updatedAt, image }).expect(200);
+    const [log] = (await staff.get(LOGS)).body.data;
+    expect(log.changes).toEqual([{ field: 'image', from: null, to: null }]);
+    expect(log).not.toHaveProperty('previousImage');
+    const old = await staff.get(`${LOGS}/${log.id}/image`);
+    expect(old.headers['content-type']).toContain('image/jpeg');
+    expect(Buffer.compare(old.body as Buffer, JPEG)).toBe(0);
+    expect(Buffer.compare((await staff.get(`${URL}/${id}/image`)).body as Buffer, NEW_JPEG)).toBe(0);
+  });
+
+  it('another STAFF restores a deleted proposal as it was, once, and each deletion can be undone', async () => {
+    await createUser('staff2', 'STAFF');
+    const [staff, staff2] = [await loginAs('staff'), await loginAs('staff2')];
+    const created = (await staff.post(URL).send(body)).body.data;
+    const { id } = created;
+    await staff.delete(`${URL}/${id}`).expect(200);
+    expect((await staff2.get(LOGS)).body.data[0]).toMatchObject({
+      action: 'DELETED',
+      canRestore: true,
+      user: { fullName: 'ผู้ใช้ staff' },
+    });
+
+    const restored = await staff2.post(`${URL}/${id}/restore`);
+    expect(restored.status).toBe(200);
+    const { updatedAt: _u, ...unchanged } = created;
+    expect(restored.body.data).toMatchObject(unchanged);
+    expect((await staff.get(URL)).body.data).toHaveLength(1);
+    expect(Buffer.compare((await staff.get(`${URL}/${id}/image`)).body as Buffer, JPEG)).toBe(0);
+    const again = await staff.post(`${URL}/${id}/restore`);
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('ALREADY_RESTORED');
+
+    await staff2.delete(`${URL}/${id}`).expect(200);
+    const logs = (await staff.get(`${LOGS}?proposalId=${id}`)).body.data as { action: string; canRestore: boolean }[];
+    expect(logs.map((l) => [l.action, l.canRestore])).toEqual([['DELETED', true], ['RESTORED', false], ['DELETED', false]]);
+    await staff.post(`${URL}/${id}/restore`).expect(200);
+  });
+
+  it('two deletes or two restores at once: one works and one is logged', async () => {
+    const staff = await loginAs('staff');
+    const { id } = (await staff.post(URL).send(body)).body.data;
+    const del = await Promise.all([1, 2].map(() => staff.delete(`${URL}/${id}`)));
+    expect(del.map((r) => r.status).sort()).toEqual([200, 404]);
+    const back = await Promise.all([1, 2].map(() => staff.post(`${URL}/${id}/restore`)));
+    expect(back.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await prisma.purchaseProposalLog.count()).toBe(2);
+  });
+
+  it('filters by proposal and action', async () => {
+    const staff = await loginAs('staff');
+    const a = (await staff.post(URL).send(body)).body.data;
+    const b = (await staff.post(URL).send(body)).body.data;
+    await staff.put(`${URL}/${a.id}`).send({ ...noImage, updatedAt: a.updatedAt, name: 'ใหม่' }).expect(200);
+    await staff.delete(`${URL}/${b.id}`).expect(200);
+    expect((await staff.get(`${LOGS}?proposalId=${a.id}`)).body.meta.total).toBe(1);
+    const deleted = (await staff.get(`${LOGS}?action=DELETED`)).body.data;
+    expect(deleted.map((l: { proposal: { id: string } }) => l.proposal.id)).toEqual([b.id]);
+    expect((await staff.get(`${LOGS}?action=X`)).status).toBe(400);
+  });
+
+  it('USER gets 403; unknown ids → 404', async () => {
+    const user = await loginAs('user');
+    const missing = '00000000-0000-0000-0000-000000000000';
+    expect((await user.get(LOGS)).status).toBe(403);
+    expect((await user.get(`${LOGS}/${missing}/image`)).status).toBe(403);
+    expect((await user.post(`${URL}/${missing}/restore`)).status).toBe(403);
+    const staff = await loginAs('staff');
+    expect((await staff.get(`${LOGS}/${missing}/image`)).status).toBe(404);
+    expect((await staff.post(`${URL}/${missing}/restore`)).status).toBe(404);
+  });
+
+  it('the database refuses to change or delete a log row, or to really delete a logged proposal', async () => {
+    const staff = await loginAs('staff');
+    const { id } = (await staff.post(URL).send(body)).body.data;
+    await staff.delete(`${URL}/${id}`).expect(200);
+    await expect(prisma.purchaseProposalLog.updateMany({ data: { action: 'UPDATED' } })).rejects.toThrow('append-only');
+    await expect(prisma.purchaseProposalLog.deleteMany()).rejects.toThrow('append-only');
+    await expect(prisma.purchaseProposal.delete({ where: { id } })).rejects.toThrow();
   });
 });
 
@@ -212,7 +358,8 @@ describe('decision (ADMIN)', () => {
     const id = await create();
     const admin = await loginAs('admin');
     const seen = (await admin.get(`${URL}/${id}`)).body.data.updatedAt as string;
-    await (await loginAs('staff')).put(`${URL}/${id}`).send({ ...body, estimatedUnitPrice: 3000 }).expect(200);
+    const edit = { ...body, updatedAt: seen, estimatedUnitPrice: 3000 };
+    await (await loginAs('staff')).put(`${URL}/${id}`).send(edit).expect(200);
 
     const res = await decide('admin', id, { status: 'APPROVED', updatedAt: seen });
     expect(res.status).toBe(409);

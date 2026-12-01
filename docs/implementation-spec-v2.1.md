@@ -350,8 +350,11 @@ export class AppError extends Error {
 | | GET | `/purchase-proposals/:id` | ADMIN, STAFF | + `decisions[]` ใหม่สุดก่อน |
 | | GET | `/purchase-proposals/:id/image` | ADMIN, STAFF | `image/jpeg` · cache ยาวเมื่อมี `?v=` |
 | | POST | `/purchase-proposals` | ADMIN, STAFF | `fiscalYear`, `proposerName`, `name`, `shopUrl` (http/https), `image` (JPEG data URL) บังคับ · `brand`, `model`, `estimatedUnitPrice` ไม่บังคับ · body ≤ 512 KB → 201 |
-| | PUT | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) · ไม่ส่ง `image` = ใช้รูปเดิม |
-| | DELETE | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) |
+| | PUT | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) · ไม่ส่ง `image` = ใช้รูปเดิม · (D29) ต้องส่ง `updatedAt` ของแถวที่เห็น ถ้ามีคนแก้ก่อน → 409 `PROPOSAL_CHANGED` · ไม่มีอะไรเปลี่ยน = ไม่บันทึก log |
+| | DELETE | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) · (D29) ซ่อนด้วย `deleted_at` ไม่ลบจริง · endpoint อื่นตอบ 404 ยกเว้นรูป, log และกู้คืน |
+| | POST | `/purchase-proposals/:id/restore` | ADMIN, STAFF | (D29) กู้คืนเป็นรายการเดิม (id, รูป, ผู้บันทึกเดิม) → แถวรายการ · ไม่ได้ถูกลบอยู่ → 409 `ALREADY_RESTORED` |
+| | GET | `/purchase-proposals/logs` | ADMIN, STAFF | (D29) `proposalId`, `action` (UPDATED\|DELETED\|RESTORED), `page`, `limit` · ใหม่สุดก่อน · `changes[]` = `{ field, from, to }` (เฉพาะ UPDATED · `image` ไม่มี from/to), `user`, `proposal` (ข้อมูลปัจจุบัน), `canRestore` |
+| | GET | `/purchase-proposals/logs/:id/image` | ADMIN, STAFF | (D29) รูปเดิมก่อนถูกเปลี่ยน · `image/jpeg` |
 | | POST | `/purchase-proposals/:id/decision` | ADMIN | `{ status: APPROVED\|REJECTED, reason?, updatedAt }` (updatedAt ของแถวที่ ADMIN เห็น ถ้ามีคนแก้ไขระหว่างนั้น → 409 `PROPOSAL_CHANGED`) · ราคาทศนิยมไม่เกิน 2 ตำแหน่ง · เหตุผลบังคับเมื่อไม่อนุมัติหรือเปลี่ยนผล · สถานะเดิมซ้ำ 409 `PROPOSAL_SAME_STATUS` · ชนกัน 409 `PROPOSAL_CHANGED` · เก็บประวัติใน `purchase_proposal_decisions` |
 
 Filter สต็อกต่ำเทียบสอง column จึงใช้ field reference ของ Prisma:

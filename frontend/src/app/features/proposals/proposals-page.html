@@ -1,5 +1,6 @@
 <div class="page-header">
   <h1>เสนอซื้อวัสดุใหม่</h1>
+  <a mat-stroked-button routerLink="logs"><mat-icon>manage_history</mat-icon> ประวัติแก้ไข / ลบ</a>
 </div>
 <p class="muted intro">รวบรวมวัสดุคอมพิวเตอร์ที่ยังไม่มีในรายการวัสดุ เพื่อพิจารณาใส่ใน TOR จัดซื้อปีงบประมาณถัดไป</p>
 
@@ -118,6 +119,15 @@
               <mat-icon>history</mat-icon>
             </button>
           }
+          <a
+            mat-icon-button
+            routerLink="logs"
+            [queryParams]="{ proposalId: p.id }"
+            matTooltip="ประวัติแก้ไข / ลบ"
+            aria-label="ประวัติแก้ไข / ลบของรายการนี้"
+          >
+            <mat-icon>manage_history</mat-icon>
+          </a>
         </td>
       </ng-container>
 

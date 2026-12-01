@@ -346,11 +346,23 @@ export const proposal = {
     ok(res, await proposals.createProposal(currentUser(req), dto.proposalSchema.parse(req.body)), 201);
   },
   async update(req: Request, res: Response) {
-    ok(res, await proposals.updateProposal(id(req), dto.updateProposalSchema.parse(req.body)));
+    ok(res, await proposals.updateProposal(currentUser(req), id(req), dto.updateProposalSchema.parse(req.body)));
   },
   async remove(req: Request, res: Response) {
-    await proposals.deleteProposal(id(req));
+    await proposals.deleteProposal(currentUser(req), id(req));
     ok(res, null);
+  },
+  async restore(req: Request, res: Response) {
+    ok(res, await proposals.restoreProposal(currentUser(req), id(req)));
+  },
+  async logs(req: Request, res: Response) {
+    const q = dto.listProposalLogsSchema.parse(req.query);
+    sendPage(res, await proposals.listLogs(q), q);
+  },
+  /** Log rows never change, so neither does this photo. */
+  async logImage(req: Request, res: Response) {
+    const data = await proposals.getLogImage(id(req));
+    res.type('image/jpeg').set('Cache-Control', 'private, max-age=31536000, immutable').send(Buffer.from(data));
   },
   async decide(req: Request, res: Response) {
     ok(res, await proposals.decideProposal(currentUser(req), id(req), dto.decideProposalSchema.parse(req.body)));

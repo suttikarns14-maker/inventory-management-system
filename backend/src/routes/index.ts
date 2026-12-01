@@ -88,11 +88,15 @@ export function apiRouter(): Router {
   // D24: purchase proposals (decisions are ADMIN only)
   r.get('/purchase-proposals', staff, proposal.list);
   r.get('/purchase-proposals/years', staff, proposal.years);
+  // D29: edits, deletions and restores. Before /:id so "logs" is not taken for an id.
+  r.get('/purchase-proposals/logs', staff, proposal.logs);
+  r.get('/purchase-proposals/logs/:id/image', staff, proposal.logImage);
   r.get('/purchase-proposals/:id', staff, proposal.get);
   r.get('/purchase-proposals/:id/image', staff, proposal.image);
   r.post('/purchase-proposals', staff, proposal.create);
   r.put('/purchase-proposals/:id', staff, proposal.update);
   r.delete('/purchase-proposals/:id', staff, proposal.remove);
+  r.post('/purchase-proposals/:id/restore', staff, proposal.restore);
   r.post('/purchase-proposals/:id/decision', admin, proposal.decide);
 
   r.get('/lookups', lookup.all);

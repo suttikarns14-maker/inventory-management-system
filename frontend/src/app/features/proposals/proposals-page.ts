@@ -12,6 +12,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, filter, of, switchMap, tap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReasonDialog, ReasonDialogData } from '../../shared/components/reason-dialog';
@@ -36,6 +37,7 @@ const BADGE: Record<ProposalStatus, string> = {
   imports: [
     ReactiveFormsModule,
     DecimalPipe,
+    RouterLink,
     MatTableModule,
     MatPaginatorModule,
     MatFormFieldModule,
@@ -123,7 +125,7 @@ export class ProposalsPage {
     this.dialog
       .open(ProposalEditDialog, { data: p, width: '720px', maxWidth: '95vw' })
       .afterClosed()
-      .pipe(filter(Boolean))
+      // Also after cancel: someone else may have changed or deleted the row meanwhile (D29).
       .subscribe(() => {
         this.refresh();
         this.loadYears();
@@ -131,7 +133,7 @@ export class ProposalsPage {
   }
 
   protected remove(p: Proposal): void {
-    if (!confirm(`ลบรายการเสนอซื้อ "${p.name}" ใช่ไหม`)) return;
+    if (!confirm(`ลบรายการเสนอซื้อ "${p.name}" ใช่ไหม\nกู้คืนได้ที่ "ประวัติแก้ไข / ลบ"`)) return;
     this.service.remove(p.id).subscribe({
       next: () => {
         this.notify.success('ลบรายการแล้ว');

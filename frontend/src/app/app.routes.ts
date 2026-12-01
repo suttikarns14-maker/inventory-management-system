@@ -107,6 +107,13 @@ export const routes: Routes = [
           import('./features/proposals/proposals-page').then((m) => m.ProposalsPage),
       },
       {
+        path: 'purchase-proposals/logs',
+        title: 'ประวัติแก้ไข / ลบรายการเสนอซื้อ',
+        data: { roles: ['ADMIN', 'STAFF'] },
+        loadComponent: () =>
+          import('./features/proposals/proposal-logs-page').then((m) => m.ProposalLogsPage),
+      },
+      {
         path: 'inventory/requests/:id/approve',
         title: 'อนุมัติคำขอเบิก',
         data: { roles: ['ADMIN', 'STAFF'] },
