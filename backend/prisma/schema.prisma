@@ -57,12 +57,14 @@ model User {
   createdRequests   WithdrawalRequest[]        @relation("RequestCreatedBy")
   requestedRequests WithdrawalRequest[]        @relation("RequestRequester")
   decidedRequests   WithdrawalRequest[]        @relation("RequestDecidedBy")
+  requestsReceived  WithdrawalRequest[]        @relation("RequestReceivedBy")
   deletionLogs      DeletionLog[]
   deletionRestores  DeletionRestore[]
   materialImages    MaterialImage[]
   unitMoves         UnitMove[]
   proposalsCreated  PurchaseProposal[]
   proposalDecisions PurchaseProposalDecision[]
+  proposalLogs      PurchaseProposalLog[]
 
   @@map("users")
 }
@@ -279,6 +281,8 @@ model WithdrawalRequest {
   note                   String?
   /// PNG data URL
   requesterSignature     String                  @map("requester_signature")
+  /// D25: requesterSignature belongs to createdBy, who signed for the requester
+  signedByProxy          Boolean                 @default(false) @map("signed_by_proxy")
   createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   decidedById            String?                 @map("decided_by_id")
   decidedBy              User?                   @relation("RequestDecidedBy", fields: [decidedById], references: [id])
@@ -286,6 +290,12 @@ model WithdrawalRequest {
   rejectReason           String?                 @map("reject_reason")
   /// PNG data URL
   approverSignature      String?                 @map("approver_signature")
+  /// D25: PNG data URL; the requester signs once for the issued goods
+  receiverSignature      String?                 @map("receiver_signature")
+  receivedAt             DateTime?               @map("received_at") @db.Timestamptz(3)
+  /// The account logged in when the requester signed
+  receivedById           String?                 @map("received_by_id")
+  receivedBy             User?                   @relation("RequestReceivedBy", fields: [receivedById], references: [id])
   transactionId          String?                 @unique @map("transaction_id")
   transaction            StockTransaction?       @relation(fields: [transactionId], references: [id])
   items                  WithdrawalRequestItem[]
@@ -415,14 +425,41 @@ model PurchaseProposal {
   createdBy          User                       @relation(fields: [createdById], references: [id])
   createdAt          DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// D29: set = deleted (hidden, can be restored). Rows are never really deleted.
+  deletedAt          DateTime?                  @map("deleted_at") @db.Timestamptz(3)
   image              PurchaseProposalImage?
   decisions          PurchaseProposalDecision[]
+  logs               PurchaseProposalLog[]
 
   @@index([fiscalYear, status])
   @@map("purchase_proposals")
 }
 
 /// D24: the proposal's photo, a browser-shrunk 800x800 JPEG (kept apart so lists skip the bytes).
+enum ProposalAction {
+  UPDATED
+  DELETED
+  RESTORED
+}
+
+/// D29: who edited, deleted or restored a proposal. Append-only (a database trigger refuses changes).
+model PurchaseProposalLog {
+  id            String           @id @default(uuid())
+  proposalId    String           @map("proposal_id")
+  proposal      PurchaseProposal @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  action        ProposalAction
+  /// UPDATED only: [{ field, from, to }]; field "image" = the photo was replaced (see previousImage).
+  changes       Json?
+  previousImage Bytes?           @map("previous_image")
+  userId        String           @map("user_id")
+  user          User             @relation(fields: [userId], references: [id])
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([proposalId])
+  @@index([createdAt])
+  @@map("purchase_proposal_logs")
+}
+
 model PurchaseProposalImage {
   proposalId String           @id @map("proposal_id")
   proposal   PurchaseProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)

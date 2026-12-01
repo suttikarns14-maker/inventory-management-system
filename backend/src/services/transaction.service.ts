@@ -404,8 +404,8 @@ export async function withdrawalHeader(user: SessionUser, input: WithdrawalHeade
 
 // ---- reversal ----
 
-/** Row lock on a transaction: serialises returns and reversals of the same withdrawal (D18). */
-const lockTransaction = (tx: Tx, id: string) => tx.$queryRaw`SELECT id FROM stock_transactions WHERE id = ${id} FOR UPDATE`;
+/** Row lock on a transaction: serialises returns, reversals and receipts of the same withdrawal (D18, D25). */
+export const lockTransaction = (tx: Tx, id: string) => tx.$queryRaw`SELECT id FROM stock_transactions WHERE id = ${id} FOR UPDATE`;
 
 /** Spec §5.3: never edit history; post the opposite movement instead. ADMIN only (route guard). */
 export async function reverseTransaction(admin: SessionUser, id: string, note: string) {

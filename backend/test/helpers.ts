@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import type { Role } from '../src/generated/prisma/client.js';
 import { prisma } from '../src/lib/prisma.js';
+import { SESSION_HEADER } from '../src/middlewares/auth.middleware.js';
 
 export const app = createApp();
 export const PASSWORD = 'password123';
@@ -11,7 +12,7 @@ const hash = bcrypt.hashSync(PASSWORD, 4); // low cost: test speed only
 /** Empties every table so each test starts from a known state. */
 export async function resetDb(): Promise<void> {
   await prisma.$executeRawUnsafe(`
-    TRUNCATE purchase_proposal_decisions, purchase_proposal_images, purchase_proposals, unit_move_items, unit_moves, material_images, deletion_restores, deletion_logs, withdrawal_request_items, withdrawal_requests, transaction_units, material_units, stock_transaction_items, stock_transactions,
+    TRUNCATE purchase_proposal_logs, purchase_proposal_decisions, purchase_proposal_images, purchase_proposals, unit_move_items, unit_moves, material_images, deletion_restores, deletion_logs, withdrawal_request_items, withdrawal_requests, transaction_units, material_units, stock_transaction_items, stock_transactions,
              reference_counters, materials, categories, departments, buildings, storage_locations,
              users RESTART IDENTITY CASCADE`);
 }
@@ -22,16 +23,17 @@ export async function createUser(username: string, role: Role, isActive = true) 
   });
 }
 
-/** A supertest agent that keeps the session cookie, like a browser. */
+/** A supertest agent that keeps the session cookie and sends its login account (D27), like an open page. */
 export async function loginAs(username: string) {
   const agent = request.agent(app);
   const res = await agent.post('/api/v1/auth/login').send({ username, password: PASSWORD });
   if (res.status !== 200) throw new Error(`login ${username} failed: ${JSON.stringify(res.body)}`);
+  agent.set(SESSION_HEADER, `${res.body.data.id}:${res.body.data.role}`);
   return agent;
 }
 
 /** Department ids every withdrawal needs (spec v2.2 Q2); filled by seedBasics(). */
-export const depts = { requestingDepartmentId: '', usingDepartmentId: '', requesterName: 'ผู้เบิกทดสอบ' };
+export const depts = { requestingDepartmentId: '', usingDepartmentId: '', requesterName: 'ผู้เบิกทดสอบ', signedByProxy: false };
 
 /** Body of a simple withdrawal of a QUANTITY material. */
 export const out = (materialId: string, quantity: number, extra: object = {}) => ({

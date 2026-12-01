@@ -17,11 +17,31 @@ if errorlevel 1 goto wait_docker
 
 pushd "%ROOT%backend"
 call npm run db:up
+if errorlevel 1 (
+  echo Database failed to start.
+  popd
+  pause
+  exit /b 1
+)
 popd
 
-rem First run: create the practice database from the real one.
-docker exec inventory_db psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'inventory_sandbox'" | findstr 1 >nul
-if errorlevel 1 call "%ROOT%reset-sandbox.bat" nopause
+rem First run: create the practice database, but only when the check says it is missing.
+rem A failed check must never reset existing practice data.
+set "CHECK=SELECT CASE count(*) WHEN 0 THEN 'missing' ELSE 'found' END FROM pg_database WHERE datname = 'inventory_sandbox'"
+docker exec inventory_db psql -U postgres -tAc "%CHECK%" | findstr found >nul
+if not errorlevel 1 goto sandbox_ready
+docker exec inventory_db psql -U postgres -tAc "%CHECK%" | findstr missing >nul
+if errorlevel 1 (
+  echo Could not check the practice database. Nothing was changed.
+  pause
+  exit /b 1
+)
+call "%ROOT%reset-sandbox.bat" nopause
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+:sandbox_ready
 
 start "Sandbox BE :3100" /d "%ROOT%backend" cmd /k "set SANDBOX=true&& set PORT=3100&& npm run dev"
 start "Sandbox FE :4210" /d "%ROOT%frontend" cmd /k npx ng serve --configuration sandbox

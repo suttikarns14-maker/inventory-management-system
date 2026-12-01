@@ -99,6 +99,15 @@ table {
   break-inside: avoid;
 }
 
+// D25: proxy signer, approver, receiver
+.signatures.three {
+  grid-template-columns: repeat(3, 1fr);
+
+  .sign-box {
+    margin-inline: 4mm;
+  }
+}
+
 .sign {
   text-align: center;
   line-height: 1.6;
@@ -146,7 +155,8 @@ table {
 
 @media (max-width: 600px) {
   .meta,
-  .signatures {
+  .signatures,
+  .signatures.three {
     grid-template-columns: 1fr;
   }
 }

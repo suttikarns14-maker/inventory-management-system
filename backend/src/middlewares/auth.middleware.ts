@@ -58,6 +58,25 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   next();
 }
 
+/** D27: "<userId>:<role>" as the page shows it. */
+export const SESSION_HEADER = 'X-Session-User';
+
+/**
+ * D27: tabs share one cookie, so a tab opened before an account switch still shows the old user.
+ * Refuses when the page's account or role is not the session's. This is only a consistency check:
+ * permissions always come from req.user. Reads may omit the header (photos and download links
+ * cannot send one); writes may not.
+ */
+export function requireSameSession(req: Request, _res: Response, next: NextFunction): void {
+  const { id, role } = currentUser(req);
+  const shown = req.get(SESSION_HEADER);
+  const isRead = req.method === 'GET' || req.method === 'HEAD';
+  if (shown === undefined ? !isRead : shown !== `${id}:${role}`) {
+    throw new AppError(409, 'SESSION_CHANGED', 'บัญชีหรือสิทธิ์ที่ใช้อยู่เปลี่ยนไปแล้ว หรือหน้านี้เป็นรุ่นเก่า กรุณาโหลดหน้าใหม่');
+  }
+  next();
+}
+
 export const requireRole =
   (...roles: Role[]) =>
   (req: Request, _res: Response, next: NextFunction): void => {

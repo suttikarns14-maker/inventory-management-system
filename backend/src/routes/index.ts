@@ -13,7 +13,7 @@ import {
   unit,
   user,
 } from '../controllers/index.js';
-import { requireAuth, requireRole } from '../middlewares/auth.middleware.js';
+import { requireAuth, requireRole, requireSameSession } from '../middlewares/auth.middleware.js';
 import { loginLimiter } from '../middlewares/rate-limit.middleware.js';
 
 /** All routes of spec §4.3, mounted at /api/v1. Roles follow spec §1. */
@@ -28,6 +28,9 @@ export function apiRouter(): Router {
   r.use(requireAuth);
   r.post('/auth/logout', auth.logout);
   r.get('/auth/me', auth.me);
+  // D27: every route that writes, and every sub-router, must stay below this line
+  // (test/session-guard.test.ts checks, and a sub-router must also be added to that test).
+  r.use(requireSameSession);
 
   r.get('/users/options', staff, user.options);
   r.get('/users', admin, user.list);
@@ -74,6 +77,7 @@ export function apiRouter(): Router {
   r.post('/inventory/requests/:id/cancel', requests.cancel);
   r.post('/inventory/requests/:id/approve', staff, requests.approve);
   r.post('/inventory/requests/:id/reject', staff, requests.reject);
+  r.post('/inventory/requests/:id/receive', requests.receive); // D25: USER only as the requester
 
   // Serial numbers and reference lists (spec v2.2 §3)
   r.get('/units', staff, unit.search);
@@ -84,11 +88,15 @@ export function apiRouter(): Router {
   // D24: purchase proposals (decisions are ADMIN only)
   r.get('/purchase-proposals', staff, proposal.list);
   r.get('/purchase-proposals/years', staff, proposal.years);
+  // D29: edits, deletions and restores. Before /:id so "logs" is not taken for an id.
+  r.get('/purchase-proposals/logs', staff, proposal.logs);
+  r.get('/purchase-proposals/logs/:id/image', staff, proposal.logImage);
   r.get('/purchase-proposals/:id', staff, proposal.get);
   r.get('/purchase-proposals/:id/image', staff, proposal.image);
   r.post('/purchase-proposals', staff, proposal.create);
   r.put('/purchase-proposals/:id', staff, proposal.update);
   r.delete('/purchase-proposals/:id', staff, proposal.remove);
+  r.post('/purchase-proposals/:id/restore', staff, proposal.restore);
   r.post('/purchase-proposals/:id/decision', admin, proposal.decide);
 
   r.get('/lookups', lookup.all);

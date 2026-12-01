@@ -13,7 +13,7 @@ function required(name: string): string {
   return value;
 }
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: required('DATABASE_URL') }) });
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: required('DATABASE_URL'), options: '-c TimeZone=UTC' }) });
 
 async function main() {
   const username = required('SEED_ADMIN_USERNAME');

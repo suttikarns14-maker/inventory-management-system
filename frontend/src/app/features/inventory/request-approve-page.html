@@ -12,6 +12,9 @@
       <div><dt>เลขที่คำขอ</dt><dd>{{ r.requestNo }}</dd></div>
       <div><dt>วันที่ขอ</dt><dd>{{ r.createdAt | date }}</dd></div>
       <div><dt>ผู้เบิก</dt><dd>{{ r.requesterName }}</dd></div>
+      @if (r.signedByProxy) {
+        <div><dt>การเซ็น</dt><dd>เซ็นแทนโดย {{ r.createdBy.fullName }}</dd></div>
+      }
       <div><dt>หน่วยงานที่เบิก</dt><dd>{{ r.requestingDepartment.name }}</dd></div>
       <div><dt>หน่วยงานที่ใช้</dt><dd>{{ r.usingDepartment.name }}</dd></div>
       @if (r.building || r.floor) {

@@ -241,7 +241,7 @@ CREATE UNIQUE INDEX users_username_lower_key ON users (lower(username));
 - `@@unique([transactionId, materialId])` กันวัสดุซ้ำในรายการเดียวระดับ DB (C3)
 - `reversalOfId @unique` ทำให้รายการหนึ่งถูกยกเลิกได้ครั้งเดียว
 - ไม่ใช้ `onDelete: Cascade` เพราะรายการรับ-จ่ายจะไม่ถูกลบ
-- ทุกคอลัมน์ `DateTime` ใช้ `@db.Timestamptz(3)` เพื่อให้การเทียบเวลาใน SQL ถูกต้องไม่ว่า server จะตั้ง timezone อะไร
+- ทุกคอลัมน์ `DateTime` ใช้ `@db.Timestamptz(3)` **และ** ทุกการเชื่อมต่อผ่าน `PrismaPg` ต้องเป็น UTC (`options: '-c TimeZone=UTC'`) เพราะ adapter ส่งเวลาโดยไม่มี offset ถ้าใช้ `Timestamptz` อย่างเดียว เวลาที่เก็บจะผิดตาม timezone ของ session ([D28](superpowers/specs/2026-12-01-db-time-zone-design.md))
 - `unitPrice` เป็น optional ใช้บันทึกราคาตอนรับเข้าไว้อ้างอิงเท่านั้น ไม่ได้ใช้ใน Dashboard และไม่บันทึกในรายการ OUT
 - Prisma แปลง `Decimal` เป็น **string** ใน JSON ดังนั้นต้องกำหนด type ฝั่ง front-end ให้ตรงกัน
 
@@ -305,6 +305,7 @@ export class AppError extends Error {
 | `UNAUTHORIZED` | 401 | ไม่มี token, token ไม่ถูกต้อง หรือหมดอายุ |
 | `USER_INACTIVE` | 403 | บัญชีถูกปิด |
 | `FORBIDDEN` | 403 | role ไม่มีสิทธิ์ |
+| `SESSION_CHANGED` | 409 | (D27) header `X-Session-User` (`<userId>:<role>`) ไม่ตรงกับ session หรือไม่มี header ตอนบันทึก (ไม่ใช่ `GET`/`HEAD`) · ตรวจทุก endpoint ยกเว้น `/auth/login`, `/auth/logout`, `/auth/me` และตรวจก่อน role · ถ้าไม่มี session ยังได้ 401 · header นี้ไม่ให้สิทธิ์ |
 | `NOT_FOUND` | 404 | ไม่พบข้อมูล |
 | `DUPLICATE_CODE` | 409 | `code` วัสดุ, ชื่อหมวดหมู่ หรือ username ซ้ำ |
 | `ALREADY_REVERSED` | 409 | ยกเลิกรายการซ้ำ หรือยกเลิกรายการกลับ |
@@ -349,8 +350,11 @@ export class AppError extends Error {
 | | GET | `/purchase-proposals/:id` | ADMIN, STAFF | + `decisions[]` ใหม่สุดก่อน |
 | | GET | `/purchase-proposals/:id/image` | ADMIN, STAFF | `image/jpeg` · cache ยาวเมื่อมี `?v=` |
 | | POST | `/purchase-proposals` | ADMIN, STAFF | `fiscalYear`, `proposerName`, `name`, `shopUrl` (http/https), `image` (JPEG data URL) บังคับ · `brand`, `model`, `estimatedUnitPrice` ไม่บังคับ · body ≤ 512 KB → 201 |
-| | PUT | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) · ไม่ส่ง `image` = ใช้รูปเดิม |
-| | DELETE | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) |
+| | PUT | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) · ไม่ส่ง `image` = ใช้รูปเดิม · (D29) ต้องส่ง `updatedAt` ของแถวที่เห็น ถ้ามีคนแก้ก่อน → 409 `PROPOSAL_CHANGED` · ไม่มีอะไรเปลี่ยน = ไม่บันทึก log |
+| | DELETE | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) · (D29) ซ่อนด้วย `deleted_at` ไม่ลบจริง · endpoint อื่นตอบ 404 ยกเว้นรูป, log และกู้คืน |
+| | POST | `/purchase-proposals/:id/restore` | ADMIN, STAFF | (D29) กู้คืนเป็นรายการเดิม (id, รูป, ผู้บันทึกเดิม) → แถวรายการ · ไม่ได้ถูกลบอยู่ → 409 `ALREADY_RESTORED` |
+| | GET | `/purchase-proposals/logs` | ADMIN, STAFF | (D29) `proposalId`, `action` (UPDATED\|DELETED\|RESTORED), `page`, `limit` · ใหม่สุดก่อน · `changes[]` = `{ field, from, to }` (เฉพาะ UPDATED · `image` ไม่มี from/to), `user`, `proposal` (ข้อมูลปัจจุบัน), `canRestore` |
+| | GET | `/purchase-proposals/logs/:id/image` | ADMIN, STAFF | (D29) รูปเดิมก่อนถูกเปลี่ยน · `image/jpeg` |
 | | POST | `/purchase-proposals/:id/decision` | ADMIN | `{ status: APPROVED\|REJECTED, reason?, updatedAt }` (updatedAt ของแถวที่ ADMIN เห็น ถ้ามีคนแก้ไขระหว่างนั้น → 409 `PROPOSAL_CHANGED`) · ราคาทศนิยมไม่เกิน 2 ตำแหน่ง · เหตุผลบังคับเมื่อไม่อนุมัติหรือเปลี่ยนผล · สถานะเดิมซ้ำ 409 `PROPOSAL_SAME_STATUS` · ชนกัน 409 `PROPOSAL_CHANGED` · เก็บประวัติใน `purchase_proposal_decisions` |
 
 Filter สต็อกต่ำเทียบสอง column จึงใช้ field reference ของ Prisma:

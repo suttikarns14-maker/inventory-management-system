@@ -86,11 +86,17 @@ const readAsDataUrl = (blob: Blob) =>
         </div>
       </div>
 
+      @if (conflict()) {
+        <p class="text-danger" role="alert">
+          มีคนแก้รายการนี้หลังจากคุณเปิดหน้าต่าง สิ่งที่คุณแก้ยังไม่ถูกบันทึก
+          ให้คัดลอกข้อมูลที่ต้องการไว้ กดยกเลิก แล้วเปิดแก้ไขใหม่
+        </p>
+      }
       <div class="actions">
         @if (proposal()) {
           <button mat-button type="button" (click)="cancelled.emit()">ยกเลิก</button>
         }
-        <button mat-flat-button type="submit" [disabled]="busy()">
+        <button mat-flat-button type="submit" [disabled]="busy() || conflict()">
           {{ busy() ? 'กำลังบันทึก...' : proposal() ? 'บันทึกการแก้ไข' : 'เพิ่มรายการ' }}
         </button>
       </div>
@@ -134,6 +140,8 @@ export class ProposalForm implements OnInit {
   /** resetForm() also clears the submitted state, so a fresh form shows no red errors. */
   private readonly formDir = viewChild.required(FormGroupDirective);
   protected readonly busy = signal(false);
+  /** D29: someone saved this proposal first. Stays open so the typed text is not lost. */
+  protected readonly conflict = signal(false);
   protected readonly preview = signal<string | null>(null);
   protected readonly imageError = signal<string | null>(null);
   /** New photo as a JPEG data URL; null = none picked (keep the current one when editing). */
@@ -193,6 +201,8 @@ export class ProposalForm implements OnInit {
     const editing = this.proposal();
     if (!editing && !this.image) this.imageError.set('กรุณาเลือกรูป');
     this.form.markAllAsTouched();
+    // Enter submits too, even while the save button is disabled.
+    if (this.busy() || this.conflict()) return;
     if (this.form.invalid || (!editing && !this.image)) return;
 
     const v = this.form.getRawValue();
@@ -201,6 +211,7 @@ export class ProposalForm implements OnInit {
       brand: v.brand.trim() || null,
       model: v.model.trim() || null,
       ...(this.image && { image: this.image }),
+      ...(editing && { updatedAt: editing.updatedAt }),
     };
     this.busy.set(true);
     (editing ? this.service.update(editing.id, body) : this.service.create(body)).subscribe({
@@ -212,7 +223,11 @@ export class ProposalForm implements OnInit {
       },
       error: (err) => {
         this.busy.set(false);
-        // 409: decided or changed by someone else meanwhile; the caller closes and shows the current row.
+        if (apiError(err)?.code === 'PROPOSAL_CHANGED') {
+          this.conflict.set(true);
+          return;
+        }
+        // Other 409: already decided; the caller closes and shows the current row.
         if (err instanceof HttpErrorResponse && err.status === 409) {
           this.notify.error(err);
           this.stale.emit();

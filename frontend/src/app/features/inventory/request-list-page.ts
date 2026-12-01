@@ -13,6 +13,7 @@ import { ReasonDialog, ReasonDialogData } from '../../shared/components/reason-d
 import { Page } from '../../shared/models/api';
 import { REQUEST_STATUS_LABELS, RequestQuery, RequestStatus, WithdrawalRequest } from '../../shared/models/request';
 import { Notify } from '../../shared/services/notify';
+import { awaitsReceipt, canSignReceipt } from './request-receipt';
 import { RequestService } from './request.service';
 
 const STATUS_BADGE: Record<RequestStatus, string> = {
@@ -49,7 +50,7 @@ export class RequestListPage {
   protected readonly statusLabels = REQUEST_STATUS_LABELS;
   protected readonly statuses = Object.keys(REQUEST_STATUS_LABELS) as RequestStatus[];
   protected readonly badge = STATUS_BADGE;
-  protected readonly query = signal<RequestQuery>({ page: 1, limit: 20, status: this.isStaff ? 'PENDING' : undefined });
+  protected readonly query = signal<RequestQuery>({ page: 1, limit: 20 });
   protected readonly result = signal<Page<WithdrawalRequest> | null>(null);
   protected readonly loading = signal(false);
 
@@ -67,12 +68,23 @@ export class RequestListPage {
     return this.isStaff && r.status === 'PENDING' && !this.isMine(r);
   }
 
+  protected readonly awaitsReceipt = awaitsReceipt;
+
+  protected canSign(r: WithdrawalRequest): boolean {
+    return canSignReceipt(r, this.auth.user());
+  }
+
   protected canCancel(r: WithdrawalRequest): boolean {
     return r.status === 'PENDING' && this.isMine(r);
   }
 
-  protected setStatus(status: RequestStatus | undefined): void {
-    this.query.update((q) => ({ ...q, status, page: 1 }));
+  /** D25: "awaiting receipt" sits in the status filter but is its own API flag. */
+  protected setFilter(value: RequestStatus | 'AWAITING_RECEIPT' | ''): void {
+    const filter: Pick<RequestQuery, 'status' | 'awaitingReceipt'> =
+      value === 'AWAITING_RECEIPT'
+        ? { status: undefined, awaitingReceipt: true }
+        : { status: value || undefined, awaitingReceipt: undefined };
+    this.query.update((q) => ({ ...q, ...filter, page: 1 }));
     this.load();
   }
 

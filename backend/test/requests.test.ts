@@ -80,6 +80,35 @@ describe('withdrawal requests: create, read, cancel', () => {
     expect(again.body.error.code).toBe('REQUEST_NOT_PENDING');
   });
 
+  it('needs to know who signed when withdrawing for someone else', async () => {
+    const staff = await loginAs('staff');
+    const missing = await staff.post(REQ).send(request(fx.paper.id, 1, { signedByProxy: undefined }));
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.code).toBe('VALIDATION_ERROR');
+    expect(missing.body.error.details[0].field).toBe('signedByProxy');
+    for (const signedByProxy of [true, false]) {
+      const res = await staff.post(REQ).send(request(fx.paper.id, 1, { signedByProxy }));
+      expect(res.status).toBe(201);
+      expect(res.body.data).toMatchObject({ signedByProxy, receivedAt: null, receivedBy: null });
+    }
+  });
+
+  it('refuses a proxy signature on your own withdrawal', async () => {
+    const staffUser = await prisma.user.findUniqueOrThrow({ where: { username: 'staff' } });
+    for (const [who, extra] of [
+      ['user', {}],
+      ['staff', { requesterId: staffUser.id }],
+    ] as const) {
+      const agent = await loginAs(who);
+      const own = (signedByProxy?: boolean) => agent.post(REQ).send(request(fx.paper.id, 1, { ...extra, signedByProxy }));
+      const bad = await own(true);
+      expect(bad.status).toBe(400);
+      expect(bad.body.error.details[0].field).toBe('signedByProxy');
+      expect((await own()).body.data.signedByProxy).toBe(false);
+      expect((await own(false)).body.data.signedByProxy).toBe(false);
+    }
+  });
+
   it('refuses a direct OUT transaction', async () => {
     const admin = await loginAs('admin');
     const res = await admin
@@ -260,5 +289,168 @@ describe('pending quantity and withdrawal document', () => {
     const admin = await loginAs('admin');
     const receipt = (await admin.post('/api/v1/inventory/transactions').send({ type: 'IN', items: [{ materialId: fx.paper.id, quantity: 1 }] })).body.data;
     expect((await admin.get(`/api/v1/inventory/transactions/${receipt.id}/document`)).body.data.request).toBeNull();
+  });
+});
+
+describe('signing for goods later (D25)', () => {
+  const TXN = '/api/v1/inventory/transactions';
+  /** A request staff signed for someone else; `extra` can name an account. */
+  const proxy = async (quantity = 5, extra: object = {}) =>
+    (await (await loginAs('staff')).post(REQ).send(request(fx.paper.id, quantity, { signedByProxy: true, ...extra }))).body.data as { id: string };
+  const approve = async (id: string, quantity = 5) =>
+    (await (await loginAs('admin')).post(`${REQ}/${id}/approve`).send(approval(fx.paper.id, quantity))).body.data as {
+      id: string;
+      transaction: { id: string };
+    };
+  const receive = async (who: string, id: string, signature: unknown = SIG) =>
+    (await loginAs(who)).post(`${REQ}/${id}/receive`).send({ signature });
+  const waiting = async (who = 'staff', more = '') =>
+    (await (await loginAs(who)).get(`${REQ}?awaitingReceipt=true${more}`)).body.meta.total as number;
+  const row = (id: string) => prisma.withdrawalRequest.findUniqueOrThrow({ where: { id } });
+
+  it('stock moves on approval, not when the goods are signed for', async () => {
+    const { id } = await proxy();
+    expect(await stockOf(fx.paper.id)).toBe(20);
+    expect(await waiting()).toBe(0);
+    await approve(id);
+    expect(await stockOf(fx.paper.id)).toBe(15);
+    expect(await waiting()).toBe(1);
+    expect(await waiting('staff', '&status=PENDING')).toBe(0);
+
+    const res = await receive('staff', id);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ status: 'APPROVED', receivedBy: { fullName: 'ผู้ใช้ staff' } });
+    expect(res.body.data.receivedAt).toEqual(expect.any(String));
+    expect(await stockOf(fx.paper.id)).toBe(15);
+    expect(await waiting()).toBe(0);
+
+    const staff = await loginAs('staff');
+    const detail = (await staff.get(`${REQ}/${id}`)).body.data;
+    const listed = (await staff.get(REQ)).body.data[0];
+    for (const shown of [res.body.data, detail, listed]) {
+      expect(shown.id).toBe(id);
+      for (const key of ['requesterSignature', 'approverSignature', 'receiverSignature']) expect(shown).not.toHaveProperty(key);
+    }
+  });
+
+  it('the requester signs from their own account; other users get 404', async () => {
+    const { id } = await proxy(5, { requesterId: fx.user.id });
+    await approve(id);
+    expect(await waiting('user')).toBe(1);
+    expect(await waiting('user2')).toBe(0);
+    expect((await receive('user2', id)).status).toBe(404);
+    const res = await receive('user', id);
+    expect(res.status).toBe(200);
+    expect(res.body.data.receivedBy.id).toBe(fx.user.id);
+  });
+
+  it('a creator who is now a USER cannot sign for the requester', async () => {
+    const { id } = await proxy(5, { requesterId: fx.user.id });
+    await approve(id);
+    await prisma.user.update({ where: { username: 'staff' }, data: { role: 'USER' } });
+    expect((await (await loginAs('staff')).get(`${REQ}/${id}`)).status).toBe(200);
+    const res = await receive('staff', id);
+    expect(res.status).toBe(404);
+    expect(res.body.error.message).toBe('ไม่พบคำขอเบิก');
+    expect((await row(id)).receivedAt).toBeNull();
+  });
+
+  it('needs a png signature', async () => {
+    const { id } = await proxy();
+    await approve(id);
+    const staff = await loginAs('staff');
+    // Not receive(): its default would replace undefined.
+    for (const signature of [undefined, 'abc', 'data:image/png;base64,aGVsbG8=']) {
+      const res = await staff.post(`${REQ}/${id}/receive`).send({ signature });
+      expect(res.status).toBe(400);
+      expect(res.body.error.details[0].field).toBe('signature');
+    }
+    expect((await row(id)).receivedAt).toBeNull();
+  });
+
+  it('refuses requests that cannot be signed for', async () => {
+    const staff = await loginAs('staff');
+    const pending = (await proxy(1)).id;
+    const rejected = (await proxy(1)).id;
+    expect((await (await loginAs('admin')).post(`${REQ}/${rejected}/reject`).send({ reason: 'ไม่ใช้' })).status).toBe(200);
+    const cancelled = (await proxy(1)).id;
+    expect((await staff.post(`${REQ}/${cancelled}/cancel`)).status).toBe(200);
+    const signedInPerson = (await proxy(1, { signedByProxy: false })).id;
+    await approve(signedInPerson, 1);
+    const done = (await proxy(1)).id;
+    await approve(done, 1);
+    expect((await receive('staff', done)).status).toBe(200);
+    const before = await row(done);
+
+    for (const id of [pending, rejected, cancelled, signedInPerson, done]) {
+      const res = await receive('admin', id, SIG.replace('=', 'A'));
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('REQUEST_NOT_RECEIVABLE');
+    }
+    expect(await row(done)).toEqual(before);
+  });
+
+  it('lets only one of two simultaneous signatures win', async () => {
+    const { id } = await proxy();
+    await approve(id);
+    const agents = [await loginAs('staff'), await loginAs('admin')];
+    const results = await Promise.all(agents.map((a) => a.post(`${REQ}/${id}/receive`).send({ signature: SIG })));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
+  it('a reversed withdrawal is neither awaiting nor signable', async () => {
+    const { id } = await proxy();
+    const { transaction } = await approve(id);
+    expect((await (await loginAs('admin')).post(`${TXN}/${transaction.id}/reverse`).send({ note: 'ไม่มารับ' })).status).toBe(201);
+    expect(await waiting()).toBe(0);
+    const res = await receive('staff', id);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('REQUEST_NOT_RECEIVABLE');
+  });
+
+  it('a return does not stop the signature', async () => {
+    const { id } = await proxy();
+    const { transaction } = await approve(id);
+    const returned = await (await loginAs('staff'))
+      .post(`${TXN}/${transaction.id}/return`)
+      .send({ note: 'คืน', items: [{ materialId: fx.paper.id, quantity: 5 }] });
+    expect(returned.status).toBe(201);
+    expect(await waiting()).toBe(1);
+    expect((await receive('staff', id)).status).toBe(200);
+  });
+
+  it('a signed withdrawal can still be reversed and keeps its signature', async () => {
+    const { id } = await proxy();
+    const { transaction } = await approve(id);
+    expect((await receive('staff', id)).status).toBe(200);
+    const admin = await loginAs('admin');
+    expect((await admin.post(`${TXN}/${transaction.id}/reverse`).send({ note: 'ผิด' })).status).toBe(201);
+    const doc = (await admin.get(`${TXN}/${transaction.id}/document`)).body.data;
+    expect(doc.transaction.reversedBy).not.toBeNull();
+    expect(doc.request.receiverSignature).toBe(SIG);
+  });
+
+  it('the document names every signer and lists what was issued', async () => {
+    const { id } = await proxy(5);
+    const { transaction } = await approve(id, 3);
+    const document = async () =>
+      (await (await loginAs('admin')).get(`${TXN}/${transaction.id}/document`)).body.data;
+    const before = await document();
+    expect(before.request).toMatchObject({
+      signedByProxy: true,
+      createdBy: { fullName: 'ผู้ใช้ staff' },
+      requester: null,
+      receiverSignature: null,
+      receivedAt: null,
+      receivedBy: null,
+    });
+    expect(before.transaction.items[0].quantity).toBe(3);
+
+    await receive('staff', id);
+    expect((await document()).request).toMatchObject({
+      receiverSignature: SIG,
+      receivedAt: expect.any(String),
+      receivedBy: { fullName: 'ผู้ใช้ staff' },
+    });
   });
 });

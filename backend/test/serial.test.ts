@@ -129,7 +129,7 @@ const REQ = '/api/v1/inventory/requests';
 describe('withdrawal details (spec v2.2 D10, D11, Q2)', () => {
   it('requires both departments; either may be a main or a sub department', async () => {
     const staff = await loginAs('staff');
-    const base = { requesterName: 'x', signature: SIG, items: [{ materialId: fx.paper.id, quantity: 1 }] };
+    const base = { requesterName: 'x', signedByProxy: false, signature: SIG, items: [{ materialId: fx.paper.id, quantity: 1 }] };
     const none = await staff.post(REQ).send(base);
     expect(none.body.error.details.map((d: { field: string }) => d.field).sort()).toEqual([
       'requestingDepartmentId',
