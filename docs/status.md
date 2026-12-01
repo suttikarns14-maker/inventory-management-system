@@ -173,12 +173,12 @@
 - ยังไม่แก้: `npm run typecheck` ไม่ตรวจไฟล์ test (มี type error 4 จุดใน `time-migration.test.ts` ไม่กระทบการทำงาน) · test กู้คืนวัสดุตรวจแค่เวลาสร้างวัสดุ
 - เอกสารออกแบบ `docs/superpowers/specs/2026-12-01-db-time-zone-design.md` · แผน `docs/superpowers/plans/2026-12-01-db-time-zone.md`
 
-### Part 15: log และกู้คืนรายการเสนอซื้อ (D29) (branch `feat/proposal-log` ยังไม่ merge)
+### Part 15: log และกู้คืนรายการเสนอซื้อ (D29) ✅ (merge เข้า `develop` แล้ว 2026-12-01)
 - [x] DB: `purchase_proposals.deleted_at`, ตาราง `purchase_proposal_logs` + trigger กันแก้/ลบ (migration `20261201190000_proposal_logs`)
 - [x] API: log, รูปเดิม, กู้คืน, กันบันทึกทับ · ล็อกแถวและเขียน log ใน transaction เดียวกัน
 - [x] FE: หน้า "ประวัติแก้ไข / ลบ" (จากปุ่มบนหน้าและปุ่มของแต่ละรายการ), ปุ่มกู้คืน, คำเตือนเมื่อมีคนบันทึกก่อน
 - [x] Test: BE 197 (ใหม่ 9), FE 54 (ใหม่ 2), browser 23 จุดตรวจบน DB ทดสอบ (STAFF 2 บัญชี, แท็บเก่า, ADMIN, USER, จอ 390px)
-- [ ] **migrate DB จริงและ sandbox ก่อนใช้โค้ดนี้** (ยังไม่ได้ทำ ต้องขออนุญาตและสำรองก่อน)
+- [x] **migrate DB จริงและ sandbox แล้ว (2026-12-01):** สำรองทั้งสองชุดและทดลองกู้ตรงกัน → ซ้อมบนสำเนา → migrate · ข้อมูลเดิมไม่ตรง 0 ตาราง (ไฟล์สำรอง `backend/backups/before-proposal-logs-*20261201-222801.sql`)
 
 ### Part 10: ที่เก็บรายชิ้น + ย้าย + ประวัติการย้าย (D23 ส่วน 2) ✅ (branch `feat/sku-unit-locations` ยังไม่ merge)
 - [x] DB: `unit_moves`, `unit_move_items`, enum `MoveSource` (migration `20261129200000_unit_moves` · รันกับ DB จริงแล้ว)
