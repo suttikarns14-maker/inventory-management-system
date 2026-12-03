@@ -63,9 +63,9 @@ export class RequestListPage {
     return r.createdBy.id === me || r.requester?.id === me;
   }
 
-  /** Nobody decides on a request they created or that is in their name. */
+  /** STAFF never decides on a request they created or that is in their name; ADMIN may. */
   protected canDecide(r: WithdrawalRequest): boolean {
-    return this.isStaff && r.status === 'PENDING' && !this.isMine(r);
+    return this.isStaff && r.status === 'PENDING' && (this.auth.user()?.role === 'ADMIN' || !this.isMine(r));
   }
 
   protected readonly awaitsReceipt = awaitsReceipt;
