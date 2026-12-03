@@ -146,14 +146,15 @@ describe('withdrawal requests: approve, reject', () => {
     expect(after.transaction.reversedBy.referenceNo).toMatch(/^TXN-/);
   });
 
-  it('decidable=true leaves out requests created by or for the viewer', async () => {
+  it('decidable=true leaves out requests created by or for a STAFF viewer, but not for ADMIN', async () => {
     await pending(1);
     const staff = await loginAs('staff');
     await staff.post(REQ).send(request(fx.paper.id, 1, { requesterName: 'คนนอก' }));
+    await (await loginAs('admin')).post(REQ).send(request(fx.paper.id, 1, { requesterName: 'คนนอก' }));
     const count = async (who: string) =>
       (await (await loginAs(who)).get(`${REQ}?status=PENDING&decidable=true`)).body.meta.total;
-    expect(await count('staff')).toBe(1);
-    expect(await count('admin')).toBe(2);
+    expect(await count('staff')).toBe(2);
+    expect(await count('admin')).toBe(3);
   });
 
   it('lets the approver reduce the quantity', async () => {
@@ -174,13 +175,18 @@ describe('withdrawal requests: approve, reject', () => {
     expect((await staff.get(`${REQ}/${req.id}`)).body.data.status).toBe('PENDING');
   });
 
-  it('forbids approving your own request, and USER approving at all', async () => {
+  it('forbids STAFF approving their own request (ADMIN may), and USER approving at all', async () => {
     const staff = await loginAs('staff');
     const own = (await staff.post(REQ).send(request(fx.paper.id, 1, { requesterName: 'คนนอก' }))).body.data;
     const self = await staff.post(`${REQ}/${own.id}/approve`).send(approval(fx.paper.id, 1));
     expect(self.status).toBe(403);
     expect((await staff.post(`${REQ}/${own.id}/reject`).send({ reason: 'x' })).status).toBe(403);
     expect((await (await loginAs('admin')).post(`${REQ}/${own.id}/approve`).send(approval(fx.paper.id, 1))).status).toBe(200);
+
+    const admin = await loginAs('admin');
+    const mine = async () => (await admin.post(REQ).send(request(fx.paper.id, 1, { requesterName: 'คนนอก' }))).body.data;
+    expect((await admin.post(`${REQ}/${(await mine()).id}/approve`).send(approval(fx.paper.id, 1))).status).toBe(200);
+    expect((await admin.post(`${REQ}/${(await mine()).id}/reject`).send({ reason: 'x' })).status).toBe(200);
 
     const req = await pending(1);
     expect((await (await loginAs('user2')).post(`${REQ}/${req.id}/approve`).send(approval(fx.paper.id, 1))).status).toBe(403);

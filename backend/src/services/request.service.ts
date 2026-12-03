@@ -141,7 +141,7 @@ export async function listRequests(user: SessionUser, q: z.infer<typeof listRequ
     ...visibleTo(user),
     // AND keeps status and the USER OR filter from visibleTo intact.
     AND: [
-      ...(q.decidable
+      ...(q.decidable && user.role !== 'ADMIN'
         ? [{ createdById: { not: user.id } }, { OR: [{ requesterId: null }, { requesterId: { not: user.id } }] }]
         : []),
       ...(q.awaitingReceipt ? [awaitingReceipt] : []),
@@ -174,11 +174,11 @@ export async function cancelRequest(user: SessionUser, id: string) {
   return getRequest(user, id);
 }
 
-/** Approvers are STAFF/ADMIN (route guard) who neither created the request nor are its requester. */
+/** Approvers are STAFF/ADMIN (route guard); STAFF may not decide a request they created or that is in their name. */
 async function decidable(user: SessionUser, id: string) {
   const request = await prisma.withdrawalRequest.findUnique({ where: { id }, include: { items: true } });
   if (!request) throw notFound('ไม่พบคำขอเบิก');
-  if (request.createdById === user.id || request.requesterId === user.id) {
+  if (user.role !== 'ADMIN' && (request.createdById === user.id || request.requesterId === user.id)) {
     throw new AppError(403, 'FORBIDDEN', 'อนุมัติหรือปฏิเสธคำขอของตัวเองไม่ได้');
   }
   return request;

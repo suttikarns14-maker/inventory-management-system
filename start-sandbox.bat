@@ -2,6 +2,9 @@
 rem Start the practice copy: back-end on 3100, front-end on 4210, database inventory_sandbox.
 setlocal
 set "ROOT=%~dp0"
+rem "mobile" (from start-sandbox-mobile.bat) lets phones on the same Wi-Fi open the front-end.
+set "FE_HOST="
+if /i "%~1"=="mobile" set "FE_HOST= --host 0.0.0.0"
 set "DOCKER_DIR=%LOCALAPPDATA%\Programs\DockerDesktop"
 set "PATH=%DOCKER_DIR%\resources\bin;%PATH%"
 
@@ -44,8 +47,13 @@ if errorlevel 1 (
 :sandbox_ready
 
 start "Sandbox BE :3100" /d "%ROOT%backend" cmd /k "set SANDBOX=true&& set PORT=3100&& npm run dev"
-start "Sandbox FE :4210" /d "%ROOT%frontend" cmd /k npx ng serve --configuration sandbox
+start "Sandbox FE :4210" /d "%ROOT%frontend" cmd /k "npx ng serve --configuration sandbox%FE_HOST%"
 
 echo Practice site: http://localhost:4210 (ready in about 30 seconds)
+if defined FE_HOST (
+  echo On the phone, open the "Network: ... Wi-Fi" address shown in the "Sandbox FE :4210" window.
+  echo If Windows Firewall asks, allow Private networks only.
+  pause
+)
 echo To start over with fresh real data, run reset-sandbox.bat
 timeout /t 8 >nul
