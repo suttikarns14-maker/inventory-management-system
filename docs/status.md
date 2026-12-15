@@ -181,7 +181,7 @@
 - [x] **migrate DB จริงและ sandbox แล้ว (2026-12-01):** สำรองทั้งสองชุดและทดลองกู้ตรงกัน → ซ้อมบนสำเนา → migrate · ข้อมูลเดิมไม่ตรง 0 ตาราง (ไฟล์สำรอง `backend/backups/before-proposal-logs-*20261201-222801.sql`)
 
 ### งานข้อมูลและเครื่องมือ (2026-12-04)
-- [x] เติมอาคาร/ชั้นประจำหน่วยงาน 56 หน่วยงานใน DB จริงจาก `Book1.xlsx` (เติมเฉพาะช่องว่าง · สำรองไว้ที่ `backend/backups/before-department-places-20261204-000216.sql`) · sandbox ยังไม่ได้เติม
+- [x] เติมอาคาร/ชั้นประจำหน่วยงาน 56 หน่วยงานใน DB จริงจาก `Book1.xlsx` (เติมเฉพาะช่องว่าง · สำรองไว้ที่ `backend/backups/before-department-places-20261204-000216.sql`) · sandbox ได้ค่าเหล่านี้แล้วจากการ reset (2026-12-14)
 - [x] คู่มือการใช้งาน (Word 52 หน้า แยก User/Staff/Admin) อยู่นอก repo ดูที่ `docs/handoff.md`
 - [x] `start-sandbox-mobile.bat`: เปิด sandbox ให้มือถือที่ต่อ Wi-Fi เดียวกันเข้าได้ (FE `--host 0.0.0.0` · ใช้เฉพาะ Wi-Fi ที่เชื่อถือได้)
 
