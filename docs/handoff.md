@@ -12,8 +12,8 @@
 - **sandbox ถูก reset แล้ว** (ผู้ใช้ทำเองเมื่อ 2026-12-14 หลังคำขอ `REQ-20261214-001` ของ DB จริง จึงมีใบนั้นติดมาด้วย) ใบเซ็นแทน `REQ-20261201-*` ไม่มีแล้ว · ตอนนี้มีใบเซ็นแทน `REQ-20261214-001` (รอเซ็นรับ) คำขอ `REQ-20261214-002` ที่สร้างใน sandbox และรายการเสนอซื้อ 1 รายการที่ผู้ใช้อาจกำลังทดลอง · **ห้ามรัน `reset-sandbox.bat`** หรือปิด server ที่พอร์ต 3100/4210 ถ้าผู้ใช้ไม่ได้สั่ง
 - **Git:** เหลือ branch `develop` และ `main` ทั้งในเครื่องและบน GitHub · ปล่อยเข้า `main` ล่าสุด 2026-12-15 (c47c80f) · ตอนจบ session working copy อยู่ที่ `develop`
 
-### 2026-12-17 Dashboard ใหม่: กราฟ + เลือกช่วงวันที่แบบ Looker (deploy ระบบจริงแล้ว · ยังไม่ commit)
-- **แทนตัวเลือกปีงบที่ทำก่อนหน้าในวันเดียวกัน** (ลบ `GET /dashboard/fiscal-years` และ `?fiscalYear=` แล้ว) · โค้ดอยู่ใน branch `feat/dashboard-fiscal-year` ยังไม่ commit และพางานรหัสผ่านด้านล่างที่ยังไม่ commit มาด้วย
+### 2026-12-17 Dashboard ใหม่: กราฟ + เลือกช่วงวันที่แบบ Looker (deploy ระบบจริงแล้ว · merge เข้า  แล้ว)
+- **แทนตัวเลือกปีงบที่ทำก่อนหน้าในวันเดียวกัน** (ลบ `GET /dashboard/fiscal-years` และ `?fiscalYear=` แล้ว) · commit `a0d7d2f` บน branch `feat/dashboard-fiscal-year` (งานรหัสผ่านด้านล่างแยกเป็น commit `05f2a24`) แล้ว merge เข้า `develop` ที่ `bbec4fb` · ยังไม่ push และยังไม่เข้า `main`
 - ปุ่มช่วงข้อมูลแบบ Looker (`date-range-picker.ts`): ทุกปี (ค่าเริ่มต้น) / ปีงบนี้ / ปีงบที่แล้ว / 12 เดือน / 90 / 30 วัน / กำหนดเอง · ไม่จำค่าเมื่อรีเฟรช · หน้าแบ่งโซน "ในช่วงที่เลือก" กับ "สถานะปัจจุบัน" · กราฟ SVG วาดเอง (`features/dashboard/charts/`) ไม่มี chart library · กดการ์ด/ปุ่ม "ดูตาราง" เปิด MatDialog ตารางเต็ม
 - BE: `GET /dashboard/withdrawal-trend?from&to` (รายเดือน เติมเดือนว่างเป็น 0), `GET /dashboard/data-range` (วันที่รายการแรก), `by-department` รับ `from/to` · `monthly-withdrawals` เหลือใช้ใน Excel export เท่านั้น · สเปก §4.3/§6.6/§6.7/§8.6 อัปเดตแล้ว · ไม่มี migration
 - แผน/ออกแบบ: `docs/superpowers/plans/2026-12-17-dashboard-charts.md`, `docs/superpowers/specs/2026-12-17-dashboard-charts-design.md`
