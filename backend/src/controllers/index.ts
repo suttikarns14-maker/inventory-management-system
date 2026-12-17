@@ -39,6 +39,10 @@ export const auth = {
   me(req: Request, res: Response) {
     ok(res, currentUser(req));
   },
+  async changePassword(req: Request, res: Response) {
+    await users.changeOwnPassword(currentUser(req), dto.changePasswordSchema.parse(req.body));
+    ok(res, null);
+  },
 };
 
 export const user = {
@@ -56,7 +60,7 @@ export const user = {
     ok(res, await users.updateUser(currentUser(req), id(req), dto.updateUserSchema.parse(req.body)));
   },
   async resetPassword(req: Request, res: Response) {
-    await users.resetPassword(id(req), dto.resetPasswordSchema.parse(req.body).password);
+    await users.resetPassword(currentUser(req), id(req), dto.resetPasswordSchema.parse(req.body));
     ok(res, null);
   },
 };

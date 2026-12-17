@@ -68,7 +68,8 @@
 **🆕 US-0.2 จัดการบัญชีผู้ใช้** (ADMIN) ที่หน้า `/settings/users`
 - ดูรายชื่อ, เพิ่มผู้ใช้, แก้ชื่อหรือ role, ปิด/เปิดใช้งาน และตั้งรหัสผ่านใหม่
 - **username:** 3-50 ตัวอักษร ใช้ได้เฉพาะ `A-Z a-z 0-9 . _ -` ห้ามซ้ำกัน (ไม่สนตัวพิมพ์เล็กใหญ่) และ**เปลี่ยนภายหลังไม่ได้**
-- **รหัสผ่าน:** อย่างน้อย 8 ตัวอักษร
+- **รหัสผ่าน (2026-12-17):** รหัสใหม่ (เพิ่มผู้ใช้และตั้งรหัสใหม่) อย่างน้อย 8 ตัวอักษร และต้องมีตัวพิมพ์เล็ก ตัวพิมพ์ใหญ่ ตัวเลข และอักขระพิเศษ (ASCII เช่น `! @ # $ % -`) · รหัสเดิมที่ไม่ผ่านกฎยังล็อกอินได้
+- **ตั้งรหัสผ่านใหม่ / เปลี่ยนรหัสผ่านตัวเอง (2026-12-17):** ADMIN ตั้งให้ผู้อื่นที่หน้าจัดการผู้ใช้ (`PUT /users/:id/password`) · ทุก role เปลี่ยนรหัสของตัวเองจากเมนูชื่อผู้ใช้มุมขวาบน (`PUT /auth/password` รหัสใหม่ต้องไม่ซ้ำรหัสปัจจุบัน) · ทั้งสองแบบต้องกรอกรหัสผ่านปัจจุบัน**ของคนที่ล็อกอินอยู่** และกรอกรหัสใหม่ 2 ครั้ง (ช่องยืนยันตรวจที่หน้าเว็บ) · ส่ง `{ currentPassword, password }` ถ้ารหัสปัจจุบันผิดตอบ 400 `VALIDATION_ERROR` ที่ field `currentPassword` · ทำไม่สำเร็จ 5 ครั้งใน 15 นาทีต่อ IP ได้ 429 `TOO_MANY_REQUESTS` · session ที่ล็อกอินอยู่ (รวมเครื่องอื่น) ไม่ถูกออกจากระบบ
 - **ไม่มีการลบผู้ใช้** เพราะประวัติรับ-จ่ายต้องอ้างถึงผู้ทำรายการได้เสมอ
 - ADMIN ห้ามลด role หรือปิดบัญชีของตัวเอง เพื่อกันไม่ให้ระบบเหลือแต่คนที่ไม่มี ADMIN
 - Admin คนแรกสร้างจาก seed script
@@ -319,10 +320,11 @@ export class AppError extends Error {
 | **Auth** | POST | `/auth/login` | Public | rate limited, set cookie (ดู §7) |
 | | POST | `/auth/logout` | ทุก role | ล้าง cookie |
 | | GET | `/auth/me` | ทุก role | |
+| | PUT | `/auth/password` | ทุก role | เปลี่ยนรหัสผ่านตัวเอง (body `{ currentPassword, password }`, US-0.2) |
 | **Users** | GET | `/users` | ADMIN | `search`, `role`, `isActive`, `page`, `limit` |
 | | POST | `/users` | ADMIN | 201 |
 | | PUT | `/users/:id` | ADMIN | `fullName`, `role`, `isActive` (ห้ามแก้ตัวเอง) |
-| | PUT | `/users/:id/password` | ADMIN | ตั้งรหัสผ่านใหม่ |
+| | PUT | `/users/:id/password` | ADMIN | ตั้งรหัสผ่านใหม่ (body `{ currentPassword, password }`, US-0.2) |
 | **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า · มี `codePrefix` = ส่วนหน้า `-` ของรหัสวัสดุที่ใช้มากสุดในหมวด (null ถ้ายังไม่มีวัสดุ) |
 | | POST | `/categories` | ADMIN | 201 |
 | | PUT | `/categories/:id` | ADMIN | |

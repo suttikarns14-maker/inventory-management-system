@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Role, ROLE_LABELS, User, USERNAME_PATTERN } from '../../shared/models/user';
 import { Notify } from '../../shared/services/notify';
 import { applyServerErrors } from '../../shared/utils/api-error';
+import { PASSWORD_HINT, strongPassword } from '../../shared/utils/password';
 import { UserService } from './user.service';
 
 /** Create (data = null) or edit a user. Closes with the saved user. */
@@ -56,9 +57,13 @@ import { UserService } from './user.service';
           <mat-form-field>
             <mat-label>รหัสผ่านเริ่มต้น</mat-label>
             <input matInput type="password" formControlName="password" autocomplete="new-password" />
-            <mat-hint>อย่างน้อย 8 ตัวอักษร</mat-hint>
+            <mat-hint>{{ passwordHint }}</mat-hint>
             <mat-error>
-              {{ form.controls.password.getError('server') ?? 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร' }}
+              {{
+                form.controls.password.getError('server') ??
+                  form.controls.password.getError('password') ??
+                  'กรุณากรอกรหัสผ่านเริ่มต้น'
+              }}
             </mat-error>
           </mat-form-field>
         }
@@ -87,6 +92,7 @@ export class UserDialog {
 
   protected readonly roles: Role[] = ['ADMIN', 'STAFF', 'USER'];
   protected readonly roleLabels = ROLE_LABELS;
+  protected readonly passwordHint = PASSWORD_HINT;
   protected readonly saving = signal(false);
   protected readonly form = inject(FormBuilder).nonNullable.group({
     username: [
@@ -96,7 +102,7 @@ export class UserDialog {
     fullName: [this.user?.fullName ?? '', Validators.required],
     role: [this.user?.role ?? ('USER' as Role)],
     isActive: [this.user?.isActive ?? true],
-    password: ['', this.user ? [] : [Validators.required, Validators.minLength(8)]],
+    password: ['', this.user ? [] : [Validators.required, strongPassword]],
   });
 
   protected save(): void {

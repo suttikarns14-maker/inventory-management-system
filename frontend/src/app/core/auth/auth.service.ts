@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, tap } from 'rxjs';
 import { ApiSuccess } from '../../shared/models/api';
-import { Role, User } from '../../shared/models/user';
+import { PasswordChangeInput, Role, User } from '../../shared/models/user';
 import { API, unwrap } from '../../shared/utils/http';
 
 /** D27: what tabs tell each other after a login (an account) or a logout (null). Nothing personal. */
@@ -52,6 +52,11 @@ export class AuthService {
 
   logout() {
     return this.http.post<ApiSuccess<null>>(`${API}/auth/logout`, {}).pipe(tap(() => this.setSession(null)));
+  }
+
+  /** Any role changes their own password. The session stays signed in. */
+  changePassword(input: PasswordChangeInput) {
+    return this.http.put<ApiSuccess<null>>(`${API}/auth/password`, input);
   }
 
   hasRole(...roles: Role[]): boolean {
