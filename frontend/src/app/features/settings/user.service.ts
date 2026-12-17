@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ApiSuccess } from '../../shared/models/api';
-import { CreateUserInput, Role, UpdateUserInput, User } from '../../shared/models/user';
+import { CreateUserInput, PasswordChangeInput, Role, UpdateUserInput, User } from '../../shared/models/user';
 import { API, toParams, unwrap, unwrapPage } from '../../shared/utils/http';
 
 @Injectable({ providedIn: 'root' })
@@ -22,7 +22,7 @@ export class UserService {
     return this.http.put<ApiSuccess<User>>(`${API}/users/${id}`, input).pipe(unwrap());
   }
 
-  resetPassword(id: string, password: string) {
-    return this.http.put<ApiSuccess<null>>(`${API}/users/${id}/password`, { password });
+  resetPassword(id: string, input: PasswordChangeInput) {
+    return this.http.put<ApiSuccess<null>>(`${API}/users/${id}/password`, input);
   }
 }

@@ -23,7 +23,15 @@ const role = z.enum(['ADMIN', 'STAFF', 'USER'], { error: 'สิทธิ์ไ�
 
 /** Same rule as USERNAME_PATTERN in the front-end. */
 export const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,50}$/;
-const password = z.string({ error: 'กรุณากรอกรหัสผ่าน' }).min(8, 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร').max(100);
+/** New passwords only (same rule as PASSWORD_RULES in the front-end). Logins still accept older, weaker ones. */
+const password = z
+  .string({ error: 'กรุณากรอกรหัสผ่าน' })
+  .min(8, 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร')
+  .max(100)
+  .regex(/[a-z]/, 'รหัสผ่านต้องมีตัวพิมพ์เล็ก (a-z)')
+  .regex(/[A-Z]/, 'รหัสผ่านต้องมีตัวพิมพ์ใหญ่ (A-Z)')
+  .regex(/[0-9]/, 'รหัสผ่านต้องมีตัวเลข (0-9)')
+  .regex(/[!-\/:-@\[-`{-~]/, 'รหัสผ่านต้องมีอักขระพิเศษ เช่น ! @ # $ %');
 
 export const loginSchema = z.object({
   username: z.string({ error: 'กรุณากรอกชื่อผู้ใช้' }).trim().min(1, 'กรุณากรอกชื่อผู้ใช้'),
@@ -52,7 +60,17 @@ export const updateUserSchema = z.object({
   isActive: z.boolean({ error: 'สถานะไม่ถูกต้อง' }),
 });
 
-export const resetPasswordSchema = z.object({ password });
+/** `currentPassword`: the signed-in user's own password, re-checked before any password change. */
+export const resetPasswordSchema = z.object({
+  currentPassword: z.string({ error: 'กรุณากรอกรหัสผ่านของคุณ' }).min(1, 'กรุณากรอกรหัสผ่านของคุณ'),
+  password,
+});
+
+/** PUT /auth/password: any role changes their own password. */
+export const changePasswordSchema = resetPasswordSchema.refine((v) => v.password !== v.currentPassword, {
+  path: ['password'],
+  message: 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านปัจจุบัน',
+});
 
 // ---- categories ----
 
@@ -358,6 +376,16 @@ export const topWithdrawnSchema = z.object({
 export const daysSchema = z.object({
   days: z.coerce.number().int().positive().optional(),
 });
+
+/** Bangkok calendar days, both inclusive and optional (from omitted = since the first transaction, to = today). */
+const dateRange = { from: dateOnly.optional(), to: dateOnly.optional() };
+const fromNotAfterTo = (v: { from?: string | undefined; to?: string | undefined }) => !v.from || !v.to || v.from <= v.to;
+const rangeOrder = { path: ['to'], message: 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม' };
+
+export const dateRangeSchema = z.object(dateRange).refine(fromNotAfterTo, rangeOrder);
+
+/** by-department: `from`/`to` if either is given, else the last `days` (none = all time). */
+export const byDepartmentSchema = daysSchema.extend(dateRange).refine(fromNotAfterTo, rangeOrder);
 
 // ---- purchase proposals (D24) ----
 

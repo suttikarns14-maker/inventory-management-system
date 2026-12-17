@@ -39,6 +39,10 @@ export const auth = {
   me(req: Request, res: Response) {
     ok(res, currentUser(req));
   },
+  async changePassword(req: Request, res: Response) {
+    await users.changeOwnPassword(currentUser(req), dto.changePasswordSchema.parse(req.body));
+    ok(res, null);
+  },
 };
 
 export const user = {
@@ -56,7 +60,7 @@ export const user = {
     ok(res, await users.updateUser(currentUser(req), id(req), dto.updateUserSchema.parse(req.body)));
   },
   async resetPassword(req: Request, res: Response) {
-    await users.resetPassword(id(req), dto.resetPasswordSchema.parse(req.body).password);
+    await users.resetPassword(currentUser(req), id(req), dto.resetPasswordSchema.parse(req.body));
     ok(res, null);
   },
 };
@@ -303,11 +307,17 @@ export const dashboards = {
   async procurement(_req: Request, res: Response) {
     ok(res, await dashboard.procurement());
   },
+  async dataRange(_req: Request, res: Response) {
+    ok(res, await dashboard.dataRange());
+  },
+  async withdrawalTrend(req: Request, res: Response) {
+    ok(res, await dashboard.withdrawalTrend(dto.dateRangeSchema.parse(req.query)));
+  },
   async monthlyWithdrawals(_req: Request, res: Response) {
     ok(res, await dashboard.monthlyWithdrawals());
   },
   async byDepartment(req: Request, res: Response) {
-    ok(res, await dashboard.byDepartment(dto.daysSchema.parse(req.query).days));
+    ok(res, await dashboard.byDepartment(dto.byDepartmentSchema.parse(req.query)));
   },
   async byLocation(_req: Request, res: Response) {
     ok(res, await dashboard.byLocation());

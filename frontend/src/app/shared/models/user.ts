@@ -33,6 +33,15 @@ export interface CreateUserInput {
   password: string;
 }
 
+/**
+ * PUT /auth/password (own password, any role) and PUT /users/:id/password (ADMIN, anyone's).
+ * `currentPassword` is always the signed-in user's own password.
+ */
+export interface PasswordChangeInput {
+  currentPassword: string;
+  password: string;
+}
+
 export interface UpdateUserInput {
   fullName: string;
   role: Role;

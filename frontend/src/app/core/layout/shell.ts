@@ -15,6 +15,9 @@ import { MockBackend, USE_MOCK_API } from '../mock/mock-backend';
 import { RequestService } from '../../features/inventory/request.service';
 import { CartService } from '../../features/inventory/cart.service';
 import { MatBadgeModule } from '@angular/material/badge';
+import { MatDialog } from '@angular/material/dialog';
+import { PasswordDialog, PasswordDialogData } from '../../shared/components/password-dialog';
+import { Notify } from '../../shared/services/notify';
 
 interface NavItem {
   path: string;
@@ -60,6 +63,8 @@ const NAV: NavItem[] = [
 export class Shell {
   private auth = inject(AuthService);
   private router = inject(Router);
+  private dialog = inject(MatDialog);
+  private notify = inject(Notify);
   // Only create the mock store when the mock is on; otherwise it would seed localStorage for nothing.
   private mock = USE_MOCK_API ? inject(MockBackend) : null;
 
@@ -97,6 +102,20 @@ export class Shell {
       .pipe(map((state) => state.matches)),
     { initialValue: false },
   );
+
+  protected changePassword(): void {
+    const data: PasswordDialogData = {
+      title: 'เปลี่ยนรหัสผ่าน',
+      currentLabel: 'รหัสผ่านปัจจุบัน',
+      save: (input) => this.auth.changePassword(input),
+    };
+    this.dialog
+      .open<PasswordDialog, PasswordDialogData, boolean>(PasswordDialog, { data, width: '440px' })
+      .afterClosed()
+      .subscribe((saved) => {
+        if (saved) this.notify.success('เปลี่ยนรหัสผ่านแล้ว ครั้งหน้าให้ใช้รหัสผ่านใหม่เข้าสู่ระบบ');
+      });
+  }
 
   protected logout(): void {
     const done = () => this.router.navigate(['/login']);

@@ -200,12 +200,58 @@ export function procurement() {
     ORDER BY 1 DESC, 2 NULLS FIRST`;
 }
 
+type DateRange = { from?: string | undefined; to?: string | undefined };
+
+/** Bangkok days `from`..`to` (inclusive) as instants: `until` is exclusive; an omitted end is null. */
+function rangeBounds(q: DateRange): { since: Date | null; until: Date | null } {
+  return {
+    since: q.from ? bangkokDayStart(q.from) : null,
+    until: q.to ? new Date(bangkokDayStart(q.to).getTime() + DAY_MS) : null,
+  };
+}
+
+/** Bangkok date of the first stock transaction: where the dashboard's "all years" starts. */
+export async function dataRange(): Promise<{ firstDate: string | null }> {
+  const [row] = await prisma.$queryRaw<{ first: Date | null }[]>`SELECT MIN(created_at) AS first FROM stock_transactions`;
+  return { firstDate: row?.first ? bangkokDate(row.first) : null };
+}
+
 /**
- * Withdrawals per using department, most pieces first; `days` omitted = all time, which is also
- * what is still out with each department (P4 items 6 + 9). Valued at the latest purchase price.
+ * Pieces withdrawn and real withdrawals per Bangkok month from `from` (default: the first transaction's
+ * month) to `to` (default: today), oldest first; months without any are 0.
  */
-export function byDepartment(days: number | undefined) {
-  const cutoff = days ? daysAgo(days) : null;
+export async function withdrawalTrend(q: DateRange) {
+  const to = q.to ?? bangkokDate();
+  const from = q.from ?? (await dataRange()).firstDate ?? to;
+  const { since, until } = rangeBounds({ from, to });
+  const rows = await prisma.$queryRaw<{ month: string; quantity: number; count: number }[]>`
+    SELECT to_char(t.created_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM') AS month,
+           SUM(${NET_QTY})::int AS quantity, COUNT(DISTINCT t.id)::int AS count
+    FROM stock_transaction_items i
+    JOIN stock_transactions t ON t.id = i.transaction_id
+    WHERE ${REAL_WITHDRAWAL} AND t.created_at >= ${since} AND t.created_at < ${until}
+    GROUP BY 1`;
+  const byMonth = new Map(rows.map((r) => [r.month, r]));
+  const months: { month: string; quantity: number; count: number }[] = [];
+  const [y, m] = from.split('-').map(Number) as [number, number];
+  for (let i = 0; ; i++) {
+    const month = new Date(Date.UTC(y, m - 1 + i, 1)).toISOString().slice(0, 7);
+    if (month > to.slice(0, 7)) break;
+    const r = byMonth.get(month);
+    months.push({ month, quantity: r?.quantity ?? 0, count: r?.count ?? 0 });
+  }
+  return months;
+}
+
+/**
+ * Withdrawals per using department, most pieces first: within `from`..`to` when either is given, else
+ * the last `days`; none = all time, which is also what is still out with each department (P4 items 6 + 9).
+ * Valued at the latest purchase price.
+ */
+export function byDepartment(q: DateRange & { days?: number | undefined }) {
+  const ranged = q.from || q.to;
+  const { since, until } = rangeBounds(q);
+  const cutoff = ranged ? since : q.days ? daysAgo(q.days) : null;
   return prisma.$queryRaw<
     { id: string | null; name: string | null; withdrawalCount: number; quantity: number; value: number }[]
   >`
@@ -220,6 +266,7 @@ export function byDepartment(days: number | undefined) {
     LEFT JOIN LATERAL (${LATEST_PRICE}) p ON true
     WHERE ${REAL_WITHDRAWAL}
       AND (${cutoff}::timestamptz IS NULL OR t.created_at >= ${cutoff}::timestamptz)
+      AND (${until}::timestamptz IS NULL OR t.created_at < ${until}::timestamptz)
     GROUP BY d.id
     ORDER BY quantity DESC, d.name NULLS LAST`;
 }
@@ -273,7 +320,7 @@ export function locationMaterials(locationId: string | null) {
     ORDER BY quantity DESC, m.code`;
 }
 
-/** Pieces withdrawn in each of the last 12 Bangkok months (oldest first), next to the same month a year earlier. */
+/** Pieces withdrawn in each of the last 12 Bangkok months (oldest first), next to the same month a year earlier. Used by the Excel export. */
 export async function monthlyWithdrawals() {
   const [y, m] = bangkokDate().slice(0, 7).split('-').map(Number) as [number, number];
   const monthKey = (back: number) => new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 7);
@@ -316,7 +363,7 @@ export async function exportWorkbook(): Promise<Buffer> {
     reorderSuggestions(),
     procurement(),
     monthlyWithdrawals(),
-    byDepartment(EXPORT_DEPARTMENT_DAYS),
+    byDepartment({ days: EXPORT_DEPARTMENT_DAYS }),
     byLocation(),
     unused(undefined),
   ]);

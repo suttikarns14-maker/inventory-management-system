@@ -14,7 +14,7 @@ import {
   user,
 } from '../controllers/index.js';
 import { requireAuth, requireRole, requireSameSession } from '../middlewares/auth.middleware.js';
-import { loginLimiter } from '../middlewares/rate-limit.middleware.js';
+import { loginLimiter, passwordChangeLimiter } from '../middlewares/rate-limit.middleware.js';
 
 /** All routes of spec §4.3, mounted at /api/v1. Roles follow spec §1. */
 export function apiRouter(): Router {
@@ -32,11 +32,13 @@ export function apiRouter(): Router {
   // (test/session-guard.test.ts checks, and a sub-router must also be added to that test).
   r.use(requireSameSession);
 
+  r.put('/auth/password', passwordChangeLimiter(), auth.changePassword);
+
   r.get('/users/options', staff, user.options);
   r.get('/users', admin, user.list);
   r.post('/users', admin, user.create);
   r.put('/users/:id', admin, user.update);
-  r.put('/users/:id/password', admin, user.resetPassword);
+  r.put('/users/:id/password', admin, passwordChangeLimiter(), user.resetPassword);
 
   r.get('/categories', category.list);
   r.post('/categories', admin, category.create);
@@ -124,6 +126,8 @@ export function apiRouter(): Router {
   r.get('/dashboard/top-withdrawn', staff, dashboards.topWithdrawn);
   r.get('/dashboard/unused', staff, dashboards.unused);
   r.get('/dashboard/procurement', staff, dashboards.procurement);
+  r.get('/dashboard/data-range', staff, dashboards.dataRange);
+  r.get('/dashboard/withdrawal-trend', staff, dashboards.withdrawalTrend);
   r.get('/dashboard/monthly-withdrawals', staff, dashboards.monthlyWithdrawals);
   r.get('/dashboard/by-department', staff, dashboards.byDepartment);
   r.get('/dashboard/by-location', staff, dashboards.byLocation);
