@@ -1,54 +1,263 @@
+// Chart chrome follows the dataviz reference: hairline ring cards, secondary ink #666 for sub-lines.
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: -8px 0 20px;
+  font-size: 13px;
+}
+
+// ---- headline numbers ----
 .kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
 .kpi {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 16px;
-  border-radius: 12px;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 16px;
   border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 14px;
   background: var(--mat-sys-surface-container-lowest);
-  // Every card opens its list: reset link/button styles.
   font: inherit;
   color: inherit;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
-  transition: box-shadow 0.15s;
+  transition: box-shadow 0.15s, opacity 0.2s;
 
   &:hover,
   &:focus-visible {
     box-shadow: var(--mat-sys-level2);
   }
+
+  app-sparkline {
+    margin-top: 4px;
+  }
 }
 
 .kpi-label {
-  font: var(--mat-sys-label-large);
+  font-size: 13px;
   color: var(--mat-sys-on-surface-variant);
 }
 
 .kpi-value {
-  font: var(--mat-sys-display-small);
-  font-variant-numeric: tabular-nums;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
-.kpi-danger {
-  border-color: var(--app-danger);
-  background: var(--app-danger-bg);
+.hero .kpi-value {
+  font-size: 34px;
+}
 
-  .kpi-value,
-  .kpi-label {
-    color: var(--app-danger);
+.kpi-note {
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// Status: icon + label, never colour alone.
+.kpi-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #c62828;
+
+  mat-icon {
+    width: 15px;
+    height: 15px;
+    font-size: 15px;
   }
 }
 
-.hint {
-  margin: -8px 0 12px;
+// ---- zones and chart cards ----
+.zone-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 8px 0 12px;
+  font-size: 13px;
+
+  h2 {
+    margin: 0;
+    font: var(--mat-sys-title-medium);
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.chart-card {
+  min-width: 0;
+  padding: 14px 18px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 16px;
+  background: var(--mat-sys-surface-container-lowest);
+  cursor: pointer;
+  transition: box-shadow 0.15s, opacity 0.2s;
+
+  &:hover {
+    box-shadow: var(--mat-sys-level2);
+  }
+}
+
+// A new range is loading: keep the old chart, dimmed (no skeleton, no jump).
+.stale {
+  opacity: 0.45;
+}
+
+.chart-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+
+  h3 {
+    flex: 1;
+    margin: 4px 0 0;
+    font: var(--mat-sys-title-small);
+    font-size: 15px;
+  }
+
+  .sub {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .open {
+    flex-shrink: 0;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+
+  i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 5px;
+    border-radius: 3px;
+    vertical-align: -1px;
+  }
+}
+
+// ---- reorder top 5 ----
+.mini {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  td {
+    padding: 7px 4px;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  tr:first-child td {
+    border-top: 0;
+  }
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px 1px 5px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+  }
+
+  &.crit {
+    color: var(--app-danger);
+    background: var(--app-danger-bg);
+  }
+
+  &.warn {
+    color: var(--app-warn);
+    background: var(--app-warn-bg);
+  }
+}
+
+// ---- data quality tiles ----
+.quality {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+
+  div {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--mat-sys-surface-container-low);
+    font-size: 12px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  b {
+    display: block;
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--app-danger);
+  }
+
+  .done b {
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+// ---- dialog tables ----
+.dlg-sub {
+  display: block;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.full-width {
+  width: 100%;
+}
+
+.small {
+  font-size: 12px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.sort-toggle {
+  margin-bottom: 12px;
 }
 
 .simple {
@@ -62,146 +271,24 @@
   }
 
   th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--mat-sys-surface-container-high);
     font: var(--mat-sys-label-large);
     color: var(--mat-sys-on-surface-variant);
   }
 }
 
-// Fixed-height boxes that scroll inside, so the dashboard stays short.
-.reorder-scroll,
-.scroll-box {
-  max-height: 500px; // header + 8 rows
-  overflow-y: auto;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
-
-  th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--mat-sys-surface-container-lowest);
-    box-shadow: inset 0 -1px 0 var(--mat-sys-outline-variant);
-  }
-
-  td {
-    padding-top: 6px;
-    padding-bottom: 6px;
-  }
+.total-row td {
+  font-weight: 600;
 }
 
-.two-col {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
-  gap: 20px;
-
-  @media (max-width: 599px) {
-    grid-template-columns: 1fr;
-  }
+.reversed td {
+  text-decoration: line-through;
+  color: var(--mat-sys-on-surface-variant);
 }
 
-.spaced {
-  margin-bottom: 20px;
-}
-
-.total {
-  font: var(--mat-sys-headline-small);
-  font-variant-numeric: tabular-nums;
-}
-
-.sub {
-  margin-left: 4px;
-  font: var(--mat-sys-body-medium);
-}
-
-.todo {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-
-  li {
-    display: flex;
-    gap: 16px;
-    align-items: center;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
-
-    > span:last-child {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-  }
-
-  .todo-count {
-    min-width: 56px;
-    text-align: right;
-    font: var(--mat-sys-headline-small);
-    font-variant-numeric: tabular-nums;
-    color: var(--app-danger);
-  }
-
-  .done .todo-count {
-    color: var(--mat-sys-on-surface-variant);
-  }
-}
-
-.card-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-
-  h2 {
-    margin: 0;
-    font: var(--mat-sys-title-medium);
-  }
-}
-
-.sort-toggle {
-  margin-bottom: 16px;
-}
-
-.bars {
-  list-style: none;
-  margin: 0;
-  padding: 12px;
-
-  li + li {
-    margin-top: 12px;
-  }
-}
-
-.bar-label {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-
-  .brand {
-    display: block;
-    font: var(--mat-sys-body-small);
-  }
-}
-
-.bar-track {
-  height: 10px;
-  border-radius: 999px;
-  background: var(--mat-sys-surface-container-high);
-}
-
-.bar {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--mat-sys-primary);
-}
-
-.nowrap {
-  white-space: nowrap;
-}
-
-// ---- storage location rows that unfold ----
 .row-toggle {
   display: flex;
   align-items: center;
@@ -237,90 +324,48 @@
   }
 }
 
-.legend {
-  margin: 8px 0 0;
-  font: var(--mat-sys-body-small);
-}
+.todo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 
-.used-col {
-  min-width: 120px;
-}
-
-.reversed td {
-  text-decoration: line-through;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-// ---- monthly trend: CSS bars, no chart library ----
-.key-now {
-  background: var(--mat-sys-primary);
-}
-
-.key-prev {
-  background: var(--mat-sys-outline-variant);
-}
-
-.legend-keys {
-  display: flex;
-  gap: 12px;
-  font: var(--mat-sys-body-small);
-  color: var(--mat-sys-on-surface-variant);
-
-  span {
+  li {
     display: flex;
+    gap: 16px;
     align-items: center;
-    gap: 4px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+    > span:last-child {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+  }
+
+  .todo-count {
+    min-width: 56px;
+    text-align: right;
+    font: var(--mat-sys-headline-small);
+    font-variant-numeric: tabular-nums;
+    color: var(--app-danger);
+  }
+
+  .done .todo-count {
+    color: var(--mat-sys-on-surface-variant);
   }
 }
 
-.key {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-}
+@media (max-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.month-chart {
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  gap: 4px;
-  height: 260px;
-}
+  .hero {
+    grid-column: 1 / -1;
+  }
 
-.month {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-}
-
-.month-value {
-  font: var(--mat-sys-label-small);
-  font-variant-numeric: tabular-nums;
-}
-
-.month-bars {
-  flex: 1;
-  width: 100%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-}
-
-.mbar {
-  width: 40%;
-  max-width: 14px;
-  min-height: 1px;
-  border-radius: 3px 3px 0 0;
-}
-
-.month-label {
-  margin-top: 4px;
-  font: var(--mat-sys-label-small);
-  color: var(--mat-sys-on-surface-variant);
-  text-align: center;
-  line-height: 1.2;
-  min-height: 2.4em; // room for the year line, so bars stay aligned
+  .grid {
+    grid-template-columns: 1fr;
+  }
 }

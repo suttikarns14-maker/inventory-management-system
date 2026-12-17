@@ -377,6 +377,16 @@ export const daysSchema = z.object({
   days: z.coerce.number().int().positive().optional(),
 });
 
+/** Bangkok calendar days, both inclusive and optional (from omitted = since the first transaction, to = today). */
+const dateRange = { from: dateOnly.optional(), to: dateOnly.optional() };
+const fromNotAfterTo = (v: { from?: string | undefined; to?: string | undefined }) => !v.from || !v.to || v.from <= v.to;
+const rangeOrder = { path: ['to'], message: 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม' };
+
+export const dateRangeSchema = z.object(dateRange).refine(fromNotAfterTo, rangeOrder);
+
+/** by-department: `from`/`to` if either is given, else the last `days` (none = all time). */
+export const byDepartmentSchema = daysSchema.extend(dateRange).refine(fromNotAfterTo, rangeOrder);
+
 // ---- purchase proposals (D24) ----
 
 /** The browser shrinks the photo to an 800x800 JPEG and sends it as a data URL with the form. */

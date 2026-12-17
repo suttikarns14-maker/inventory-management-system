@@ -12,6 +12,15 @@
 - **sandbox ถูก reset แล้ว** (ผู้ใช้ทำเองเมื่อ 2026-12-14 หลังคำขอ `REQ-20261214-001` ของ DB จริง จึงมีใบนั้นติดมาด้วย) ใบเซ็นแทน `REQ-20261201-*` ไม่มีแล้ว · ตอนนี้มีใบเซ็นแทน `REQ-20261214-001` (รอเซ็นรับ) คำขอ `REQ-20261214-002` ที่สร้างใน sandbox และรายการเสนอซื้อ 1 รายการที่ผู้ใช้อาจกำลังทดลอง · **ห้ามรัน `reset-sandbox.bat`** หรือปิด server ที่พอร์ต 3100/4210 ถ้าผู้ใช้ไม่ได้สั่ง
 - **Git:** เหลือ branch `develop` และ `main` ทั้งในเครื่องและบน GitHub · ปล่อยเข้า `main` ล่าสุด 2026-12-15 (c47c80f) · ตอนจบ session working copy อยู่ที่ `develop`
 
+### 2026-12-17 Dashboard ใหม่: กราฟ + เลือกช่วงวันที่แบบ Looker (deploy ระบบจริงแล้ว · ยังไม่ commit)
+- **แทนตัวเลือกปีงบที่ทำก่อนหน้าในวันเดียวกัน** (ลบ `GET /dashboard/fiscal-years` และ `?fiscalYear=` แล้ว) · โค้ดอยู่ใน branch `feat/dashboard-fiscal-year` ยังไม่ commit และพางานรหัสผ่านด้านล่างที่ยังไม่ commit มาด้วย
+- ปุ่มช่วงข้อมูลแบบ Looker (`date-range-picker.ts`): ทุกปี (ค่าเริ่มต้น) / ปีงบนี้ / ปีงบที่แล้ว / 12 เดือน / 90 / 30 วัน / กำหนดเอง · ไม่จำค่าเมื่อรีเฟรช · หน้าแบ่งโซน "ในช่วงที่เลือก" กับ "สถานะปัจจุบัน" · กราฟ SVG วาดเอง (`features/dashboard/charts/`) ไม่มี chart library · กดการ์ด/ปุ่ม "ดูตาราง" เปิด MatDialog ตารางเต็ม
+- BE: `GET /dashboard/withdrawal-trend?from&to` (รายเดือน เติมเดือนว่างเป็น 0), `GET /dashboard/data-range` (วันที่รายการแรก), `by-department` รับ `from/to` · `monthly-withdrawals` เหลือใช้ใน Excel export เท่านั้น · สเปก §4.3/§6.6/§6.7/§8.6 อัปเดตแล้ว · ไม่มี migration
+- แผน/ออกแบบ: `docs/superpowers/plans/2026-12-17-dashboard-charts.md`, `docs/superpowers/specs/2026-12-17-dashboard-charts-design.md`
+- **ผล:** BE 201, FE 90 ผ่าน · ลองในเบราว์เซอร์ headless กับ DB ทดสอบ (ทุกปี, ปีงบที่แล้ว, 30 วัน, dialog, จอ 390px) · deploy ระบบจริงแล้ว (build BE → restart `vhwp-api` → build FE) · sandbox ยังเป็นตัวเก่าจนกว่าผู้ใช้จะกด reset · ยังไม่ได้เห็นการ์ดจัดซื้อแบบแท่งซ้อนกับข้อมูลจริง (ข้อมูลทดสอบไม่มีวัสดุ SERIAL)
+- ค้างไว้ (เล็ก): ช่วง 30 วันแสดงเป็นรายเดือนแค่ 2 แท่ง ยังไม่มีแบบรายวัน/รายสัปดาห์
+- **บทเรียน:** `npm run build`/`ng build` ใน `frontend/` เขียนทับ `frontend/dist` ที่ใช้งานจริงทันที ถ้าแค่จะตรวจว่า build ผ่าน ให้ใช้ `--output-path` ไปที่อื่น · deploy ต้อง BE ก่อน FE เสมอ
+
 ### 2026-12-17 ตั้งรหัสผ่านใหม่ต้องยืนยันรหัส ADMIN + กฎรหัสผ่าน (deploy แล้วทั้งระบบจริงและ sandbox)
 - หน้าจัดการผู้ใช้ → ปุ่มกุญแจเปิด `PasswordResetDialog` (รหัสของ ADMIN + รหัสใหม่ 2 ครั้ง) · รหัสใหม่ทุกจุด (เพิ่มผู้ใช้/ตั้งใหม่) ต้อง ≥ 8 ตัว มีเล็ก ใหญ่ ตัวเลข อักขระพิเศษ ASCII (`shared/utils/password.ts` คู่กับ `password` ใน `dtos/index.ts`) · รหัสผิด 5 ครั้ง/15 นาทีได้ 429 · ไม่มี migration · ไม่ได้แก้ mock
 - **ผล:** BE 199, FE 54, `ng build` ผ่าน (build ลง `frontend/dist` ซึ่ง Caddy ใช้อยู่) · build BE + FE sandbox แล้ว restart `vhwp-api` และ `vhwp-sandbox-api` (ผ่าน UAC) แล้ว ทั้งสองตอบ `/auth/me` = 401 ตามปกติ · ยังไม่ได้ลองตั้งรหัสผ่านจริงในเบราว์เซอร์

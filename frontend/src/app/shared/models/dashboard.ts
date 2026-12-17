@@ -109,11 +109,18 @@ export interface LocationMaterial extends MaterialBrief {
   value: number;
 }
 
-/** Last 12 months, oldest first. Pieces withdrawn (reversed withdrawals excluded). */
-export interface MonthlyWithdrawals {
+/**
+ * `GET /dashboard/withdrawal-trend?from&to`: every Bangkok month of the range, oldest first, 0 when none.
+ * Pieces withdrawn (net of returns) and real withdrawals; reversed ones excluded.
+ */
+export interface WithdrawalTrend {
   /** YYYY-MM (Bangkok time). */
   month: string;
   quantity: number;
-  /** Same month one year earlier. */
-  previousYearQuantity: number;
+  count: number;
+}
+
+/** `GET /dashboard/data-range`: Bangkok date (YYYY-MM-DD) of the first stock transaction, null when none. */
+export interface DataRange {
+  firstDate: string | null;
 }

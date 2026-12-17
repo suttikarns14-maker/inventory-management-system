@@ -186,3 +186,23 @@ body {
 .temp-sn {
   color: var(--app-warn);
 }
+
+// ---- chart tooltip (features/dashboard/charts/chart-tooltip.ts appends it to <body>) ----
+.chart-tip {
+  position: fixed;
+  z-index: 1100;
+  pointer-events: none;
+  max-width: 260px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #1f2329;
+  color: #fff;
+  font: 12px/1.45 Kanit, system-ui, sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  opacity: 0;
+  transition: opacity 0.1s;
+
+  b {
+    font-weight: 500;
+  }
+}

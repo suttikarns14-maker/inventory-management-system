@@ -126,6 +126,8 @@ export function apiRouter(): Router {
   r.get('/dashboard/top-withdrawn', staff, dashboards.topWithdrawn);
   r.get('/dashboard/unused', staff, dashboards.unused);
   r.get('/dashboard/procurement', staff, dashboards.procurement);
+  r.get('/dashboard/data-range', staff, dashboards.dataRange);
+  r.get('/dashboard/withdrawal-trend', staff, dashboards.withdrawalTrend);
   r.get('/dashboard/monthly-withdrawals', staff, dashboards.monthlyWithdrawals);
   r.get('/dashboard/by-department', staff, dashboards.byDepartment);
   r.get('/dashboard/by-location', staff, dashboards.byLocation);

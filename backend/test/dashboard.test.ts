@@ -144,6 +144,44 @@ describe('dashboard (spec §6)', () => {
     expect((await (await loginAs('user')).get('/api/v1/dashboard/monthly-withdrawals')).status).toBe(403);
   });
 
+  it('trends withdrawals per month within a date range', async () => {
+    const staff = await loginAs('staff');
+    const admin = await loginAs('admin');
+    const at = async (iso: string, qty: number) => {
+      const t = (await withdraw('staff', out(fx.paper.id, qty))).body.data;
+      await prisma.stockTransaction.update({ where: { id: t.id }, data: { createdAt: new Date(iso) } });
+      return t;
+    };
+    await at('2024-09-30T16:59:00Z', 1); // 30 Sep 2024 23:59 Bangkok
+    await at('2024-09-30T17:00:00Z', 2); // 1 Oct 2024 00:00 Bangkok
+    await at('2024-11-15T05:00:00Z', 4);
+    const mistake = await at('2024-10-20T05:00:00Z', 3);
+    await admin.post(`/api/v1/inventory/transactions/${mistake.id}/reverse`).send({ note: 'ผิด' });
+    // The reversal itself is dated now; only real withdrawals count.
+
+    const trend = (await staff.get('/api/v1/dashboard/withdrawal-trend?from=2024-10-01&to=2024-12-31')).body.data;
+    expect(trend).toEqual([
+      { month: '2024-10', quantity: 2, count: 1 },
+      { month: '2024-11', quantity: 4, count: 1 },
+      { month: '2024-12', quantity: 0, count: 0 },
+    ]);
+    const all = (await staff.get('/api/v1/dashboard/withdrawal-trend')).body.data;
+    expect(all[0]).toEqual({ month: '2024-09', quantity: 1, count: 1 });
+    expect(all.at(-1).month).toBe(new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 7));
+
+    const depts = (await staff.get('/api/v1/dashboard/by-department?from=2024-10-01&to=2024-12-31')).body.data;
+    expect(depts).toEqual([expect.objectContaining({ id: fx.sub.id, withdrawalCount: 2, quantity: 6 })]);
+
+    expect((await staff.get('/api/v1/dashboard/data-range')).body.data).toEqual({ firstDate: '2024-09-30' });
+
+    const bad = await staff.get('/api/v1/dashboard/withdrawal-trend?from=2024-12-01&to=2024-11-01');
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.code).toBe('VALIDATION_ERROR');
+    const user = await loginAs('user');
+    expect((await user.get('/api/v1/dashboard/withdrawal-trend')).status).toBe(403);
+    expect((await user.get('/api/v1/dashboard/data-range')).status).toBe(403);
+  });
+
   it('totals withdrawals per using department within a period', async () => {
     const admin = await loginAs('admin');
     await admin.post('/api/v1/inventory/transactions').send({ type: 'IN', items: [{ materialId: fx.paper.id, quantity: 1, unitPrice: 10 }] });
