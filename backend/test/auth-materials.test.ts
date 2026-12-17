@@ -92,13 +92,59 @@ describe('roles (spec §1)', () => {
 describe('users', () => {
   it('creates users and rejects duplicate usernames in any letter case', async () => {
     const agent = await loginAs('admin');
-    const body = { username: 'somchai', fullName: 'สมชาย', role: 'STAFF', password: 'test-pass-123' };
+    const body = { username: 'somchai', fullName: 'สมชาย', role: 'STAFF', password: 'Test-pass-123' };
     expect((await agent.post('/api/v1/users').send(body)).status).toBe(201);
     const dup = await agent.post('/api/v1/users').send({ ...body, username: 'SomChai' });
     expect(dup.status).toBe(409);
     expect(dup.body.error.details[0].field).toBe('username');
     const bad = await agent.post('/api/v1/users').send({ ...body, username: 'มี เว้นวรรค' });
     expect(bad.body.error.details[0].field).toBe('username');
+  });
+
+  it('requires lower and upper case, a digit and a special character in new passwords', async () => {
+    const agent = await loginAs('admin');
+    const body = { username: 'weak', fullName: 'อ่อน', role: 'USER' };
+    for (const password of ['Ab1!xyz', 'ab1!wxyz', 'AB1!WXYZ', 'Abc!wxyz', 'Abc1wxyz', 'Abc1วxyz']) {
+      const res = await agent.post('/api/v1/users').send({ ...body, password });
+      expect(res.status, password).toBe(400);
+      expect(res.body.error.details[0].field).toBe('password');
+    }
+    expect((await agent.post('/api/v1/users').send({ ...body, password: 'Abc1-xyz' })).status).toBe(201);
+  });
+
+  it('sets a new password only after checking the admin’s own password', async () => {
+    const agent = await loginAs('admin');
+    const target = await prisma.user.findFirstOrThrow({ where: { username: 'staff' } });
+    const url = `/api/v1/users/${target.id}/password`;
+
+    const wrong = await agent.put(url).send({ currentPassword: 'not-mine', password: 'New-pass-1' });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error.details).toEqual([{ field: 'currentPassword', message: 'รหัสผ่านของคุณไม่ถูกต้อง' }]);
+    const weak = await agent.put(url).send({ currentPassword: PASSWORD, password: 'newpass1' });
+    expect(weak.status).toBe(400);
+    expect(weak.body.error.details[0].field).toBe('password');
+    const login = (password: string) =>
+      request(app).post('/api/v1/auth/login').send({ username: 'staff', password });
+    expect((await login(PASSWORD)).status).toBe(200);
+
+    expect((await agent.put(url).send({ currentPassword: PASSWORD, password: 'New-pass-1' })).status).toBe(200);
+    expect((await login('New-pass-1')).status).toBe(200);
+  });
+
+  it('lets any role change their own password after checking the current one', async () => {
+    const agent = await loginAs('user');
+    const url = '/api/v1/auth/password';
+    const wrong = await agent.put(url).send({ currentPassword: 'not-mine', password: 'Mine-pass-1' });
+    expect(wrong.body.error.details).toEqual([{ field: 'currentPassword', message: 'รหัสผ่านของคุณไม่ถูกต้อง' }]);
+    const weak = await agent.put(url).send({ currentPassword: PASSWORD, password: 'minepass1' });
+    expect(weak.body.error.details[0].field).toBe('password');
+
+    expect((await agent.put(url).send({ currentPassword: PASSWORD, password: 'Mine-pass-1' })).status).toBe(200);
+    const login = (password: string) => request(app).post('/api/v1/auth/login').send({ username: 'user', password });
+    expect((await login('Mine-pass-1')).status).toBe(200);
+    expect((await login(PASSWORD)).status).toBe(401);
+    const same = await agent.put(url).send({ currentPassword: 'Mine-pass-1', password: 'Mine-pass-1' });
+    expect(same.body.error.details[0]).toMatchObject({ field: 'password', message: 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านปัจจุบัน' });
   });
 
   it('stops an admin from demoting or deactivating themselves', async () => {

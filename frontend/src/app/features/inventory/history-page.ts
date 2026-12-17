@@ -92,7 +92,7 @@ export class HistoryPage {
     this.departments().filter((d) => d.name.toLowerCase().includes(text));
   protected readonly departmentName = (id: string | null) => this.departments().find((d) => d.id === id)?.name ?? '';
 
-  /** Filters the dashboard links to: `?missingDepartment=true`, `?type=OUT&from=YYYY-MM-DD`, `?type=OUT&usingDepartmentId=`. */
+  /** Filters the dashboard links to: `?missingDepartment=true`, `?type=OUT&from=YYYY-MM-DD[&to=YYYY-MM-DD]`, `?type=OUT&usingDepartmentId=`. */
   private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
   protected readonly query = signal<HistoryQuery>({
     page: 1,
@@ -100,6 +100,7 @@ export class HistoryPage {
     missingDepartment: this.params.get('missingDepartment') === 'true' || undefined,
     type: (['IN', 'OUT'] as const).find((t) => t === this.params.get('type')),
     from: this.params.get('from') ?? undefined,
+    to: this.params.get('to') ?? undefined,
     usingDepartmentId: this.params.get('usingDepartmentId') ?? undefined,
   });
   private typingTimer?: ReturnType<typeof setTimeout>;

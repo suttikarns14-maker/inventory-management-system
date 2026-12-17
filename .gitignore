@@ -11,3 +11,6 @@ Thumbs.db
 
 # Real organisation data (names, serial numbers): never commit
 docs/*.xlsx
+
+# brainstorm mockups (local only)
+.superpowers/

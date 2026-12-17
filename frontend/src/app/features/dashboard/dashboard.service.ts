@@ -3,15 +3,16 @@ import { inject, Injectable } from '@angular/core';
 import { ApiSuccess } from '../../shared/models/api';
 import {
   DashboardSummary,
+  DataRange,
   DepartmentUsage,
   LocationMaterial,
   LocationStock,
-  MonthlyWithdrawals,
   ProcurementRow,
   ReorderSuggestion,
   TopWithdrawn,
   TopWithdrawnSort,
   UnusedMaterial,
+  WithdrawalTrend,
 } from '../../shared/models/dashboard';
 import { API, toParams, unwrap } from '../../shared/utils/http';
 
@@ -39,15 +40,22 @@ export class DashboardService {
     return this.http.get<ApiSuccess<ProcurementRow[]>>(`${API}/dashboard/procurement`).pipe(unwrap());
   }
 
-  monthlyWithdrawals() {
+  /** Where "all years" starts: the first stock transaction's Bangkok date. */
+  dataRange() {
+    return this.http.get<ApiSuccess<DataRange>>(`${API}/dashboard/data-range`).pipe(unwrap());
+  }
+
+  /** Every Bangkok month of the range (inclusive days), oldest first. */
+  withdrawalTrend(range: { from: string; to: string }) {
     return this.http
-      .get<ApiSuccess<MonthlyWithdrawals[]>>(`${API}/dashboard/monthly-withdrawals`)
+      .get<ApiSuccess<WithdrawalTrend[]>>(`${API}/dashboard/withdrawal-trend`, { params: toParams(range) })
       .pipe(unwrap());
   }
 
-  byDepartment(days: number | null) {
+  /** Withdrawals per using department within the range (inclusive days). */
+  byDepartment(range: { from: string; to: string }) {
     return this.http
-      .get<ApiSuccess<DepartmentUsage[]>>(`${API}/dashboard/by-department`, { params: toParams({ days }) })
+      .get<ApiSuccess<DepartmentUsage[]>>(`${API}/dashboard/by-department`, { params: toParams(range) })
       .pipe(unwrap());
   }
 

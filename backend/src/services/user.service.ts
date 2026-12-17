@@ -1,6 +1,13 @@
 import bcrypt from 'bcryptjs';
 import type { z } from 'zod';
-import type { createUserSchema, listUsersSchema, loginSchema, updateUserSchema } from '../dtos/index.js';
+import type {
+  changePasswordSchema,
+  createUserSchema,
+  listUsersSchema,
+  loginSchema,
+  resetPasswordSchema,
+  updateUserSchema,
+} from '../dtos/index.js';
 import { prisma } from '../lib/prisma.js';
 import type { SessionUser } from '../middlewares/auth.middleware.js';
 import { AppError, duplicate, notFound } from '../utils/app-error.js';
@@ -79,9 +86,33 @@ export async function updateUser(
   return prisma.user.update({ where: { id }, data: input });
 }
 
-export async function resetPassword(id: string, password: string): Promise<void> {
+/** Re-checks the signed-in user's own password, so an unattended signed-in screen cannot change passwords. */
+async function checkOwnPassword(me: SessionUser, currentPassword: string): Promise<void> {
+  const self = await prisma.user.findUnique({ where: { id: me.id }, omit: { passwordHash: false } });
+  if (!self || !(await bcrypt.compare(currentPassword, self.passwordHash))) {
+    const message = 'รหัสผ่านของคุณไม่ถูกต้อง';
+    throw new AppError(400, 'VALIDATION_ERROR', message, [{ field: 'currentPassword', message }]);
+  }
+}
+
+/** ADMIN sets a new password for any user (US-0.2). */
+export async function resetPassword(
+  me: SessionUser,
+  id: string,
+  { currentPassword, password }: z.infer<typeof resetPasswordSchema>,
+): Promise<void> {
+  await checkOwnPassword(me, currentPassword);
   await getUser(id);
   await prisma.user.update({ where: { id }, data: { passwordHash: await hashPassword(password) } });
+}
+
+/** Any role changes their own password. */
+export async function changeOwnPassword(
+  me: SessionUser,
+  { currentPassword, password }: z.infer<typeof changePasswordSchema>,
+): Promise<void> {
+  await checkOwnPassword(me, currentPassword);
+  await prisma.user.update({ where: { id: me.id }, data: { passwordHash: await hashPassword(password) } });
 }
 
 async function getUser(id: string): Promise<SessionUser> {

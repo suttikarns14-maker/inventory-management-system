@@ -10,7 +10,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { ReasonDialog, ReasonDialogData } from '../../shared/components/reason-dialog';
+import { PasswordDialog, PasswordDialogData } from '../../shared/components/password-dialog';
 import { Page } from '../../shared/models/api';
 import { ROLE_LABELS, User } from '../../shared/models/user';
 import { Notify } from '../../shared/services/notify';
@@ -162,23 +162,18 @@ export class UsersPage {
   }
 
   protected resetPassword(user: User): void {
-    const data: ReasonDialogData = {
+    const data: PasswordDialogData = {
       title: 'ตั้งรหัสผ่านใหม่',
       message: `ตั้งรหัสผ่านใหม่ให้ ${user.fullName} (${user.username})`,
-      label: 'รหัสผ่านใหม่',
-      confirmText: 'บันทึกรหัสผ่าน',
-      type: 'password',
-      minLength: 8,
+      currentLabel: 'รหัสผ่านของคุณ (ADMIN)',
+      currentHint: 'ยืนยันว่าเป็นคุณก่อนเปลี่ยนรหัสผ่านของผู้อื่น',
+      save: (input) => this.users.resetPassword(user.id, input),
     };
     this.dialog
-      .open<ReasonDialog, ReasonDialogData, string>(ReasonDialog, { data, width: '440px' })
+      .open<PasswordDialog, PasswordDialogData, boolean>(PasswordDialog, { data, width: '440px' })
       .afterClosed()
-      .subscribe((password) => {
-        if (!password) return;
-        this.users.resetPassword(user.id, password).subscribe({
-          next: () => this.notify.success(`ตั้งรหัสผ่านใหม่ให้ ${user.fullName} แล้ว`),
-          error: (err: unknown) => this.notify.error(err),
-        });
+      .subscribe((saved) => {
+        if (saved) this.notify.success(`ตั้งรหัสผ่านใหม่ให้ ${user.fullName} แล้ว`);
       });
   }
 }

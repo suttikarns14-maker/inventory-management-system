@@ -68,7 +68,8 @@
 **🆕 US-0.2 จัดการบัญชีผู้ใช้** (ADMIN) ที่หน้า `/settings/users`
 - ดูรายชื่อ, เพิ่มผู้ใช้, แก้ชื่อหรือ role, ปิด/เปิดใช้งาน และตั้งรหัสผ่านใหม่
 - **username:** 3-50 ตัวอักษร ใช้ได้เฉพาะ `A-Z a-z 0-9 . _ -` ห้ามซ้ำกัน (ไม่สนตัวพิมพ์เล็กใหญ่) และ**เปลี่ยนภายหลังไม่ได้**
-- **รหัสผ่าน:** อย่างน้อย 8 ตัวอักษร
+- **รหัสผ่าน (2026-12-17):** รหัสใหม่ (เพิ่มผู้ใช้และตั้งรหัสใหม่) อย่างน้อย 8 ตัวอักษร และต้องมีตัวพิมพ์เล็ก ตัวพิมพ์ใหญ่ ตัวเลข และอักขระพิเศษ (ASCII เช่น `! @ # $ % -`) · รหัสเดิมที่ไม่ผ่านกฎยังล็อกอินได้
+- **ตั้งรหัสผ่านใหม่ / เปลี่ยนรหัสผ่านตัวเอง (2026-12-17):** ADMIN ตั้งให้ผู้อื่นที่หน้าจัดการผู้ใช้ (`PUT /users/:id/password`) · ทุก role เปลี่ยนรหัสของตัวเองจากเมนูชื่อผู้ใช้มุมขวาบน (`PUT /auth/password` รหัสใหม่ต้องไม่ซ้ำรหัสปัจจุบัน) · ทั้งสองแบบต้องกรอกรหัสผ่านปัจจุบัน**ของคนที่ล็อกอินอยู่** และกรอกรหัสใหม่ 2 ครั้ง (ช่องยืนยันตรวจที่หน้าเว็บ) · ส่ง `{ currentPassword, password }` ถ้ารหัสปัจจุบันผิดตอบ 400 `VALIDATION_ERROR` ที่ field `currentPassword` · ทำไม่สำเร็จ 5 ครั้งใน 15 นาทีต่อ IP ได้ 429 `TOO_MANY_REQUESTS` · session ที่ล็อกอินอยู่ (รวมเครื่องอื่น) ไม่ถูกออกจากระบบ
 - **ไม่มีการลบผู้ใช้** เพราะประวัติรับ-จ่ายต้องอ้างถึงผู้ทำรายการได้เสมอ
 - ADMIN ห้ามลด role หรือปิดบัญชีของตัวเอง เพื่อกันไม่ให้ระบบเหลือแต่คนที่ไม่มี ADMIN
 - Admin คนแรกสร้างจาก seed script
@@ -319,10 +320,11 @@ export class AppError extends Error {
 | **Auth** | POST | `/auth/login` | Public | rate limited, set cookie (ดู §7) |
 | | POST | `/auth/logout` | ทุก role | ล้าง cookie |
 | | GET | `/auth/me` | ทุก role | |
+| | PUT | `/auth/password` | ทุก role | เปลี่ยนรหัสผ่านตัวเอง (body `{ currentPassword, password }`, US-0.2) |
 | **Users** | GET | `/users` | ADMIN | `search`, `role`, `isActive`, `page`, `limit` |
 | | POST | `/users` | ADMIN | 201 |
 | | PUT | `/users/:id` | ADMIN | `fullName`, `role`, `isActive` (ห้ามแก้ตัวเอง) |
-| | PUT | `/users/:id/password` | ADMIN | ตั้งรหัสผ่านใหม่ |
+| | PUT | `/users/:id/password` | ADMIN | ตั้งรหัสผ่านใหม่ (body `{ currentPassword, password }`, US-0.2) |
 | **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า · มี `codePrefix` = ส่วนหน้า `-` ของรหัสวัสดุที่ใช้มากสุดในหมวด (null ถ้ายังไม่มีวัสดุ) |
 | | POST | `/categories` | ADMIN | 201 |
 | | PUT | `/categories/:id` | ADMIN | |
@@ -340,8 +342,10 @@ export class AppError extends Error {
 | | GET | `/dashboard/top-withdrawn` | ADMIN, STAFF | `from`, `to` (ค่าเริ่มต้น 30 วันล่าสุด), `sortBy` (`quantity`\|`count`), `limit` (ค่าเริ่มต้น 10) |
 | | GET | `/dashboard/unused` | ADMIN, STAFF | `days` ถ้าไม่ส่งหมายถึง "ไม่เคยเบิกเลย" |
 | | GET | `/dashboard/procurement` | ADMIN, STAFF | ไม่มี query · ดู §6.5 |
-| | GET | `/dashboard/monthly-withdrawals` | ADMIN, STAFF | ไม่มี query · ดู §6.6 |
-| | GET | `/dashboard/by-department` | ADMIN, STAFF | `days` ถ้าไม่ส่งหมายถึงทั้งหมด · ดู §6.7 |
+| | GET | `/dashboard/monthly-withdrawals` | ADMIN, STAFF | ไม่มี query (ใช้ในไฟล์ Excel) · ดู §6.6 |
+| | GET | `/dashboard/by-department` | ADMIN, STAFF | `from`, `to` (YYYY-MM-DD รวมทั้งสองวัน) หรือ `days` · ไม่ส่งเลย = ทั้งหมด · ดู §6.7 |
+| | GET | `/dashboard/withdrawal-trend` | ADMIN, STAFF | `from`, `to` (ไม่ส่ง = ตั้งแต่รายการแรกถึงวันนี้, from > to ได้ 400) · `{ month, quantity, count }[]` ทุกเดือนในช่วง เก่าไปใหม่ เดือนที่ไม่มีเป็น 0 · `count` = จำนวนใบเบิกจริง |
+| | GET | `/dashboard/data-range` | ADMIN, STAFF | ไม่มี query · `{ firstDate }` วันที่ (เวลาไทย) ของรายการสต็อกแรก หรือ null · ใช้เป็นจุดเริ่มของ "ทุกปี" |
 | | GET | `/dashboard/by-location` | ADMIN, STAFF | ไม่มี query · ดู §6.8 |
 | | GET | `/dashboard/by-location/:id/materials` | ADMIN, STAFF | `:id` = `none` สำหรับไม่ระบุสถานที่ · ดู §6.8 |
 | | GET | `/dashboard/export` | ADMIN, STAFF | ไฟล์ `.xlsx` · ดู §6.9 |
@@ -601,13 +605,13 @@ Response: `ProcurementRow[]` = `{ fiscalYear, projectName, receivedQty, received
 
 ### 6.6 `GET /dashboard/monthly-withdrawals` (แนวโน้มการเบิกรายเดือน)
 
-12 เดือนล่าสุดตามเวลาไทย (เก่าไปใหม่) จำนวนชิ้นที่เบิกจริง (ไม่นับรายการที่ยกเลิก) เทียบกับเดือนเดียวกันของปีก่อน
+12 เดือนล่าสุดตามเวลาไทย (เก่าไปใหม่) จำนวนชิ้นที่เบิกจริง (ไม่นับรายการที่ยกเลิก) เทียบกับเดือนเดียวกันของปีก่อน · หน้า dashboard ใช้ `withdrawal-trend` แทน endpoint นี้ใช้ในไฟล์ Excel
 
 Response: `MonthlyWithdrawals[]` = `{ month: "YYYY-MM", quantity, previousYearQuantity }`
 
 ### 6.7 `GET /dashboard/by-department` (การเบิกแยกตามหน่วยงานที่ใช้)
 
-รวมการเบิกจริงตาม `usingDepartment` ในช่วง `days` วันล่าสุด (ไม่ส่ง = ทั้งหมด ซึ่งก็คืออุปกรณ์ที่อยู่กับแต่ละหน่วยงาน) เรียงจำนวนชิ้นมากไปน้อย · มูลค่า = ชิ้น × ราคารับเข้าล่าสุด · แถวที่ไม่มีหน่วยงานมี `id: null` อยู่ท้าย
+รวมการเบิกจริงตาม `usingDepartment` ในช่วง `from`–`to` (วันตามเวลาไทย) หรือ `days` วันล่าสุด (ไม่ส่งเลย = ทั้งหมด ซึ่งก็คืออุปกรณ์ที่อยู่กับแต่ละหน่วยงาน) เรียงจำนวนชิ้นมากไปน้อย · มูลค่า = ชิ้น × ราคารับเข้าล่าสุด · แถวที่ไม่มีหน่วยงานมี `id: null` อยู่ท้าย
 
 Response: `DepartmentUsage[]` = `{ id, name, withdrawalCount, quantity, value }` · FE กดชื่อหน่วยงานไปที่ `/inventory/history?type=OUT&usingDepartmentId=`
 
@@ -809,18 +813,21 @@ export const routes: Routes = [
 
 ### 8.6 Dashboard UI
 
+หน้าเน้นกราฟ (SVG วาดเอง ไม่ใช้ chart library) กดการ์ดหรือปุ่ม "ดูตาราง" เพื่อเปิดตารางเต็มใน dialog · ชี้/โฟกัสกราฟแสดง tooltip · แบ่ง 2 โซน: "ในช่วงที่เลือก" (เปลี่ยนตามช่วงวันที่) และ "สถานะปัจจุบัน" (ยอด ณ วันนี้)
+
 | Widget | ข้อมูลจาก | รายละเอียด |
 |---|---|---|
-| KPI cards ×5 | `/dashboard/summary` | การ์ด "ต้องสั่งซื้อ" และ "หมดสต็อก" เป็นสีแดงเมื่อมากกว่า 0 |
-| ตาราง "ควรสั่งซื้อ" | `/dashboard/reorder-suggestions` | ไฮไลต์หมดสต็อกเป็นสีแดง และ `daysLeft <= 7` เป็นสีส้ม |
-| อันดับเบิกมากที่สุด | `/dashboard/top-withdrawn` | แท่งแนวนอน CSS Top 10, ตัวเลือก 30/90/365 วัน, สลับจำนวน/ครั้งได้ |
-| วัสดุไม่เคยเบิก | `/dashboard/unused` | ตัวเลือก "ไม่เคยเลย / 90 / 180 วัน" แสดงยอดค้างและวันที่เบิกล่าสุด |
-| จัดซื้อตามปีงบ / อายุสต็อก | `/dashboard/procurement` | ตาราง ปีงบ/โครงการ · อายุ · รับเข้า · % ที่เบิกไป (แถบ CSS) · คงเหลือ · แถวที่อายุ ≥ 3 ปีและยังมีของเป็นสีส้ม |
-| แนวโน้มการเบิกรายเดือน | `/dashboard/monthly-withdrawals` | แท่งแนวตั้ง CSS 12 เดือน เดือนละ 2 แท่ง (ปีนี้ / ปีก่อน) |
-| การเบิกแยกตามหน่วยงานที่ใช้ | `/dashboard/by-department` | ตัวเลือก 90 วัน / 1 ปี / ทั้งหมด · กดชื่อหน่วยงานไปหน้าประวัติที่กรองไว้ |
-| สต็อกแยกตามสถานที่เก็บ | `/dashboard/by-location` | สถานที่ · จำนวนวัสดุ · ชิ้น · มูลค่า · กดชื่อสถานที่เพื่อกางรายการวัสดุ (`/dashboard/by-location/:id/materials`) |
-| ปุ่ม "ส่งออก Excel" | `/dashboard/export` | หัวหน้า Dashboard |
-| รายการเบิกล่าสุด | `/inventory/history?type=OUT&limit=10` | ใช้ endpoint ประวัติเดิม ตัดรายการยกเลิกรับเข้าออก · ลิงก์ "ดูทั้งหมด" ไปหน้าประวัติ |
+| ตัวเลือกช่วงข้อมูล (บนสุด) | `/dashboard/data-range` | แบบ Looker: ทุกปี (ค่าเริ่มต้น = ตั้งแต่รายการแรก), ปีงบนี้, ปีงบที่แล้ว, 12 เดือน, 90 วัน, 30 วัน หรือกำหนดวันที่เอง · ไม่จำค่าเมื่อรีเฟรช |
+| KPI ×5 | `/dashboard/summary` + ช่วงที่เลือก | มูลค่าคงเหลือ (→ ตารางตามหมวด), ต้องสั่งซื้อ (→ ตารางควรสั่งซื้อ), หมดสต็อก (→ รายการวัสดุ), เบิกในช่วงนี้ + sparkline (→ รายการเบิกล่าสุด 10 รายการ ลิงก์ไปหน้าประวัติที่กรองช่วงไว้), ไม่เคยถูกเบิก (→ `/dashboard/unused` ไม่เคยเลย / 90 / 180 วัน) |
+| แนวโน้มการเบิก | `/dashboard/withdrawal-trend` | แท่งแนวตั้ง · ≤ 18 เดือนแสดงรายเดือน, ≤ 60 เดือนรายไตรมาสปีงบ, ยาวกว่านั้นรายปีงบ |
+| เบิกมากที่สุด 10 อันดับ | `/dashboard/top-withdrawn?from&to` | แท่งแนวนอน · ตารางสลับจำนวน/ครั้งได้ |
+| การเบิกแยกตามหน่วยงานที่ใช้ | `/dashboard/by-department?from&to` | แท่งแนวนอน 7 อันดับ + "อื่น ๆ" · ตารางมีครั้งและมูลค่า กดไปหน้าประวัติที่กรองไว้ |
+| จัดซื้อตามปีงบ / อายุสต็อก | `/dashboard/procurement` | แท่งซ้อนต่อปีงบที่ช่วงครอบคลุม: เบิกไปแล้ว / ยังเหลือ · ⚠ อายุ ≥ 3 ปีและยังมีของ · ตารางแยกโครงการ |
+| มูลค่าคลังตามหมวด | `/dashboard/summary` (`valueByCategory`) | โดนัท 5 หมวด + "อื่น ๆ" |
+| สต็อกตามสถานที่เก็บ | `/dashboard/by-location` | แท่งแนวนอน · ตารางกางรายการวัสดุต่อสถานที่ (`/dashboard/by-location/:id/materials`) |
+| ควรสั่งซื้อ | `/dashboard/reorder-suggestions` | 5 รายการแรกพร้อม chip สถานะ · ตารางเต็มใน dialog |
+| งานค้างด้านคุณภาพข้อมูล | `/dashboard/summary` | 4 ช่อง · ตารางพร้อมลิงก์ไปแก้ |
+| ปุ่ม "ส่งออก Excel" | `/dashboard/export` | หัวหน้า Dashboard (ไม่ขึ้นกับช่วงที่เลือก) |
 
 ### 8.7 Decimal และวันที่
 
