@@ -48,7 +48,8 @@ export async function summary() {
   >`
     SELECT
       (SELECT COUNT(*) FROM materials)::int AS "totalMaterials",
-      (SELECT COUNT(*) FROM materials WHERE current_quantity = 0)::int AS "outOfStockCount",
+      -- D30: materials no longer bought are not counted as out of stock.
+      (SELECT COUNT(*) FROM materials WHERE current_quantity = 0 AND NOT discontinued)::int AS "outOfStockCount",
       (SELECT COUNT(*) FROM materials m
         WHERE NOT EXISTS (
             SELECT 1 FROM stock_transaction_items i
@@ -74,7 +75,7 @@ export async function summary() {
     SELECT
       (SELECT COUNT(*) FROM material_units WHERE is_temp_serial AND status <> 'VOID')::int AS "tempSerials",
       (SELECT COUNT(*) FROM materials
-        WHERE min_stock = ${IMPORT_DEFAULT_MIN_STOCK})::int AS "defaultMinStock",
+        WHERE min_stock = ${IMPORT_DEFAULT_MIN_STOCK} AND NOT discontinued)::int AS "defaultMinStock",
       (SELECT COUNT(*) FROM stock_transactions t
         WHERE ${REAL_WITHDRAWAL}
           AND (t.requesting_department_id IS NULL OR t.using_department_id IS NULL))::int AS "missingDepartments",
@@ -105,7 +106,8 @@ export async function reorderSuggestions() {
       JOIN stock_transactions t ON t.id = i.transaction_id
       WHERE ${REAL_WITHDRAWAL} AND t.created_at >= ${daysAgo(USAGE_WINDOW_DAYS)}
       GROUP BY i.material_id
-    ) u ON u.material_id = m.id`;
+    ) u ON u.material_id = m.id
+    WHERE NOT m.discontinued -- D30: no longer bought, so never suggested`;
 
   return rows
     .map(({ used, ...m }) => {

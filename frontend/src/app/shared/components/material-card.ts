@@ -52,7 +52,7 @@ const DETAILS_WIDTH = 280;
         <div class="tile-name">{{ m.name }}</div>
         <div class="tile-stock">
           <span>{{ m.currentQuantity }} {{ m.unit }}</span>
-          <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" />
+          <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" [discontinued]="m.discontinued" />
         </div>
       </div>
       <dl class="details" aria-hidden="true">

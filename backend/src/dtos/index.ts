@@ -97,6 +97,8 @@ export const listMaterialsSchema = pageQuery.extend({
   outOfStock: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   inStock: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   noImage: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  /** D30: true = only materials no longer bought, false = only those still bought */
+  discontinued: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   storageLocationId: z.string().optional(),
   trackingType: z.enum(['QUANTITY', 'SERIAL']).optional(),
   sortBy: z.enum(['code', 'name', 'currentQuantity', 'updatedAt']).default('code'),
@@ -120,6 +122,8 @@ const materialFields = {
     .int('จุดสั่งซื้อต้องเป็นจำนวนเต็ม')
     .min(0, 'จุดสั่งซื้อต้องไม่ติดลบ'),
   storageLocationId: optionalId,
+  /** D30: no longer bought (no stock alerts). Omitted = unchanged on edit, false on create. */
+  discontinued: z.boolean({ error: 'สถานะเลิกสั่งซื้อไม่ถูกต้อง' }).optional(),
 };
 /** D23: the SKU comes from the category prefix; every new material is tracked per piece. */
 export const createMaterialSchema = z.object(materialFields);

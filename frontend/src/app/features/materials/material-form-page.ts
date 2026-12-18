@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, On
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -27,6 +28,7 @@ import { MaterialService } from './material.service';
     MatSelectModule,
     MatAutocompleteModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatIconModule,
     MatProgressBarModule,
   ],
@@ -125,6 +127,13 @@ import { MaterialService } from './material.service';
         </mat-form-field>
 
         @if (id()) {
+          <!-- D30: still listed and usable, but no stock alerts or reorder suggestions. -->
+          <div class="span-all">
+            <mat-checkbox formControlName="discontinued">เลิกสั่งซื้อ (ไม่ซื้อเพิ่มแล้ว)</mat-checkbox>
+            <div class="muted discontinued-hint">
+              วัสดุยังอยู่ในรายการ รับเข้าและเบิกได้ตามปกติ แต่ไม่แจ้งเตือนสต็อกต่ำ/หมดสต็อก และไม่อยู่ในรายการควรสั่งซื้อ
+            </div>
+          </div>
           @if (material(); as m) {
             <div class="stock-note span-all muted">
               <mat-icon>info</mat-icon>
@@ -153,6 +162,10 @@ import { MaterialService } from './material.service';
       display: flex;
       align-items: center;
       gap: 8px;
+    }
+    .discontinued-hint {
+      margin-left: 40px;
+      font-size: 0.875rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -190,6 +203,7 @@ export class MaterialFormPage implements OnInit {
     brand: [''],
     model: [''],
     storageLocationId: [''],
+    discontinued: [false],
   });
 
   /** D23 preview on a new material: the SKU it will get, null = category has no prefix, undefined = not known yet. */
@@ -251,6 +265,7 @@ export class MaterialFormPage implements OnInit {
       brand: v.brand.trim() || null,
       model: v.model.trim() || null,
       storageLocationId: v.storageLocationId || null,
+      ...(id && { discontinued: v.discontinued }),
     };
     this.saving.set(true);
     (id ? this.materials.update(id, input) : this.materials.create(input)).subscribe({

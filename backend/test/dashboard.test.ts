@@ -93,6 +93,20 @@ describe('dashboard (spec §6)', () => {
     expect(list.map((r: { code: string }) => r.code)).not.toContain('OFF-001');
   });
 
+  it('leaves discontinued materials out of out-of-stock, reorder and default-min-stock counts (D30)', async () => {
+    const staff = await loginAs('staff');
+    await withdraw('staff', out(fx.pens.id, 3)); // pens -> 0
+    const before = (await staff.get('/api/v1/dashboard/summary')).body.data;
+    expect(before).toMatchObject({ outOfStockCount: 1, reorderCount: 1, totalMaterials: 2 });
+    expect(before.dataQuality.defaultMinStock).toBe(1);
+
+    await prisma.material.updateMany({ data: { discontinued: true } });
+    const after = (await staff.get('/api/v1/dashboard/summary')).body.data;
+    expect(after).toMatchObject({ outOfStockCount: 0, reorderCount: 0, totalMaterials: 2 });
+    expect(after.dataQuality.defaultMinStock).toBe(0);
+    expect((await staff.get('/api/v1/dashboard/reorder-suggestions')).body.data).toEqual([]);
+  });
+
   it('summarises purchases per fiscal year and project, per unit at its own receipt price', async () => {
     const admin = await loginAs('admin');
     const ram = await prisma.material.create({
