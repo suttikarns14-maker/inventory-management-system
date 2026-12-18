@@ -91,6 +91,8 @@ model Material {
   unit              String
   currentQuantity   Int                     @default(0) @map("current_quantity")
   minStock          Int                     @default(0) @map("min_stock")
+  /// D30: no longer bought. Still listed, but left out of low-stock/out-of-stock alerts and reorder suggestions.
+  discontinued      Boolean                 @default(false)
   brand             String?
   model             String?
   trackingType      TrackingType            @default(QUANTITY) @map("tracking_type")

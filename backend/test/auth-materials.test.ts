@@ -182,6 +182,31 @@ describe('materials', () => {
     expect(await codes('inStock=true&lowStock=true')).toEqual([]);
   });
 
+  it('keeps discontinued materials listed but out of the stock-alert filters (D30)', async () => {
+    const admin = await loginAs('admin');
+    await prisma.material.update({ where: { code: 'OFF-002' }, data: { currentQuantity: 0 } });
+    const body = { name: 'ปากกา', categoryId: fx.category.id, unit: 'ด้าม', minStock: 10, code: 'OFF-002' };
+    const set = await admin.put(`/api/v1/materials/${fx.pens.id}`).send({ ...body, discontinued: true });
+    expect(set.status).toBe(200);
+    expect(set.body.data.discontinued).toBe(true);
+    // Omitting the field on edit leaves it as it is.
+    expect((await admin.put(`/api/v1/materials/${fx.pens.id}`).send(body)).body.data.discontinued).toBe(true);
+
+    const codes = async (q: string) =>
+      (await admin.get(`/api/v1/materials?${q}`)).body.data.map((m: { code: string }) => m.code);
+    expect(await codes('')).toEqual(['OFF-001', 'OFF-002']);
+    expect(await codes('outOfStock=true')).toEqual([]);
+    expect(await codes('lowStock=true')).toEqual([]);
+    expect(await codes('discontinued=true')).toEqual(['OFF-002']);
+    expect(await codes('discontinued=false')).toEqual(['OFF-001']);
+    // An alert filter wins over discontinued=true: those materials raise no alert.
+    expect(await codes('discontinued=true&outOfStock=true')).toEqual([]);
+
+    const bad = await admin.put(`/api/v1/materials/${fx.pens.id}`).send({ ...body, discontinued: 'yes' });
+    expect(bad.body.error.details[0].field).toBe('discontinued');
+    expect((await admin.get(`/api/v1/materials/${fx.paper.id}`)).body.data.discontinued).toBe(false);
+  });
+
   it('searches, sorts and pages', async () => {
     const agent = await loginAs('user');
     const byName = await agent.get('/api/v1/materials?search=ปาก');

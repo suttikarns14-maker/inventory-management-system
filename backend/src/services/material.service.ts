@@ -44,6 +44,10 @@ export async function listMaterials(q: z.infer<typeof listMaterialsSchema>) {
     ...(q.categoryId && { categoryId: q.categoryId }),
     ...(q.storageLocationId && { storageLocationId: q.storageLocationId }),
     ...(q.trackingType && { trackingType: q.trackingType }),
+    // D30: discontinued materials raise no alerts, so the low/out-of-stock filters never list them.
+    ...(q.lowStock || q.outOfStock
+      ? { discontinued: false }
+      : q.discontinued !== undefined && { discontinued: q.discontinued }),
     // Low stock = currentQuantity <= minStock: a column-to-column comparison (field reference).
     ...(q.lowStock && { currentQuantity: { lte: prisma.material.fields.minStock } }),
     ...(q.outOfStock && { currentQuantity: 0 }),

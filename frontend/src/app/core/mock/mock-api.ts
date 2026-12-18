@@ -348,6 +348,7 @@ export class MockApi {
       storageLocation: loc ? { id: loc.id, name: loc.name } : null,
       pendingQuantity: 0, // mock is frozen (no requests)
       imageUpdatedAt: null, // nor photos (D20)
+      discontinued: false, // nor D30
     };
   }
 

@@ -41,6 +41,8 @@ export interface Material {
   /** Pieces in withdrawal requests still waiting for approval (D17). */
   pendingQuantity: number;
   minStock: number;
+  /** D30: no longer bought; still listed but raises no stock alerts. */
+  discontinued: boolean;
   /** D20: when the photo last changed; null = no photo. Also the photo URL's cache version. */
   imageUpdatedAt: string | null;
   /** D23, GET /materials/:id only: pieces in stock per room; storageLocationId null = no room ("ไม่ระบุ") */
@@ -59,6 +61,8 @@ export interface MaterialInput {
   model: string | null;
   unit: string;
   minStock: number;
+  /** D30: no longer bought; still listed but raises no stock alerts. */
+  discontinued?: boolean;
   storageLocationId: string | null;
 }
 
@@ -74,11 +78,14 @@ export interface MaterialQuery {
   /** currentQuantity > 0 */
   inStock?: boolean;
   noImage?: boolean;
+  /** D30: true = only materials no longer bought */
+  discontinued?: boolean;
   sortBy?: MaterialSortBy;
   sortOrder?: SortOrder;
   page?: number;
   limit?: number;
 }
 
-export const isLowStock = (m: Pick<Material, 'currentQuantity' | 'minStock'>): boolean =>
-  m.currentQuantity <= m.minStock;
+/** D30: a discontinued material is never low: it raises no alerts. */
+export const isLowStock = (m: Pick<Material, 'currentQuantity' | 'minStock' | 'discontinued'>): boolean =>
+  !m.discontinued && m.currentQuantity <= m.minStock;

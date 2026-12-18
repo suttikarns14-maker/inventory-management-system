@@ -82,7 +82,7 @@
 - **ADMIN:** แก้ไขวัสดุได้ · **ไม่มีการปิดใช้งานวัสดุแล้ว** (D16 (2026-10-26) เลิกใช้ `ACTIVE` / `INACTIVE` เพราะผู้ใช้สับสน) วัสดุที่ผิดหรือซ้ำให้แก้ชื่อหรือรหัสแทน
 - **ห้าม**กำหนดหรือแก้ `currentQuantity` ในฟอร์มวัสดุ ยอดเริ่มต้นต้องบันทึกผ่านรายการรับเข้า (IN) เพื่อให้มีประวัติ
 - Validation: `code`, `name`, `unit` ห้ามว่าง, `categoryId` ต้องมีอยู่จริง, `minStock` เป็นจำนวนเต็ม `>= 0`
-- Badge **สีแดง "เตือนสต็อกต่ำ"** เมื่อ `currentQuantity <= minStock` นอกนั้นเป็นสีเขียว
+- Badge **สีแดง "เตือนสต็อกต่ำ"** เมื่อ `currentQuantity <= minStock` นอกนั้นเป็นสีเขียว · **D30:** วัสดุที่ `discontinued = true` (เลิกสั่งซื้อ) แสดง badge สีเทา "เลิกสั่งซื้อ" แทน และไม่นับเป็นสต็อกต่ำ/หมดสต็อก
 
 **🆕 US-1.2 จัดการหมวดหมู่วัสดุ** (ADMIN) ที่หน้า `/settings/categories`
 - เพิ่มหรือแก้ชื่อและคำอธิบาย โดยชื่อห้ามซ้ำ ยังไม่มีการลบ เพราะมีวัสดุอ้างถึงอยู่
@@ -174,6 +174,7 @@ model Material {
   unit             String
   currentQuantity  Int                    @default(0) @map("current_quantity")
   minStock         Int                    @default(0) @map("min_stock")
+  discontinued     Boolean                @default(false)   // D30: เลิกสั่งซื้อ ยังอยู่ในรายการแต่ไม่แจ้งเตือน
   location         String?
   createdAt        DateTime               @default(now()) @map("created_at")
   updatedAt        DateTime               @updatedAt @map("updated_at")
@@ -328,7 +329,7 @@ export class AppError extends Error {
 | **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า · มี `codePrefix` = ส่วนหน้า `-` ของรหัสวัสดุที่ใช้มากสุดในหมวด (null ถ้ายังไม่มีวัสดุ) |
 | | POST | `/categories` | ADMIN | 201 |
 | | PUT | `/categories/:id` | ADMIN | |
-| **Materials** | GET | `/materials` | ทุก role | `search`, `categoryId`, `lowStock=true`, `outOfStock=true`, `inStock=true` (คงเหลือ > 0), `noImage=true`, `sortBy` (`code`\|`name`\|`currentQuantity`\|`updatedAt`), `sortOrder`, `page`, `limit` |
+| **Materials** | GET | `/materials` | ทุก role | `search`, `categoryId`, `lowStock=true`, `outOfStock=true` (สองตัวนี้ไม่รวมวัสดุ `discontinued` D30), `inStock=true` (คงเหลือ > 0), `noImage=true`, `discontinued=true\|false` (D30, ไม่มีผลเมื่อใช้คู่กับ lowStock/outOfStock), `sortBy` (`code`\|`name`\|`currentQuantity`\|`updatedAt`), `sortOrder`, `page`, `limit` |
 | | GET | `/materials/:id` | ทุก role | |
 | | POST | `/materials` | ADMIN, STAFF | 201 · ไม่รับ `currentQuantity` |
 | | PUT | `/materials/:id` | ADMIN | ไม่รับ `currentQuantity` · แก้ `code` ได้ถ้าไม่ซ้ำ (D6) โดยประวัติอ้างถึงวัสดุด้วย `id` จึงไม่กระทบ แต่จะแสดงรหัสใหม่ |
@@ -533,7 +534,7 @@ AND NOT EXISTS (SELECT 1 FROM stock_transactions r WHERE r.reversal_of_id = t.id
 |---|---|
 | `totalMaterials` | จำนวนวัสดุทั้งหมด |
 | `reorderCount` | จำนวนวัสดุในตาราง "ควรสั่งซื้อ" (§6.2) |
-| `outOfStockCount` | `ACTIVE` และ `currentQuantity = 0` |
+| `outOfStockCount` | `currentQuantity = 0` และไม่ใช่ `discontinued` (D30) |
 | `neverWithdrawnCount` | `ACTIVE` และไม่เคยมีรายการ OUT |
 | `withdrawalsThisMonth` | จำนวนรายการ OUT ในเดือนนี้ (Asia/Bangkok) |
 | `stockValue` | มูลค่าคลังคงเหลือ (บาท) = Σ `currentQuantity` × ราคาล่าสุด ของวัสดุ `ACTIVE` |
@@ -555,7 +556,7 @@ AND NOT EXISTS (SELECT 1 FROM stock_transactions r WHERE r.reversal_of_id = t.id
 สำหรับวัสดุ `ACTIVE` แต่ละตัว:
 - `avgDailyUsage` = ยอด OUT ใน `USAGE_WINDOW_DAYS` วัน ÷ `USAGE_WINDOW_DAYS`
 - `daysLeft` = `currentQuantity ÷ avgDailyUsage` (เป็น `null` ถ้าไม่มีการใช้)
-- **อยู่ในรายการ** เมื่อ `currentQuantity <= minStock` **หรือ** `daysLeft <= ALERT_DAYS`
+- **อยู่ในรายการ** เมื่อ `currentQuantity <= minStock` **หรือ** `daysLeft <= ALERT_DAYS` · ไม่รวมวัสดุ `discontinued` (D30)
 - `suggestedQty` = `max(0, ceil(minStock + avgDailyUsage × COVERAGE_DAYS) − currentQuantity)`
 - **เรียงลำดับ:**
   1. หมดสต็อก (`currentQuantity = 0`)

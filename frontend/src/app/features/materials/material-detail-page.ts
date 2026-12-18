@@ -104,7 +104,7 @@ import { MaterialService, materialImageUrl } from './material.service';
           <div>
             <span class="muted">คงเหลือ</span>{{ m.currentQuantity }} {{ m.unit }} (จุดสั่งซื้อ
             {{ m.minStock }})
-            <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" />
+            <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" [discontinued]="m.discontinued" />
           </div>
           @if (m.pendingQuantity > 0) {
             <div><span class="muted">รออนุมัติ</span>{{ m.pendingQuantity }} {{ m.unit }}</div>
