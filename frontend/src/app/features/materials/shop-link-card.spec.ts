@@ -92,6 +92,22 @@ describe('ShopLinkCard (D33)', () => {
     expect(el().querySelector('a')).not.toBeNull();
   });
 
+  it('keeps a newer check result through edit and cancel', async () => {
+    await show(LINK, true);
+    fixture.componentRef.setInput('material', { id: 'm1', shopUrl: LINK, linkCheck: { ...UNSURE, status: 'BROKEN', nextCheckAt: null } });
+    await fixture.whenStable();
+    button('ตรวจสอบลิงก์')!.click();
+    http.expectOne((r) => r.method === 'POST').flush({ success: true, data: { ...UNSURE, status: 'PRODUCT' } });
+    await fixture.whenStable();
+    button('แก้ไขลิงก์')!.click();
+    await fixture.whenStable();
+    expect(el().querySelector<HTMLElement>('app-link-check')?.style.display).toBe('none');
+    button('ยกเลิก')!.click();
+    await fixture.whenStable();
+    expect(el().querySelector<HTMLElement>('app-link-check')!.style.display).toBe('');
+    expect(el().textContent).toContain('พบหน้าสินค้า');
+  });
+
   it('removes the link only after confirming', async () => {
     await show(LINK, true);
     const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);

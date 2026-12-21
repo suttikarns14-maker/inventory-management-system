@@ -29,8 +29,14 @@ import { MaterialService } from './material.service';
                 <button mat-button type="button" class="delete" [disabled]="busy()" (click)="remove()">ลบลิงก์</button>
               }
             </div>
-            <app-link-check [owner]="{ kind: 'materials', id: material().id }" [check]="material().linkCheck ?? null" [canCheck]="canEdit()" />
           }
+          <!-- Hidden, not removed, while editing: it holds the newest result. -->
+          <app-link-check
+            [style.display]="editing() ? 'none' : null"
+            [owner]="{ kind: 'materials', id: material().id }"
+            [check]="material().linkCheck ?? null"
+            [canCheck]="canEdit()"
+          />
         }
         @if (canEdit() && (editing() || !material().shopUrl)) {
           <form class="row" [formGroup]="form" (ngSubmit)="submit()">

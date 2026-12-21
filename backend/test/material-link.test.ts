@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/lib/prisma.js';
 import { processNext } from '../src/services/link-check.service.js';
 import { loginAs, seedBasics } from './helpers.js';
@@ -14,6 +14,7 @@ const body = async (url: string) => ({
   finalUrl: url,
   contentType: 'text/html',
   body: new Uint8Array(Buffer.from('<title>A4</title>')),
+  complete: true,
   retryAfter: null,
 });
 
@@ -79,6 +80,19 @@ describe('example shop link of a material (D33)', () => {
     const res = await staff.post(`${url}/link-check`);
     expect(res.status).toBe(202);
     expect(res.body.data.status).toBe('PENDING');
+  });
+
+  it('a link whose check cannot be read is still saved', async () => {
+    const staff = await loginAs('staff');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const broken = vi.spyOn(prisma.linkCheck, 'findMany').mockRejectedValue(new Error('db down'));
+    try {
+      const res = await staff.put(`${url}/shop-link`).send({ shopUrl: LINK });
+      expect([res.status, res.body.data]).toEqual([200, { shopUrl: LINK, linkCheck: null }]);
+    } finally {
+      broken.mockRestore();
+      log.mockRestore();
+    }
   });
 
   it('the edit form, which has no link field, keeps the link', async () => {

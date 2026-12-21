@@ -16,6 +16,8 @@
 - **ตอน deploy:** สำรองทั้งสอง DB → `migrate deploy` (`20261221170000_link_checks` เพิ่มอย่างเดียว BE รุ่นเก่ายังใช้ได้) → build BE/FE/sandbox → restart `vhwp-api` และ `vhwp-sandbox-api` · worker ออกอินเทอร์เน็ตจากเครื่องนี้โดยตรง
 - **⚠️ `npx ng build` ใน `frontend/` และ `npm run build` ใน `backend/` เขียนทับ `dist/` ที่ระบบจริงใช้อยู่** ถ้าแค่ตรวจว่า build ผ่าน ให้ใช้ `npx ng build --output-path <โฟลเดอร์ชั่วคราว>` และ `npm run typecheck`
 - **ลองกับร้านจริงแล้ว:** Advice, BaNANA, JIB, OfficeMate, Lazada ได้ "พบหน้าสินค้า" · Shopee ได้ "ไม่แน่ใจ" (ปกติ ไม่ใช่บั๊ก)
+- **ผล:** BE 376, FE 120 ผ่าน · ลองในเบราว์เซอร์ที่ 1280/390px กับ DB ทดสอบ
+- **ยังไม่ได้แก้ (จาก review):** ลิงก์ย่อที่พาไปเว็บซึ่งกำลังหยุดพักยังเปิดเว็บนั้นได้อีกราว 1 ครั้งต่อเว็บลิงก์ย่อ · สินค้าที่ชื่อมีเลข 404 ได้ผล "ไม่แน่ใจ"
 - `test/database-ready.test.ts` ต้องรันกับ `inventory_test` เหมือน `time-migration` (ตรวจชื่อ DB ตรงๆ)
 
 ### 2026-12-21 D32 ลบบัญชีที่ไม่เคยมีรายการ + คำอธิบายสิทธิ์ (deploy ระบบจริงและ sandbox แล้ว)

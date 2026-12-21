@@ -73,6 +73,15 @@ class ForbiddenAddress extends Error {}
 /** One GET (plus redirects). Never throws: every failure is an outcome. */
 export async function fetchLink(link: string, options: Partial<FetchOptions> = {}): Promise<FetchOutcome> {
   const o = { ...defaults, ...options };
+  // The queue waits for this promise, so it must settle even if a socket never reports its end.
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<FetchOutcome>((resolve) => {
+    timer = setTimeout(() => resolve({ kind: 'unreachable' }), o.timeoutMs + 1_000);
+  });
+  return Promise.race([follow(link, o), deadline]).finally(() => clearTimeout(timer));
+}
+
+async function follow(link: string, o: FetchOptions): Promise<FetchOutcome> {
   const signal = AbortSignal.timeout(o.timeoutMs);
   try {
     if (!URL.canParse(link)) return { kind: 'forbidden' };
@@ -84,7 +93,8 @@ export async function fetchLink(link: string, options: Partial<FetchOptions> = {
       const status = res.statusCode ?? 0;
       if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
         res.destroy();
-        url = new URL(res.headers.location, url);
+        // Node reads headers as latin1, but shops send Thai paths as raw UTF-8.
+        url = new URL(Buffer.from(res.headers.location, 'latin1').toString(), url);
         continue;
       }
       return {
@@ -92,7 +102,7 @@ export async function fetchLink(link: string, options: Partial<FetchOptions> = {
         status,
         finalUrl: url.href,
         contentType: res.headers['content-type'] ?? '',
-        body: await readBody(res, o.maxBytes),
+        ...(await readBody(res, o.maxBytes)),
         retryAfter: res.headers['retry-after'] ?? null,
       };
     }
@@ -131,31 +141,34 @@ function get(url: URL, o: FetchOptions, signal: AbortSignal): Promise<IncomingMe
       resolve,
     );
     request.on('error', reject);
+    // After a 101 reply Node only closes the request: no response, no error. Harmless once resolved.
+    request.on('close', () => reject(new Error('closed without a response')));
   });
 }
 
 /** Up to maxBytes; a body that stalls or breaks gives what arrived before that. */
-function readBody(res: IncomingMessage, maxBytes: number): Promise<Uint8Array> {
+function readBody(res: IncomingMessage, maxBytes: number): Promise<{ body: Uint8Array; complete: boolean }> {
   const encoding = res.headers['content-encoding']?.trim().toLowerCase();
   const unpack = encoding === 'gzip' ? createGunzip() : encoding === 'br' ? createBrotliDecompress() : null;
   const body: Readable = unpack ? res.pipe(unpack) : res;
   return new Promise((resolve) => {
     const chunks: Uint8Array[] = [];
     let size = 0;
-    const finish = () => {
-      resolve(new Uint8Array(Buffer.concat(chunks).subarray(0, maxBytes)));
+    const finish = (complete: boolean) => {
+      resolve({ body: new Uint8Array(Buffer.concat(chunks).subarray(0, maxBytes)), complete });
       res.destroy();
       unpack?.destroy();
     };
     body.on('data', (chunk: Uint8Array) => {
       chunks.push(chunk);
       size += chunk.length;
-      if (size >= maxBytes) finish();
+      if (size >= maxBytes) finish(true);
     });
-    body.on('end', finish);
-    body.on('error', finish);
+    const broken = () => finish(false);
+    body.on('end', () => finish(true));
+    body.on('error', broken);
     // pipe() does not pass on errors of its source
-    res.on('error', finish);
-    res.on('aborted', finish);
+    res.on('error', broken);
+    res.on('aborted', broken);
   });
 }

@@ -47,6 +47,14 @@ export async function linkView(link: string): Promise<LinkCheckView | null> {
   return (await linkViews([link])).get(link) ?? null;
 }
 
+/** For answers about the record itself, which must not fail because its link check could not be read. */
+export async function linkViewOrNull(link: string): Promise<LinkCheckView | null> {
+  return linkView(link).catch((error: unknown) => {
+    logError(error);
+    return null;
+  });
+}
+
 const thaiTime = new Intl.DateTimeFormat('th-TH-u-ca-gregory', {
   timeZone: 'Asia/Bangkok',
   day: 'numeric',

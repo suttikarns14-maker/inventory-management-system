@@ -22,6 +22,7 @@ const outcome = (url: string, r: Reply = {}): FetchOutcome =>
         finalUrl: url,
         contentType: 'text/html',
         body: new Uint8Array(Buffer.from(PRODUCT_PAGE)),
+        complete: true,
         retryAfter: null,
         ...r,
       } as FetchOutcome);

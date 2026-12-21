@@ -71,7 +71,7 @@ describe('fetchLink', () => {
   it('returns the page', async () => {
     const base = await site((_q, r) => r.writeHead(200, { 'Content-Type': 'text/html' }).end('<title>x</title>'));
     const out = await fetchLink(`${base}/p?id=1#top`, open);
-    expect(out).toMatchObject({ kind: 'response', status: 200, contentType: 'text/html', finalUrl: `${base}/p?id=1`, retryAfter: null });
+    expect(out).toMatchObject({ kind: 'response', status: 200, contentType: 'text/html', finalUrl: `${base}/p?id=1`, retryAfter: null, complete: true });
     expect(text(out)).toBe('<title>x</title>');
   });
 
@@ -126,6 +126,7 @@ describe('fetchLink', () => {
     });
     const out = await fetchLink(base, { ...open, maxBytes: 1000 });
     expect(text(out)).toBe('x'.repeat(1000));
+    expect(out).toMatchObject({ complete: true });
   });
 
   it('times out before headers', async () => {
@@ -143,7 +144,37 @@ describe('fetchLink', () => {
 
   it('keeps what was read when the body stalls', async () => {
     const base = await site((_q, r) => void r.writeHead(200, { 'Content-Type': 'text/html' }).write('<title>x</title>'));
-    expect(text(await fetchLink(base, { ...open, timeoutMs: 300 }))).toBe('<title>x</title>');
+    const out = await fetchLink(base, { ...open, timeoutMs: 300 });
+    expect(text(out)).toBe('<title>x</title>');
+    expect(out).toMatchObject({ complete: false });
+  });
+
+  it('says so when the connection drops half way', async () => {
+    const base = await site((_q, r) => {
+      r.writeHead(200, { 'Content-Length': '100' }).write('half');
+      setTimeout(() => r.destroy(), 50);
+    });
+    expect(await fetchLink(base, open)).toMatchObject({ kind: 'response', complete: false });
+  });
+
+  // Node then closes the request with no response and no error, which once left the queue waiting for ever.
+  it('a site that answers 101 Switching Protocols is unreachable', async () => {
+    const base = await site((_q, r) => void r.socket!.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n'));
+    const late = new Promise((r) => setTimeout(() => r('never settled'), 4000));
+    expect(await Promise.race([fetchLink(base, { ...open, timeoutMs: 300 }), late])).toEqual({ kind: 'unreachable' });
+  });
+
+  it('gives up even when nothing below it ever answers', async () => {
+    const late = new Promise((r) => setTimeout(() => r('never settled'), 4000));
+    const lookup: FetchOptions['lookup'] = () => undefined;
+    expect(await Promise.race([fetchLink('http://shop.example/', { lookup, timeoutMs: 300 }), late])).toEqual({ kind: 'unreachable' });
+  });
+
+  it('follows a redirect written in raw Thai', async () => {
+    const base = await site((q, r) =>
+      q.url === '/' ? void r.socket!.end(Buffer.from('HTTP/1.1 302 Found\r\nLocation: /สินค้า\r\nContent-Length: 0\r\n\r\n')) : r.end('ok'),
+    );
+    expect(await fetchLink(base, open)).toMatchObject({ status: 200, finalUrl: `${base}/${encodeURIComponent('สินค้า')}` });
   });
 
   it.each([

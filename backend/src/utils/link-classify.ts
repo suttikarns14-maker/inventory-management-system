@@ -8,6 +8,8 @@ export type FetchOutcome =
       finalUrl: string;
       contentType: string;
       body: Uint8Array;
+      /** false = the connection stalled or broke before the page (or our size limit) was reached */
+      complete: boolean;
       retryAfter: string | null;
     }
   /** not-found = no such site; forbidden = an address this server must not open. */
@@ -21,6 +23,12 @@ export function classify(o: FetchOutcome): { status: LinkResult; title: string |
   if (o.status === 404 || o.status === 410) return { status: 'BROKEN', title: null };
   if (o.status >= 500) return { status: 'UNREACHABLE', title: null };
   if (o.status < 200 || o.status >= 300) return { status: 'BLOCKED', title: null };
+  const page = readPage(o);
+  // Half a page can prove a product, but its silence proves nothing.
+  return o.complete || page.status === 'PRODUCT' ? page : { status: 'UNREACHABLE', title: null };
+}
+
+function readPage(o: Extract<FetchOutcome, { kind: 'response' }>): { status: 'PRODUCT' | 'UNSURE'; title: string | null } {
   if (!/^\s*(?:text\/html|application\/xhtml\+xml)\b/i.test(o.contentType)) return { status: 'UNSURE', title: null };
 
   const html = decode(o.body, o.contentType);

@@ -10,7 +10,7 @@ import { prisma, type Tx } from '../lib/prisma.js';
 import type { SessionUser } from '../middlewares/auth.middleware.js';
 import { AppError, notFound } from '../utils/app-error.js';
 import { skipTake, type Paged } from '../utils/http.js';
-import { linkViews, linkView, queueAfterSave, requestCheck, type LinkCheckView } from './link-check.service.js';
+import { linkViews, linkView, linkViewOrNull, queueAfterSave, requestCheck, type LinkCheckView } from './link-check.service.js';
 
 // D24: computer materials proposed for a coming fiscal year. Editable only while PENDING;
 // ADMIN decisions are appended to purchase_proposal_decisions and never changed.
@@ -44,7 +44,7 @@ function toRow({ image, decisions, ...p }: RowRecord) {
 }
 
 /** D33: adds the latest check of the shop link; null = never checked. */
-const withLinkCheck = async <T extends { shopUrl: string }>(row: T) => ({ ...row, linkCheck: await linkView(row.shopUrl) });
+const withLinkCheck = async <T extends { shopUrl: string }>(row: T) => ({ ...row, linkCheck: await linkViewOrNull(row.shopUrl) });
 
 const notFoundProposal = () => notFound('ไม่พบรายการเสนอซื้อ');
 const decided = () => new AppError(409, 'PROPOSAL_DECIDED', 'รายการนี้พิจารณาแล้ว แก้ไขหรือลบไม่ได้');
@@ -95,8 +95,10 @@ export async function listYears(): Promise<number[]> {
   return rows.map((r) => r.fiscalYear);
 }
 
-export async function getProposal(id: string) {
-  const p = await prisma.purchaseProposal.findUnique({
+export const getProposal = async (id: string) => withLinkCheck(await readProposal(id, prisma));
+
+async function readProposal(id: string, db: Tx | typeof prisma) {
+  const p = await db.purchaseProposal.findUnique({
     where: { id, deletedAt: null },
     select: {
       ...rowSelect,
@@ -108,7 +110,7 @@ export async function getProposal(id: string) {
   });
   if (!p) throw notFoundProposal();
   const { image, decisions, ...rest } = p;
-  return withLinkCheck({ ...rest, imageUpdatedAt: image?.updatedAt ?? null, lastReason: decisions[0]?.reason ?? null, decisions });
+  return { ...rest, imageUpdatedAt: image?.updatedAt ?? null, lastReason: decisions[0]?.reason ?? null, decisions };
 }
 
 async function shopUrlOf(id: string): Promise<string> {
@@ -239,7 +241,7 @@ export async function getLogImage(id: string) {
 }
 
 export async function decideProposal(user: SessionUser, id: string, input: DecideProposalInput) {
-  await prisma.$transaction(async (tx) => {
+  const decided = await prisma.$transaction(async (tx) => {
     const p = await tx.purchaseProposal.findUnique({
       where: { id, deletedAt: null },
       select: { status: true, _count: { select: { decisions: true } } },
@@ -260,6 +262,7 @@ export async function decideProposal(user: SessionUser, id: string, input: Decid
     await tx.purchaseProposalDecision.create({
       data: { proposalId: id, status: input.status, reason: input.reason, decidedById: user.id },
     });
+    return readProposal(id, tx);
   });
-  return getProposal(id);
+  return withLinkCheck(decided);
 }

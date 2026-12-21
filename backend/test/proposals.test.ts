@@ -420,6 +420,22 @@ describe('link check (D33)', () => {
     }
   });
 
+  it('saving and deciding succeed when the check cannot be read', async () => {
+    const admin = await loginAs('admin');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const broken = vi.spyOn(prisma.linkCheck, 'findMany').mockRejectedValue(new Error('db down'));
+    try {
+      const created = await admin.post(URL).send(body);
+      expect([created.status, created.body.data?.linkCheck]).toEqual([201, null]);
+      const { id, updatedAt } = created.body.data;
+      const decided = await admin.post(`${URL}/${id}/decision`).send({ status: 'APPROVED', updatedAt });
+      expect([decided.status, decided.body.data?.linkCheck]).toEqual([200, null]);
+    } finally {
+      broken.mockRestore();
+      log.mockRestore();
+    }
+  });
+
   it('the button queues old proposals and decided ones, and refuses within the wait', async () => {
     const admin = await loginAs('admin');
     const { id, updatedAt } = (await admin.post(URL).send(body)).body.data;

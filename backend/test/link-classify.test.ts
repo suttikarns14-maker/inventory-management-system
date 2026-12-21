@@ -11,6 +11,7 @@ const page = (html: string, over: Partial<Response> = {}): FetchOutcome => ({
   finalUrl: URL1,
   contentType: 'text/html; charset=utf-8',
   body: new Uint8Array(Buffer.from(html)),
+  complete: true,
   retryAfter: null,
   ...over,
 });
@@ -61,6 +62,14 @@ describe('classify', () => {
     ['unreachable', 'UNREACHABLE'],
     ['forbidden', 'BLOCKED'],
   ] as const)('%s is %s', (kind, want) => expect(classify({ kind })).toEqual({ status: want, title: null }));
+
+  it('a page cut off half way proves a product, or nothing', () => {
+    const cut = { complete: false };
+    expect(classify(page(ld({ '@type': 'Product' }), cut))).toEqual({ status: 'PRODUCT', title: 'Mouse' });
+    expect(classify(page('<title>Shop</title>', cut))).toEqual({ status: 'UNREACHABLE', title: null });
+    expect(classify(page('', { ...cut, contentType: 'application/pdf' }))).toEqual({ status: 'UNREACHABLE', title: null });
+    expect(classify(page('', { ...cut, status: 404 })).status).toBe('BROKEN');
+  });
 
   it('cleans the title', () => {
     const t = (html: string) => classify(page(html)).title;
