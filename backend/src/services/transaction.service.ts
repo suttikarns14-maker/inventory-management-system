@@ -408,7 +408,13 @@ export async function withdrawalHeader(user: SessionUser, input: WithdrawalHeade
 export const lockTransaction = (tx: Tx, id: string) => tx.$queryRaw`SELECT id FROM stock_transactions WHERE id = ${id} FOR UPDATE`;
 
 /** Spec §5.3: never edit history; post the opposite movement instead. ADMIN only (route guard). */
-export async function reverseTransaction(admin: SessionUser, id: string, note: string) {
+export async function reverseTransaction(
+  admin: SessionUser,
+  id: string,
+  note: string,
+  /** D23: room for the serial units coming back from a withdrawal; null/omitted = each keeps its room. */
+  storageLocationId?: string | null,
+) {
   const alreadyReversed = () =>
     new AppError(409, 'ALREADY_REVERSED', 'รายการนี้ถูกยกเลิกไปแล้ว หรือเป็นรายการยกเลิก');
   try {
@@ -437,14 +443,32 @@ export async function reverseTransaction(admin: SessionUser, id: string, note: s
           ...(units.length && { units: units.map((u) => ({ unitId: u.unitId, remark: u.remark })) }),
         };
       });
-      return applyTransaction(
+      if (storageLocationId) {
+        // Only a reversed withdrawal brings units back into stock; a reversed receipt voids them.
+        if (original.type !== 'OUT') throw fieldError('storageLocationId', 'เลือกสถานที่เก็บได้เฉพาะตอนยกเลิกรายการเบิก');
+        await assertRooms([['storageLocationId', storageLocationId]], tx);
+      }
+      const fullNote = `ยกเลิก ${original.referenceNo}: ${note}`;
+      const result = await applyTransaction(
         admin,
         original.type === 'IN' ? 'OUT' : 'IN',
-        { note: `ยกเลิก ${original.referenceNo}: ${note}`, requesterName: admin.fullName },
+        { note: fullNote, requesterName: admin.fullName },
         lines,
         original.id,
         tx,
       );
+      // D23: units put in another room are recorded as a move, so no unit changes room silently.
+      const unitIds = original.units.map((u) => u.unitId);
+      if (storageLocationId && unitIds.length) {
+        const units = await tx.$queryRaw<{ id: string; storage_location_id: string | null }[]>`
+          SELECT id, storage_location_id FROM material_units WHERE id = ANY(${unitIds}::text[]) ORDER BY id FOR UPDATE`;
+        await recordMove(tx, admin, units, storageLocationId, {
+          note: fullNote,
+          source: 'RETURN',
+          returnTransactionId: result.id,
+        });
+      }
+      return result;
     });
   } catch (e) {
     // Backstop: the unique reversal_of_id lets only one reversal win.
