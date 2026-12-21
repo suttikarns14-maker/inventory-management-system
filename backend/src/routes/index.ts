@@ -64,6 +64,10 @@ export function apiRouter(): Router {
   r.get('/materials/:id/image', material.image);
   r.put('/materials/:id/image', staff, express.raw({ type: () => true, limit: '1mb' }), material.putImage);
   r.delete('/materials/:id/image', staff, material.removeImage);
+  // D33: an example web shop, and whether its link still works
+  r.put('/materials/:id/shop-link', staff, material.setShopLink);
+  r.get('/materials/:id/link-check', material.linkCheck);
+  r.post('/materials/:id/link-check', staff, material.checkLink);
   // D19: delete a test material with its own transactions; every deletion is logged.
   r.get('/materials/:id/deletion-preview', admin, material.deletionPreview);
   r.delete('/materials/:id', admin, material.remove);
@@ -109,6 +113,8 @@ export function apiRouter(): Router {
   r.delete('/purchase-proposals/:id', staff, proposal.remove);
   r.post('/purchase-proposals/:id/restore', staff, proposal.restore);
   r.post('/purchase-proposals/:id/decision', admin, proposal.decide);
+  r.get('/purchase-proposals/:id/link-check', staff, proposal.linkCheck); // D33
+  r.post('/purchase-proposals/:id/link-check', staff, proposal.checkLink);
 
   r.get('/lookups', lookup.all);
   r.post('/lookups/departments', admin, lookup.createDepartment);

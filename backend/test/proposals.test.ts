@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/lib/prisma.js';
 import { createUser, loginAs, seedBasics } from './helpers.js';
 
@@ -373,5 +373,83 @@ describe('decision (ADMIN)', () => {
     const res = await (await loginAs('admin')).post(`${URL}/${id}/decision`).send({ status: 'APPROVED' });
     expect(res.status).toBe(400);
     expect(fields(res)).toContain('updatedAt');
+  });
+});
+
+describe('link check (D33)', () => {
+  const DAY = 86_400_000;
+  /** As if the link had been checked, and may be checked again at `next`. */
+  const checked = (next: Date) =>
+    prisma.linkCheck.updateMany({ data: { status: 'PRODUCT', title: 'M190', checkedAt: new Date(next.getTime() - DAY), nextCheckAt: next } });
+
+  it('saving queues the link', async () => {
+    const staff = await loginAs('staff');
+    const created = await staff.post(URL).send(body);
+    expect(created.status).toBe(201);
+    const pending = { status: 'PENDING', title: null, checkedAt: null, nextCheckAt: null };
+    expect(created.body.data.linkCheck).toEqual(pending);
+    expect((await staff.get(URL)).body.data[0].linkCheck).toEqual(pending);
+    expect((await staff.get(`${URL}/${created.body.data.id}`)).body.data.linkCheck).toEqual(pending);
+    expect((await staff.get(`${URL}/${created.body.data.id}/link-check`)).body.data).toEqual(pending);
+  });
+
+  it('editing queues only a changed link', async () => {
+    const staff = await loginAs('staff');
+    const { id, updatedAt } = (await staff.post(URL).send(body)).body.data;
+    await checked(new Date(Date.now() - 1000));
+    const price = await staff.put(`${URL}/${id}`).send({ ...body, estimatedUnitPrice: 400, updatedAt });
+    expect(price.body.data.linkCheck).toMatchObject({ status: 'PRODUCT', title: 'M190' });
+    const link = await staff.put(`${URL}/${id}`).send({ ...body, shopUrl: 'https://shop.example/2', updatedAt: price.body.data.updatedAt });
+    expect(link.body.data.linkCheck.status).toBe('PENDING');
+    expect(await prisma.linkCheck.count({ where: { status: 'PENDING' } })).toBe(1);
+  });
+
+  it('a queue failure does not fail the save', async () => {
+    const staff = await loginAs('staff');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const broken = vi.spyOn(prisma.linkCheck, 'createMany').mockRejectedValueOnce(new Error('db down'));
+    try {
+      const res = await staff.post(URL).send(body);
+      expect(res.status).toBe(201);
+      expect(res.body.data.linkCheck).toBeNull();
+      expect(await prisma.purchaseProposal.count()).toBe(1);
+      expect(log).toHaveBeenCalledOnce();
+    } finally {
+      broken.mockRestore();
+      log.mockRestore();
+    }
+  });
+
+  it('the button queues old proposals and decided ones, and refuses within the wait', async () => {
+    const admin = await loginAs('admin');
+    const { id, updatedAt } = (await admin.post(URL).send(body)).body.data;
+    await prisma.linkCheck.deleteMany(); // saved before D33
+    const button = `${URL}/${id}/link-check`;
+    expect((await admin.get(button)).body.data).toBeNull();
+    const first = await admin.post(button);
+    expect([first.status, first.body.data.status]).toEqual([202, 'PENDING']);
+    expect((await admin.post(button)).status).toBe(202);
+
+    await checked(new Date(Date.now() + DAY));
+    const early = await admin.post(button);
+    expect([early.status, early.body.error.code]).toEqual([429, 'TOO_MANY_REQUESTS']);
+
+    const decided = await admin.post(`${URL}/${id}/decision`).send({ status: 'APPROVED', updatedAt });
+    expect(decided.body.data.linkCheck.status).toBe('PRODUCT');
+    await checked(new Date(Date.now() - 1000));
+    expect((await admin.post(button)).status).toBe(202);
+  });
+
+  it('USER gets 403, deleted or unknown gets 404', async () => {
+    const staff = await loginAs('staff');
+    const { id } = (await staff.post(URL).send(body)).body.data;
+    const user = await loginAs('user');
+    expect((await user.get(`${URL}/${id}/link-check`)).status).toBe(403);
+    expect((await user.post(`${URL}/${id}/link-check`)).status).toBe(403);
+    await staff.delete(`${URL}/${id}`);
+    for (const x of [id, 'x']) {
+      expect((await staff.get(`${URL}/${x}/link-check`)).status).toBe(404);
+      expect((await staff.post(`${URL}/${x}/link-check`)).status).toBe(404);
+    }
   });
 });
