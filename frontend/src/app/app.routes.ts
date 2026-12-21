@@ -19,6 +19,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/signup-page').then((m) => m.SignupPage),
   },
   {
+    path: 'forgot-password',
+    title: 'ลืมรหัสผ่าน',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/forgot-password-page').then((m) => m.ForgotPasswordPage),
+  },
+  {
+    // D34: no guard, since the link may be opened where another account is signed in.
+    path: 'reset-password',
+    title: 'ตั้งรหัสผ่านใหม่',
+    loadComponent: () => import('./features/auth/reset-password-page').then((m) => m.ResetPasswordPage),
+  },
+  {
     path: '403',
     title: 'ไม่มีสิทธิ์เข้าถึง',
     loadComponent: () => import('./features/errors/forbidden-page').then((m) => m.ForbiddenPage),
