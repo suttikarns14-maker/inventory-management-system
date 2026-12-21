@@ -20,9 +20,13 @@ export class InventoryService {
     return this.http.get<ApiSuccess<UserOption[]>>(`${API}/users/options`).pipe(unwrap());
   }
 
-  reverse(id: string, note: string) {
+  /** D23: storageLocationId puts the serial units of a reversed withdrawal in that room. */
+  reverse(id: string, note: string, storageLocationId: string | null = null) {
     return this.http
-      .post<ApiSuccess<StockTransaction>>(`${API}/inventory/transactions/${id}/reverse`, { note })
+      .post<ApiSuccess<StockTransaction>>(`${API}/inventory/transactions/${id}/reverse`, {
+        note,
+        ...(storageLocationId && { storageLocationId }),
+      })
       .pipe(unwrap());
   }
 

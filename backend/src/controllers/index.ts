@@ -140,8 +140,8 @@ export const inventory = {
     ok(res, await withdrawals.withdrawalDocument(currentUser(req), id(req)));
   },
   async reverse(req: Request, res: Response) {
-    const { note } = dto.reverseTransactionSchema.parse(req.body);
-    ok(res, await transactions.reverseTransaction(currentUser(req), id(req), note), 201);
+    const { note, storageLocationId } = dto.reverseTransactionSchema.parse(req.body);
+    ok(res, await transactions.reverseTransaction(currentUser(req), id(req), note, storageLocationId), 201);
   },
   async returnable(req: Request, res: Response) {
     ok(res, await transactions.returnable(id(req)));

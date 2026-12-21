@@ -16,7 +16,6 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BehaviorSubject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { ReasonDialog, ReasonDialogData } from '../../shared/components/reason-dialog';
 import { Page } from '../../shared/models/api';
 import { Material } from '../../shared/models/material';
 import {
@@ -30,6 +29,7 @@ import { MaterialService } from '../materials/material.service';
 import { FillDepartmentsData, FillDepartmentsDialog } from './fill-departments-dialog';
 import { InventoryService } from './inventory.service';
 import { ReturnDialog } from './return-dialog';
+import { ReverseDialog } from './reverse-dialog';
 
 @Component({
   selector: 'app-history-page',
@@ -202,24 +202,13 @@ export class HistoryPage {
   }
 
   protected reverse(txn: StockTransaction): void {
-    const data: ReasonDialogData = {
-      title: `ยกเลิกรายการ ${txn.referenceNo}`,
-      message: `ระบบจะสร้างรายการ${txn.type === 'IN' ? 'เบิกจ่าย' : 'รับเข้า'}กลับด้วยจำนวนเท่าเดิม รายการเดิมจะยังอยู่ในประวัติ`,
-      label: 'เหตุผลการยกเลิก',
-      confirmText: 'ยืนยันการยกเลิก',
-    };
     this.dialog
-      .open<ReasonDialog, ReasonDialogData, string>(ReasonDialog, { data, width: '480px' })
+      .open<ReverseDialog, StockTransaction, StockTransaction>(ReverseDialog, { data: txn, width: '480px' })
       .afterClosed()
-      .subscribe((note) => {
-        if (!note) return;
-        this.inventory.reverse(txn.id, note).subscribe({
-          next: (reversal) => {
-            this.notify.success(`ยกเลิกรายการแล้ว (${reversal.referenceNo})`);
-            this.load();
-          },
-          error: (err: unknown) => this.notify.error(err),
-        });
+      .subscribe((reversal) => {
+        if (!reversal) return;
+        this.notify.success(`ยกเลิกรายการแล้ว (${reversal.referenceNo})`);
+        this.load();
       });
   }
 }
