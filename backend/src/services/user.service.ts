@@ -12,6 +12,7 @@ import { prisma } from '../lib/prisma.js';
 import type { SessionUser } from '../middlewares/auth.middleware.js';
 import { AppError, duplicate, notFound } from '../utils/app-error.js';
 import { skipTake, type Paged } from '../utils/http.js';
+import { latestSignup, notApproved, pendingSignup } from './signup.service.js';
 
 const BCRYPT_COST = 12;
 // Compared against when the username does not exist, so both failures take the same time.
@@ -20,7 +21,7 @@ const DUMMY_HASH = bcrypt.hashSync('timing-equaliser', BCRYPT_COST);
 export const hashPassword = (password: string) => bcrypt.hash(password, BCRYPT_COST);
 
 /** Usernames are unique case-insensitively ("Admin" and "admin" are one account). */
-const findByUsername = (username: string) =>
+export const findByUsername = (username: string) =>
   prisma.user.findFirst({
     where: { username: { equals: username, mode: 'insensitive' } },
     omit: { passwordHash: false },
@@ -28,7 +29,10 @@ const findByUsername = (username: string) =>
 
 export async function login({ username, password }: z.infer<typeof loginSchema>): Promise<SessionUser> {
   const user = await findByUsername(username);
-  const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+  // D31: without an account, the newest signup with this name can say why there is none yet.
+  const signup = user ? null : await latestSignup(username);
+  const valid = await bcrypt.compare(password, user?.passwordHash ?? signup?.passwordHash ?? DUMMY_HASH);
+  if (signup && valid) throw notApproved(signup);
   if (!user || !valid) throw new AppError(401, 'INVALID_CREDENTIALS', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
   if (!user.isActive) throw new AppError(403, 'USER_INACTIVE', 'บัญชีนี้ถูกปิดการใช้งาน');
   const { passwordHash: _, ...sessionUser } = user;
@@ -63,6 +67,7 @@ export const userOptions = () =>
 
 export async function createUser(input: z.infer<typeof createUserSchema>): Promise<SessionUser> {
   if (await findByUsername(input.username)) throw duplicate('username', 'ชื่อผู้ใช้นี้ถูกใช้แล้ว');
+  if (await pendingSignup(input.username)) throw duplicate('username', 'มีคำขอสมัครที่รอยืนยันใช้ชื่อผู้ใช้นี้อยู่');
   return prisma.user.create({
     data: {
       username: input.username,

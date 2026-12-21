@@ -6,7 +6,7 @@ export const prisma = new PrismaClient({
   // D28: the adapter sends UTC digits without an offset, so the session must be UTC.
   adapter: new PrismaPg({ connectionString: env.DATABASE_URL, options: '-c TimeZone=UTC' }),
   // Never return password hashes unless a query asks for them explicitly (login only).
-  omit: { user: { passwordHash: true } },
+  omit: { user: { passwordHash: true }, signupRequest: { passwordHash: true } },
 });
 
 export type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];

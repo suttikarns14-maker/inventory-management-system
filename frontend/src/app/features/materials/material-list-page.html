@@ -38,9 +38,10 @@
       </mat-select>
     </mat-form-field>
 
+    <!-- D30: discontinued materials raise no alerts, so "เลิกสั่งซื้อ" unticks the two alert filters and vice versa. -->
     <mat-checkbox
       [checked]="!!query().lowStock"
-      (change)="update({ lowStock: $event.checked || undefined })"
+      (change)="update({ lowStock: $event.checked || undefined, discontinued: undefined })"
     >
       เฉพาะสต็อกต่ำ
     </mat-checkbox>
@@ -55,9 +56,16 @@
 
     <mat-checkbox
       [checked]="!!query().outOfStock"
-      (change)="update({ outOfStock: $event.checked || undefined, inStock: undefined })"
+      (change)="update({ outOfStock: $event.checked || undefined, inStock: undefined, discontinued: undefined })"
     >
       เฉพาะของหมด
+    </mat-checkbox>
+
+    <mat-checkbox
+      [checked]="!!query().discontinued"
+      (change)="update({ discontinued: $event.checked || undefined, lowStock: undefined, outOfStock: undefined })"
+    >
+      เฉพาะที่เลิกสั่งซื้อ
     </mat-checkbox>
 
     <!-- No checkbox on purpose: reached only from the dashboard's data-quality list. -->
@@ -174,7 +182,7 @@
         <ng-container matColumnDef="status">
           <th mat-header-cell *matHeaderCellDef>สถานะสต็อก</th>
           <td mat-cell *matCellDef="let m">
-            <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" />
+            <app-stock-badge [currentQuantity]="m.currentQuantity" [minStock]="m.minStock" [discontinued]="m.discontinued" />
           </td>
         </ng-container>
 

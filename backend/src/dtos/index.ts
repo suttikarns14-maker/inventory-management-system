@@ -44,11 +44,13 @@ export const listUsersSchema = pageQuery.extend({
   isActive: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 });
 
+const newUsername = z
+  .string({ error: 'กรุณากรอกชื่อผู้ใช้' })
+  .trim()
+  .regex(USERNAME_PATTERN, 'ใช้ได้เฉพาะ A-Z, 0-9 และ . _ - ความยาว 3-50 ตัวอักษร');
+
 export const createUserSchema = z.object({
-  username: z
-    .string({ error: 'กรุณากรอกชื่อผู้ใช้' })
-    .trim()
-    .regex(USERNAME_PATTERN, 'ใช้ได้เฉพาะ A-Z, 0-9 และ . _ - ความยาว 3-50 ตัวอักษร'),
+  username: newUsername,
   fullName: text('ชื่อ-นามสกุล', 200),
   role,
   password,
@@ -71,6 +73,29 @@ export const changePasswordSchema = resetPasswordSchema.refine((v) => v.password
   path: ['password'],
   message: 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านปัจจุบัน',
 });
+
+// ---- signup (D31) ----
+
+/** Public form: anything else in the body (role, status) is dropped. */
+export const signupSchema = z.object({
+  fullName: text('ชื่อ-นามสกุล', 200),
+  /** Same rule as STAFF_NO_PATTERN in the front-end. */
+  staffNo: text('เลข พวช.', 20)
+    .regex(/^[0-9]+$/, 'เลข พวช. กรอกได้เฉพาะตัวเลข 0-9'),
+  departmentId: text('หน่วยงาน', 100),
+  phone: text('เบอร์โทร', 50).regex(/\d{3}/, 'เบอร์โทรไม่ถูกต้อง'),
+  email: text('อีเมล', 200)
+    .toLowerCase()
+    .pipe(z.email('อีเมลไม่ถูกต้อง')),
+  username: newUsername,
+  password,
+});
+
+export const listSignupsSchema = pageQuery.extend({ status: z.enum(['PENDING', 'DECIDED']).default('PENDING') });
+
+export const approveSignupSchema = z.object({ role });
+
+export const rejectSignupSchema = z.object({ reason: text('เหตุผลที่ไม่ยืนยัน', 400) });
 
 // ---- categories ----
 
@@ -97,6 +122,8 @@ export const listMaterialsSchema = pageQuery.extend({
   outOfStock: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   inStock: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   noImage: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  /** D30: true = only materials no longer bought, false = only those still bought */
+  discontinued: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   storageLocationId: z.string().optional(),
   trackingType: z.enum(['QUANTITY', 'SERIAL']).optional(),
   sortBy: z.enum(['code', 'name', 'currentQuantity', 'updatedAt']).default('code'),
@@ -120,6 +147,8 @@ const materialFields = {
     .int('จุดสั่งซื้อต้องเป็นจำนวนเต็ม')
     .min(0, 'จุดสั่งซื้อต้องไม่ติดลบ'),
   storageLocationId: optionalId,
+  /** D30: no longer bought (no stock alerts). Omitted = unchanged on edit, false on create. */
+  discontinued: z.boolean({ error: 'สถานะเลิกสั่งซื้อไม่ถูกต้อง' }).optional(),
 };
 /** D23: the SKU comes from the category prefix; every new material is tracked per piece. */
 export const createMaterialSchema = z.object(materialFields);
@@ -256,7 +285,11 @@ export const deleteMaterialSchema = z.object({
 
 export const restoreDeletionSchema = z.object({ reason: text('เหตุผลการกู้คืน', 400) });
 
-export const reverseTransactionSchema = z.object({ note: text('เหตุผลการยกเลิก', 400) });
+export const reverseTransactionSchema = z.object({
+  note: text('เหตุผลการยกเลิก', 400),
+  /** D23: reversing a withdrawal can put its serial units in another room; omitted = each keeps its room. */
+  storageLocationId: optionalId,
+});
 
 /** D18: items handed back against a withdrawal. SERIAL lines list the units; the service checks the count. */
 export const returnSchema = z.object({

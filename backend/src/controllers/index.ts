@@ -16,6 +16,7 @@ import * as units from '../services/unit.service.js';
 import * as withdrawals from '../services/request.service.js';
 import * as materials from '../services/material.service.js';
 import * as transactions from '../services/transaction.service.js';
+import * as signup from '../services/signup.service.js';
 import * as users from '../services/user.service.js';
 import { AppError } from '../utils/app-error.js';
 import { bangkokDate } from '../utils/date.js';
@@ -62,6 +63,29 @@ export const user = {
   async resetPassword(req: Request, res: Response) {
     await users.resetPassword(currentUser(req), id(req), dto.resetPasswordSchema.parse(req.body));
     ok(res, null);
+  },
+};
+
+/** D31 */
+export const signups = {
+  async options(_req: Request, res: Response) {
+    ok(res, await signup.signupOptions());
+  },
+  async create(req: Request, res: Response) {
+    await signup.createSignup(dto.signupSchema.parse(req.body));
+    ok(res, null, 201);
+  },
+  async list(req: Request, res: Response) {
+    const q = dto.listSignupsSchema.parse(req.query);
+    sendPage(res, await signup.listSignups(q), q);
+  },
+  async approve(req: Request, res: Response) {
+    const { role } = dto.approveSignupSchema.parse(req.body);
+    ok(res, await signup.approveSignup(currentUser(req), id(req), role));
+  },
+  async reject(req: Request, res: Response) {
+    const { reason } = dto.rejectSignupSchema.parse(req.body);
+    ok(res, await signup.rejectSignup(currentUser(req), id(req), reason));
   },
 };
 
@@ -140,8 +164,8 @@ export const inventory = {
     ok(res, await withdrawals.withdrawalDocument(currentUser(req), id(req)));
   },
   async reverse(req: Request, res: Response) {
-    const { note } = dto.reverseTransactionSchema.parse(req.body);
-    ok(res, await transactions.reverseTransaction(currentUser(req), id(req), note), 201);
+    const { note, storageLocationId } = dto.reverseTransactionSchema.parse(req.body);
+    ok(res, await transactions.reverseTransaction(currentUser(req), id(req), note, storageLocationId), 201);
   },
   async returnable(req: Request, res: Response) {
     ok(res, await transactions.returnable(id(req)));

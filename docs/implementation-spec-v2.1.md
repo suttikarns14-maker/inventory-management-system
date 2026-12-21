@@ -74,6 +74,11 @@
 - ADMIN ห้ามลด role หรือปิดบัญชีของตัวเอง เพื่อกันไม่ให้ระบบเหลือแต่คนที่ไม่มี ADMIN
 - Admin คนแรกสร้างจาก seed script
 
+**🆕 US-0.3 สมัครสมาชิกเอง (D31, 2026-12-21)** ที่หน้า `/signup` (ลิงก์จาก `/login`)
+- กรอกทุกช่อง: ชื่อ-นามสกุล, เลข พวช. (`staffNo`, ตัวเลข 0-9 เท่านั้น), หน่วยงาน, เบอร์โทร, อีเมล, ชื่อผู้ใช้, รหัสผ่าน 2 ครั้ง · ผู้สมัครเลือกสิทธิ์เองไม่ได้
+- เข้าสู่ระบบได้หลัง ADMIN ยืนยันพร้อมเลือกสิทธิ์ที่แท็บ "รอยืนยัน" ของ `/settings/users` · ไม่ยืนยันต้องมีเหตุผล ผู้สมัครเห็นเหตุผลตอนล็อกอินและสมัครใหม่ได้
+- ออกแบบ: `docs/superpowers/specs/2026-12-21-member-signup-design.md`
+
 ### Epic 1: การจัดการข้อมูลหลักวัสดุ
 
 **✏️ US-1.1 เพิ่มและจัดการรายการวัสดุ**
@@ -82,7 +87,7 @@
 - **ADMIN:** แก้ไขวัสดุได้ · **ไม่มีการปิดใช้งานวัสดุแล้ว** (D16 (2026-10-26) เลิกใช้ `ACTIVE` / `INACTIVE` เพราะผู้ใช้สับสน) วัสดุที่ผิดหรือซ้ำให้แก้ชื่อหรือรหัสแทน
 - **ห้าม**กำหนดหรือแก้ `currentQuantity` ในฟอร์มวัสดุ ยอดเริ่มต้นต้องบันทึกผ่านรายการรับเข้า (IN) เพื่อให้มีประวัติ
 - Validation: `code`, `name`, `unit` ห้ามว่าง, `categoryId` ต้องมีอยู่จริง, `minStock` เป็นจำนวนเต็ม `>= 0`
-- Badge **สีแดง "เตือนสต็อกต่ำ"** เมื่อ `currentQuantity <= minStock` นอกนั้นเป็นสีเขียว
+- Badge **สีแดง "เตือนสต็อกต่ำ"** เมื่อ `currentQuantity <= minStock` นอกนั้นเป็นสีเขียว · **D30:** วัสดุที่ `discontinued = true` (เลิกสั่งซื้อ) แสดง badge สีเทา "เลิกสั่งซื้อ" แทน และไม่นับเป็นสต็อกต่ำ/หมดสต็อก
 
 **🆕 US-1.2 จัดการหมวดหมู่วัสดุ** (ADMIN) ที่หน้า `/settings/categories`
 - เพิ่มหรือแก้ชื่อและคำอธิบาย โดยชื่อห้ามซ้ำ ยังไม่มีการลบ เพราะมีวัสดุอ้างถึงอยู่
@@ -174,6 +179,7 @@ model Material {
   unit             String
   currentQuantity  Int                    @default(0) @map("current_quantity")
   minStock         Int                    @default(0) @map("min_stock")
+  discontinued     Boolean                @default(false)   // D30: เลิกสั่งซื้อ ยังอยู่ในรายการแต่ไม่แจ้งเตือน
   location         String?
   createdAt        DateTime               @default(now()) @map("created_at")
   updatedAt        DateTime               @updatedAt @map("updated_at")
@@ -305,6 +311,8 @@ export class AppError extends Error {
 | `INVALID_CREDENTIALS` | 401 | username หรือรหัสผ่านผิด |
 | `UNAUTHORIZED` | 401 | ไม่มี token, token ไม่ถูกต้อง หรือหมดอายุ |
 | `USER_INACTIVE` | 403 | บัญชีถูกปิด |
+| `SIGNUP_PENDING` | 403 | (D31) รหัสผ่านถูกแต่คำขอสมัครยังรอยืนยัน |
+| `SIGNUP_REJECTED` | 403 | (D31) คำขอสมัครไม่ผ่าน `message` มีเหตุผล |
 | `FORBIDDEN` | 403 | role ไม่มีสิทธิ์ |
 | `SESSION_CHANGED` | 409 | (D27) header `X-Session-User` (`<userId>:<role>`) ไม่ตรงกับ session หรือไม่มี header ตอนบันทึก (ไม่ใช่ `GET`/`HEAD`) · ตรวจทุก endpoint ยกเว้น `/auth/login`, `/auth/logout`, `/auth/me` และตรวจก่อน role · ถ้าไม่มี session ยังได้ 401 · header นี้ไม่ให้สิทธิ์ |
 | `NOT_FOUND` | 404 | ไม่พบข้อมูล |
@@ -321,6 +329,11 @@ export class AppError extends Error {
 | | POST | `/auth/logout` | ทุก role | ล้าง cookie |
 | | GET | `/auth/me` | ทุก role | |
 | | PUT | `/auth/password` | ทุก role | เปลี่ยนรหัสผ่านตัวเอง (body `{ currentPassword, password }`, US-0.2) |
+| | GET | `/auth/signup-options` | Public | (D31) หน่วยงานที่เปิดใช้งาน `{ departments: [{ id, name }] }` |
+| | POST | `/auth/signup` | Public | (D31) 201 `null` · 20 ครั้ง/ชั่วโมง/IP |
+| **Signups** | GET | `/signup-requests` | ADMIN | (D31) `status` = `PENDING` (ค่าเริ่มต้น) / `DECIDED`, `page`, `limit` |
+| | POST | `/signup-requests/:id/approve` | ADMIN | body `{ role }` สร้างบัญชี · 409 `REQUEST_NOT_PENDING` ถ้าตัดสินแล้ว |
+| | POST | `/signup-requests/:id/reject` | ADMIN | body `{ reason }` |
 | **Users** | GET | `/users` | ADMIN | `search`, `role`, `isActive`, `page`, `limit` |
 | | POST | `/users` | ADMIN | 201 |
 | | PUT | `/users/:id` | ADMIN | `fullName`, `role`, `isActive` (ห้ามแก้ตัวเอง) |
@@ -328,7 +341,7 @@ export class AppError extends Error {
 | **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า · มี `codePrefix` = ส่วนหน้า `-` ของรหัสวัสดุที่ใช้มากสุดในหมวด (null ถ้ายังไม่มีวัสดุ) |
 | | POST | `/categories` | ADMIN | 201 |
 | | PUT | `/categories/:id` | ADMIN | |
-| **Materials** | GET | `/materials` | ทุก role | `search`, `categoryId`, `lowStock=true`, `outOfStock=true`, `inStock=true` (คงเหลือ > 0), `noImage=true`, `sortBy` (`code`\|`name`\|`currentQuantity`\|`updatedAt`), `sortOrder`, `page`, `limit` |
+| **Materials** | GET | `/materials` | ทุก role | `search`, `categoryId`, `lowStock=true`, `outOfStock=true` (สองตัวนี้ไม่รวมวัสดุ `discontinued` D30), `inStock=true` (คงเหลือ > 0), `noImage=true`, `discontinued=true\|false` (D30, ไม่มีผลเมื่อใช้คู่กับ lowStock/outOfStock), `sortBy` (`code`\|`name`\|`currentQuantity`\|`updatedAt`), `sortOrder`, `page`, `limit` |
 | | GET | `/materials/:id` | ทุก role | |
 | | POST | `/materials` | ADMIN, STAFF | 201 · ไม่รับ `currentQuantity` |
 | | PUT | `/materials/:id` | ADMIN | ไม่รับ `currentQuantity` · แก้ `code` ได้ถ้าไม่ซ้ำ (D6) โดยประวัติอ้างถึงวัสดุด้วย `id` จึงไม่กระทบ แต่จะแสดงรหัสใหม่ |
@@ -533,7 +546,7 @@ AND NOT EXISTS (SELECT 1 FROM stock_transactions r WHERE r.reversal_of_id = t.id
 |---|---|
 | `totalMaterials` | จำนวนวัสดุทั้งหมด |
 | `reorderCount` | จำนวนวัสดุในตาราง "ควรสั่งซื้อ" (§6.2) |
-| `outOfStockCount` | `ACTIVE` และ `currentQuantity = 0` |
+| `outOfStockCount` | `currentQuantity = 0` และไม่ใช่ `discontinued` (D30) |
 | `neverWithdrawnCount` | `ACTIVE` และไม่เคยมีรายการ OUT |
 | `withdrawalsThisMonth` | จำนวนรายการ OUT ในเดือนนี้ (Asia/Bangkok) |
 | `stockValue` | มูลค่าคลังคงเหลือ (บาท) = Σ `currentQuantity` × ราคาล่าสุด ของวัสดุ `ACTIVE` |
@@ -555,7 +568,7 @@ AND NOT EXISTS (SELECT 1 FROM stock_transactions r WHERE r.reversal_of_id = t.id
 สำหรับวัสดุ `ACTIVE` แต่ละตัว:
 - `avgDailyUsage` = ยอด OUT ใน `USAGE_WINDOW_DAYS` วัน ÷ `USAGE_WINDOW_DAYS`
 - `daysLeft` = `currentQuantity ÷ avgDailyUsage` (เป็น `null` ถ้าไม่มีการใช้)
-- **อยู่ในรายการ** เมื่อ `currentQuantity <= minStock` **หรือ** `daysLeft <= ALERT_DAYS`
+- **อยู่ในรายการ** เมื่อ `currentQuantity <= minStock` **หรือ** `daysLeft <= ALERT_DAYS` · ไม่รวมวัสดุ `discontinued` (D30)
 - `suggestedQty` = `max(0, ceil(minStock + avgDailyUsage × COVERAGE_DAYS) − currentQuantity)`
 - **เรียงลำดับ:**
   1. หมดสต็อก (`currentQuantity = 0`)

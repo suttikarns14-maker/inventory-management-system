@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
@@ -14,6 +15,8 @@ import { PasswordDialog, PasswordDialogData } from '../../shared/components/pass
 import { Page } from '../../shared/models/api';
 import { ROLE_LABELS, User } from '../../shared/models/user';
 import { Notify } from '../../shared/services/notify';
+import { SignupService } from '../../shared/services/signup.service';
+import { SignupRequests } from './signup-requests';
 import { UserDialog } from './user-dialog';
 import { UserService } from './user.service';
 
@@ -27,6 +30,8 @@ import { UserService } from './user.service';
     MatIconModule,
     MatPaginatorModule,
     MatTooltipModule,
+    MatTabsModule,
+    SignupRequests,
   ],
   template: `
     <div class="page-header">
@@ -34,75 +39,96 @@ import { UserService } from './user.service';
       <button mat-flat-button (click)="open(null)"><mat-icon>person_add</mat-icon> เพิ่มผู้ใช้</button>
     </div>
 
-    <section class="card">
-      <div class="filters">
-        <mat-form-field>
-          <mat-label>ค้นหาชื่อหรือชื่อผู้ใช้</mat-label>
-          <mat-icon matPrefix>search</mat-icon>
-          <!-- Keeps Chrome from filling a saved username here when a password box opens. -->
-          <input matInput [formControl]="search" autocomplete="off" />
-        </mat-form-field>
-      </div>
+    <mat-tab-group animationDuration="0" mat-stretch-tabs="false">
+      <mat-tab label="ผู้ใช้">
+        <section class="card">
+          <div class="filters">
+            <mat-form-field>
+              <mat-label>ค้นหาชื่อหรือชื่อผู้ใช้</mat-label>
+              <mat-icon matPrefix>search</mat-icon>
+              <!-- Keeps Chrome from filling a saved username here when a password box opens. -->
+              <input matInput [formControl]="search" autocomplete="off" />
+            </mat-form-field>
+          </div>
 
-      <div class="table-wrap">
-        <table class="simple">
-          <thead>
-            <tr>
-              <th>ชื่อ-นามสกุล</th>
-              <th>ชื่อผู้ใช้</th>
-              <th>สิทธิ์</th>
-              <th>สถานะ</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (u of result()?.items ?? []; track u.id) {
-              <tr>
-                <td>
-                  {{ u.fullName }}
-                  @if (u.id === me()?.id) {
-                    <span class="muted">(คุณ)</span>
-                  }
-                </td>
-                <td>{{ u.username }}</td>
-                <td>{{ roleLabels[u.role] }}</td>
-                <td>
-                  <span [class]="u.isActive ? 'badge badge-ok' : 'badge badge-neutral'">
-                    {{ u.isActive ? 'ใช้งาน' : 'ปิดใช้งาน' }}
-                  </span>
-                </td>
-                <td class="num nowrap">
-                  <button mat-icon-button (click)="open(u)" matTooltip="แก้ไข" aria-label="แก้ไข">
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button
-                    mat-icon-button
-                    (click)="resetPassword(u)"
-                    matTooltip="ตั้งรหัสผ่านใหม่"
-                    aria-label="ตั้งรหัสผ่านใหม่"
-                  >
-                    <mat-icon>key</mat-icon>
-                  </button>
-                </td>
-              </tr>
-            } @empty {
-              <tr><td colspan="5" class="empty">ไม่พบผู้ใช้</td></tr>
-            }
-          </tbody>
-        </table>
-      </div>
+          <div class="table-wrap">
+            <table class="simple">
+              <thead>
+                <tr>
+                  <th>ชื่อ-นามสกุล</th>
+                  <th>ชื่อผู้ใช้</th>
+                  <th>สิทธิ์</th>
+                  <th>สถานะ</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (u of result()?.items ?? []; track u.id) {
+                  <tr>
+                    <td>
+                      {{ u.fullName }}
+                      @if (u.id === me()?.id) {
+                        <span class="muted">(คุณ)</span>
+                      }
+                    </td>
+                    <td>{{ u.username }}</td>
+                    <td>{{ roleLabels[u.role] }}</td>
+                    <td>
+                      <span [class]="u.isActive ? 'badge badge-ok' : 'badge badge-neutral'">
+                        {{ u.isActive ? 'ใช้งาน' : 'ปิดใช้งาน' }}
+                      </span>
+                    </td>
+                    <td class="num nowrap">
+                      <button mat-icon-button (click)="open(u)" matTooltip="แก้ไข" aria-label="แก้ไข">
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button
+                        mat-icon-button
+                        (click)="resetPassword(u)"
+                        matTooltip="ตั้งรหัสผ่านใหม่"
+                        aria-label="ตั้งรหัสผ่านใหม่"
+                      >
+                        <mat-icon>key</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5" class="empty">ไม่พบผู้ใช้</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
 
-      <mat-paginator
-        [length]="result()?.meta?.total ?? 0"
-        [pageIndex]="page() - 1"
-        [pageSize]="20"
-        [hidePageSize]="true"
-        (page)="onPage($event)"
-      />
-      <p class="muted">ผู้ใช้ลบไม่ได้เพราะประวัติรับ-จ่ายต้องอ้างถึงผู้ทำรายการ ให้ใช้การปิดบัญชีแทน</p>
-    </section>
+          <mat-paginator
+            [length]="result()?.meta?.total ?? 0"
+            [pageIndex]="page() - 1"
+            [pageSize]="20"
+            [hidePageSize]="true"
+            (page)="onPage($event)"
+          />
+          <p class="muted">ผู้ใช้ลบไม่ได้เพราะประวัติรับ-จ่ายต้องอ้างถึงผู้ทำรายการ ให้ใช้การปิดบัญชีแทน</p>
+        </section>
+      </mat-tab>
+      <mat-tab [label]="pending() ? 'รอยืนยัน (' + pending() + ')' : 'รอยืนยัน'">
+        <ng-template matTabContent>
+          <section class="card">
+            <app-signup-requests status="PENDING" (approved)="load()" />
+          </section>
+        </ng-template>
+      </mat-tab>
+      <mat-tab label="ประวัติการสมัคร">
+        <ng-template matTabContent>
+          <section class="card">
+            <app-signup-requests status="DECIDED" />
+          </section>
+        </ng-template>
+      </mat-tab>
+    </mat-tab-group>
   `,
   styles: `
+    .card {
+      margin-top: 16px;
+    }
     .simple {
       border-collapse: collapse;
       th, td {
@@ -123,6 +149,8 @@ export class UsersPage {
   private notify = inject(Notify);
 
   protected readonly me = inject(AuthService).user;
+  /** D31: kept current by the shell and the waiting list. */
+  protected readonly pending = inject(SignupService).pending;
   protected readonly roleLabels = ROLE_LABELS;
   protected readonly result = signal<Page<User> | null>(null);
   protected readonly page = signal(1);
@@ -138,7 +166,7 @@ export class UsersPage {
       });
   }
 
-  private load(): void {
+  protected load(): void {
     this.users.list({ search: this.search.value.trim() || undefined, page: this.page(), limit: 20 }).subscribe({
       next: (page) => this.result.set(page),
       error: (err: unknown) => this.notify.error(err),
