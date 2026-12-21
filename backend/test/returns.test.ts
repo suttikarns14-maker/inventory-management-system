@@ -168,4 +168,30 @@ describe('returns of SERIAL materials', () => {
     expect(await stockOf(ramId)).toBe(1);
     expect((await staff.post(`${TXN}/${original.id}/return`).send(back(ramId, 1, { units: [{ unitId: unitA }] }))).status).toBe(201);
   });
+
+  it('reversing a withdrawal can put its units in another room, recorded as a move', async () => {
+    const room = await prisma.storageLocation.create({ data: { name: 'ห้องเก็บของใหม่' } });
+    const admin = await loginAs('admin');
+    const res = await admin.post(`${TXN}/${original.id}/reverse`).send({ note: 'ผิด', storageLocationId: room.id });
+    expect(res.status).toBe(201);
+    const units = await prisma.materialUnit.findMany({ where: { serialNumber: { in: ['SN-A', 'SN-B'] } } });
+    expect(units.map((u) => [u.status, u.storageLocationId])).toEqual([
+      ['IN_STOCK', room.id],
+      ['IN_STOCK', room.id],
+    ]);
+    const move = await prisma.unitMove.findFirstOrThrow({ where: { returnTransactionId: res.body.data.id }, include: { items: true } });
+    expect(move).toMatchObject({ toStorageLocationId: room.id, source: 'RETURN' });
+    expect(move.items).toHaveLength(2);
+  });
+
+  it('rejects a room when reversing a receipt, or an unknown room', async () => {
+    const admin = await loginAs('admin');
+    const receipt = await prisma.stockTransaction.findFirstOrThrow({ where: { type: 'IN' } });
+    const room = await prisma.storageLocation.create({ data: { name: 'ห้องเก็บของใหม่' } });
+    const onReceipt = await admin.post(`${TXN}/${receipt.id}/reverse`).send({ note: 'ผิด', storageLocationId: room.id });
+    expect(onReceipt.status).toBe(400);
+    const unknown = await admin.post(`${TXN}/${original.id}/reverse`).send({ note: 'ผิด', storageLocationId: 'nope' });
+    expect(unknown.status).toBe(400);
+    expect(await status('SN-A')).toBe('ISSUED');
+  });
 });

@@ -260,7 +260,11 @@ export const deleteMaterialSchema = z.object({
 
 export const restoreDeletionSchema = z.object({ reason: text('เหตุผลการกู้คืน', 400) });
 
-export const reverseTransactionSchema = z.object({ note: text('เหตุผลการยกเลิก', 400) });
+export const reverseTransactionSchema = z.object({
+  note: text('เหตุผลการยกเลิก', 400),
+  /** D23: reversing a withdrawal can put its serial units in another room; omitted = each keeps its room. */
+  storageLocationId: optionalId,
+});
 
 /** D18: items handed back against a withdrawal. SERIAL lines list the units; the service checks the count. */
 export const returnSchema = z.object({
