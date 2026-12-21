@@ -12,6 +12,12 @@
 - **sandbox ถูก reset แล้ว** (ผู้ใช้ทำเองเมื่อ 2026-12-14 หลังคำขอ `REQ-20261214-001` ของ DB จริง จึงมีใบนั้นติดมาด้วย) ใบเซ็นแทน `REQ-20261201-*` ไม่มีแล้ว · ตอนนี้มีใบเซ็นแทน `REQ-20261214-001` (รอเซ็นรับ) คำขอ `REQ-20261214-002` ที่สร้างใน sandbox และรายการเสนอซื้อ 1 รายการที่ผู้ใช้อาจกำลังทดลอง · **ห้ามรัน `reset-sandbox.bat`** หรือปิด server ที่พอร์ต 3100/4210 ถ้าผู้ใช้ไม่ได้สั่ง
 - **Git:** เหลือ branch `develop` และ `main` ทั้งในเครื่องและบน GitHub · ปล่อยเข้า `main` ล่าสุด 2026-12-21 (D30, D31) · ตอนจบ session working copy อยู่ที่ `develop`
 
+### 2026-12-21 D33 ตรวจสอบลิงก์ + ลิงก์ตัวอย่างของวัสดุ (branch `feat/link-check` · ยังไม่ merge และยังไม่ deploy)
+- **ตอน deploy:** สำรองทั้งสอง DB → `migrate deploy` (`20261221170000_link_checks` เพิ่มอย่างเดียว BE รุ่นเก่ายังใช้ได้) → build BE/FE/sandbox → restart `vhwp-api` และ `vhwp-sandbox-api` · worker ออกอินเทอร์เน็ตจากเครื่องนี้โดยตรง
+- **⚠️ `npx ng build` ใน `frontend/` และ `npm run build` ใน `backend/` เขียนทับ `dist/` ที่ระบบจริงใช้อยู่** ถ้าแค่ตรวจว่า build ผ่าน ให้ใช้ `npx ng build --output-path <โฟลเดอร์ชั่วคราว>` และ `npm run typecheck`
+- **ลองกับร้านจริงแล้ว:** Advice, BaNANA, JIB, OfficeMate, Lazada ได้ "พบหน้าสินค้า" · Shopee ได้ "ไม่แน่ใจ" (ปกติ ไม่ใช่บั๊ก)
+- `test/database-ready.test.ts` ต้องรันกับ `inventory_test` เหมือน `time-migration` (ตรวจชื่อ DB ตรงๆ)
+
 ### 2026-12-21 D32 ลบบัญชีที่ไม่เคยมีรายการ + คำอธิบายสิทธิ์ (deploy ระบบจริงและ sandbox แล้ว)
 - **D32:** ปุ่มลบในหน้าจัดการผู้ใช้ขึ้นเฉพาะบัญชีที่ไม่มีอะไรอ้างถึง (`GET /users` ส่ง `deletable`, `DELETE /users/:id` ตรวจซ้ำ) · migration `20261221150000_user_deletion` รันแล้วทั้งสอง DB · สำรองก่อนที่ `backend/backups/before-user-deletion-*-20261221-094134.sql` · log `user_deletion_logs` ยังไม่มีหน้าจอ
 - **คำอธิบายสิทธิ์:** `shared/components/role-help.ts` ใต้ช่องเลือกสิทธิ์ทั้ง 3 จุด · FE อย่างเดียว

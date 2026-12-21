@@ -57,3 +57,10 @@
   padding: 24px;
   text-align: center;
 }
+
+// D33: room for the button on a phone (the table scrolls); a long page title is cut, not the table widened.
+app-link-check {
+  min-width: 190px;
+  max-width: 240px;
+  padding-bottom: 8px;
+}
