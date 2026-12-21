@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'USER_INACTIVE'
   | 'SIGNUP_PENDING'
   | 'SIGNUP_REJECTED'
+  | 'RESET_LINK_INVALID'
   | 'FORBIDDEN'
   | 'SESSION_CHANGED'
   | 'NOT_FOUND'

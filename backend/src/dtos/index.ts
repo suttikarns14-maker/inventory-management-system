@@ -49,7 +49,27 @@ const newUsername = z
   .trim()
   .regex(USERNAME_PATTERN, 'ใช้ได้เฉพาะ A-Z, 0-9 และ . _ - ความยาว 3-50 ตัวอักษร');
 
+const staffNo = text('เลข พวช.', 20)
+  // Same rule as STAFF_NO_PATTERN in the front-end.
+  .regex(/^[0-9]+$/, 'เลข พวช. กรอกได้เฉพาะตัวเลข 0-9');
+const phone = text('เบอร์โทร', 50).regex(/\d{3}/, 'เบอร์โทรไม่ถูกต้อง');
+const email = text('อีเมล', 200)
+  .toLowerCase()
+  .pipe(z.email('อีเมลไม่ถูกต้อง'));
+
+/** Blank or null clears it; a missing one (an older page) leaves it as it is. */
+const clearable = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (typeof v === 'string' && !v.trim() ? null : v), schema.nullable().optional());
+/** D34: an ADMIN may fill these in at any time. */
+const contact = {
+  email: clearable(email),
+  phone: clearable(phone),
+  staffNo: clearable(staffNo),
+  departmentId: clearable(text('หน่วยงาน', 100)),
+};
+
 export const createUserSchema = z.object({
+  ...contact,
   username: newUsername,
   fullName: text('ชื่อ-นามสกุล', 200),
   role,
@@ -57,6 +77,7 @@ export const createUserSchema = z.object({
 });
 
 export const updateUserSchema = z.object({
+  ...contact,
   fullName: text('ชื่อ-นามสกุล', 200),
   role,
   isActive: z.boolean({ error: 'สถานะไม่ถูกต้อง' }),
@@ -79,14 +100,10 @@ export const changePasswordSchema = resetPasswordSchema.refine((v) => v.password
 /** Public form: anything else in the body (role, status) is dropped. */
 export const signupSchema = z.object({
   fullName: text('ชื่อ-นามสกุล', 200),
-  /** Same rule as STAFF_NO_PATTERN in the front-end. */
-  staffNo: text('เลข พวช.', 20)
-    .regex(/^[0-9]+$/, 'เลข พวช. กรอกได้เฉพาะตัวเลข 0-9'),
+  staffNo,
   departmentId: text('หน่วยงาน', 100),
-  phone: text('เบอร์โทร', 50).regex(/\d{3}/, 'เบอร์โทรไม่ถูกต้อง'),
-  email: text('อีเมล', 200)
-    .toLowerCase()
-    .pipe(z.email('อีเมลไม่ถูกต้อง')),
+  phone,
+  email,
   username: newUsername,
   password,
 });
@@ -96,6 +113,14 @@ export const listSignupsSchema = pageQuery.extend({ status: z.enum(['PENDING', '
 export const approveSignupSchema = z.object({ role });
 
 export const rejectSignupSchema = z.object({ reason: text('เหตุผลที่ไม่ยืนยัน', 400) });
+
+// ---- forgotten passwords (D34) ----
+
+export const forgotPasswordSchema = loginSchema.pick({ username: true });
+
+export const useResetLinkSchema = z.object({ token: z.string().min(1).max(200), password });
+
+export const listPasswordResetsSchema = pageQuery.extend({ status: z.enum(['WAITING', 'OPEN', 'CLOSED']).default('OPEN') });
 
 // ---- categories ----
 

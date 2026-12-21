@@ -54,7 +54,7 @@ describe('session guard (D27)', () => {
   });
 
   it('every write route refuses a missing header', async () => {
-    const open = ['/auth/login', '/auth/logout', '/auth/signup'];
+    const open = ['/auth/login', '/auth/logout', '/auth/signup', '/auth/forgot-password', '/auth/reset-password'];
     const writes = (apiRouter() as unknown as { stack: Layer[] }).stack
       .flatMap(({ route }) => (route ? Object.keys(route.methods).map((method) => ({ method, path: route.path })) : []))
       .filter(({ method, path }) => !['get', 'head'].includes(method) && !open.includes(path));

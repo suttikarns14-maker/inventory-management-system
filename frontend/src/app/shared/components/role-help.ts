@@ -53,7 +53,7 @@ export const ROLE_TABLE: { task: string; allowed: [boolean | string, boolean | s
   { task: 'แก้ไข / ลบวัสดุ', allowed: [false, false, true] },
   { task: 'ยกเลิกรายการรับ-จ่าย', allowed: [false, false, true] },
   { task: 'หมวดหมู่ / ข้อมูลอ้างอิง / นำเข้าข้อมูล', allowed: [false, false, true] },
-  { task: 'จัดการผู้ใช้ / ยืนยันสมาชิก', allowed: [false, false, true] },
+  { task: 'จัดการผู้ใช้ / ยืนยันสมาชิก / ออกลิงก์ตั้งรหัสผ่าน', allowed: [false, false, true] },
 ];
 
 /** Shown under every role picker: what the picked role can do, and a full comparison on request. */

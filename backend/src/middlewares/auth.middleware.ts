@@ -5,7 +5,7 @@ import type { Role, User } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { AppError } from '../utils/app-error.js';
 
-export type SessionUser = Omit<User, 'passwordHash'>;
+export type SessionUser = Omit<User, 'passwordHash' | 'sessionVersion'>;
 
 declare global {
   namespace Express {
@@ -25,9 +25,12 @@ const cookieOptions = () => ({
   path: '/api',
 });
 
-/** Spec §7: the JWT lives in an HttpOnly cookie; the browser never sees the token. */
-export function setSessionCookie(res: Response, userId: string): void {
-  const token = jwt.sign({ sub: userId }, env.JWT_SECRET, { expiresIn: `${env.SESSION_HOURS}h` });
+/**
+ * Spec §7: the JWT lives in an HttpOnly cookie; the browser never sees the token.
+ * `version` is the account's sessionVersion: the session ends when the password changes (D34).
+ */
+export function setSessionCookie(res: Response, userId: string, version: number): void {
+  const token = jwt.sign({ sub: userId, ver: version }, env.JWT_SECRET, { expiresIn: `${env.SESSION_HOURS}h` });
   res.cookie(SESSION_COOKIE, token, { ...cookieOptions(), maxAge: env.SESSION_HOURS * 3_600_000 });
 }
 
@@ -39,21 +42,24 @@ const unauthorized = () => new AppError(401, 'UNAUTHORIZED', 'กรุณาเ
 
 /**
  * Loads the user on every request so a deactivated account or a role change
- * takes effect immediately, not when the token expires.
+ * takes effect immediately, not when the token expires. So does a new password (D34).
  */
 export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const token: unknown = req.cookies?.[SESSION_COOKIE];
   if (typeof token !== 'string') throw unauthorized();
   let userId: string;
+  let version: number;
   try {
     const payload = jwt.verify(token, env.JWT_SECRET);
     if (typeof payload === 'string' || typeof payload.sub !== 'string') throw new Error('bad payload');
     userId = payload.sub;
+    version = Number(payload['ver'] ?? 0); // tokens from before D34 have none
   } catch {
     throw unauthorized();
   }
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user || !user.isActive) throw unauthorized();
+  const found = await prisma.user.findUnique({ where: { id: userId }, omit: { sessionVersion: false } });
+  if (!found?.isActive || found.sessionVersion !== version) throw unauthorized();
+  const { sessionVersion: _, ...user } = found;
   req.user = user;
   next();
 }
