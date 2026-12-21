@@ -12,8 +12,9 @@
 - **sandbox ถูก reset แล้ว** (ผู้ใช้ทำเองเมื่อ 2026-12-14 หลังคำขอ `REQ-20261214-001` ของ DB จริง จึงมีใบนั้นติดมาด้วย) ใบเซ็นแทน `REQ-20261201-*` ไม่มีแล้ว · ตอนนี้มีใบเซ็นแทน `REQ-20261214-001` (รอเซ็นรับ) คำขอ `REQ-20261214-002` ที่สร้างใน sandbox และรายการเสนอซื้อ 1 รายการที่ผู้ใช้อาจกำลังทดลอง · **ห้ามรัน `reset-sandbox.bat`** หรือปิด server ที่พอร์ต 3100/4210 ถ้าผู้ใช้ไม่ได้สั่ง
 - **Git:** เหลือ branch `develop` และ `main` ทั้งในเครื่องและบน GitHub · ปล่อยเข้า `main` ล่าสุด 2026-12-21 (D30, D31) · ตอนจบ session working copy อยู่ที่ `develop`
 
-### 2026-12-21 D34 ลืมรหัสผ่าน (branch `feat/password-reset` · ยังไม่ merge และยังไม่ deploy)
-- **ตอน deploy:** migration `20261221190000_password_resets` และ `20261221200000_user_contact` เพิ่มอย่างเดียว (ตัวหลังคัดลอกข้อมูลติดต่อจากใบสมัคร และเปลี่ยน index เลข พวช. ของใบสมัครให้กันเฉพาะที่รออยู่) · ไม่มีใครหลุดจากระบบ (token เก่านับเป็น version 0) · ต้อง build BE ของ sandbox แยก (ดู D33)
+### 2026-12-21 D34 ลืมรหัสผ่าน (branch `feat/password-reset` ยังไม่ merge · deploy เฉพาะ sandbox · ระบบจริงยังไม่ deploy)
+- **sandbox (2026-12-21):** migrate แล้ว (21 ตัว) · สำรองที่ `backend/backups/before-password-reset-inventory_sandbox-20261221-224407.sql` · ชุดเดิมที่ `C:\vHWP\server\rollback-20261221-d34` · **ห้ามรัน `reset-sandbox.bat` จนกว่าระบบจริงจะ deploy D34** (ดู D33)
+- **ตอน deploy ระบบจริง:** migration `20261221190000_password_resets` และ `20261221200000_user_contact` เพิ่มอย่างเดียว (ตัวหลังคัดลอกข้อมูลติดต่อจากใบสมัคร และเปลี่ยน index เลข พวช. ของใบสมัครให้กันเฉพาะที่รออยู่) · ไม่มีใครหลุดจากระบบ (token เก่านับเป็น version 0) · ต้อง build BE ของ sandbox แยก (ดู D33)
 - **`C:\vHWP\server\reset-admin-password.bat`** (ไม่อยู่ใน repo) เรียก `backend/dist/tools/reset-admin.js` ใช้ได้หลัง deploy ระบบจริงเท่านั้น ก่อนนั้นจะบอกว่ายังไม่มีเครื่องมือ · log ที่ `server/logs/admin-recovery.log` · **ห้ามรันเองกับระบบจริง** (เปลี่ยนรหัส ADMIN)
 - **บัญชีจริงทั้ง 3 บัญชีที่ใช้งานอยู่ไม่มีอีเมล** ให้ ADMIN เติมในหน้าจัดการผู้ใช้ (ดินสอ) ก่อนจึงออกลิงก์ได้
 - รัน `npx vitest` จากพาธที่ขึ้นต้นด้วย `C:` ตัวใหญ่ ถ้าเจอ "failed to find the runner" ให้ `cd /` ก่อนแล้ว `cd` กลับมา
