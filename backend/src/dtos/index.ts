@@ -81,8 +81,7 @@ export const signupSchema = z.object({
   fullName: text('ชื่อ-นามสกุล', 200),
   /** Same rule as STAFF_NO_PATTERN in the front-end. */
   staffNo: text('เลข พวช.', 20)
-    .regex(/^[A-Za-z0-9/-]+$/, 'กรอกเฉพาะตัวเลขหรือตัวอักษรอังกฤษ ไม่ต้องมีคำว่า พวช.')
-    .toUpperCase(),
+    .regex(/^[0-9]+$/, 'เลข พวช. กรอกได้เฉพาะตัวเลข 0-9'),
   departmentId: text('หน่วยงาน', 100),
   phone: text('เบอร์โทร', 50).regex(/\d{3}/, 'เบอร์โทรไม่ถูกต้อง'),
   email: text('อีเมล', 200)

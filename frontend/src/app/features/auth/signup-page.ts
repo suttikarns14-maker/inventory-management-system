@@ -53,9 +53,9 @@ type Department = SignupOptions['departments'][number];
               </mat-form-field>
               <mat-form-field>
                 <mat-label>เลข พวช.</mat-label>
-                <input matInput formControlName="staffNo" autocomplete="off" maxlength="20" />
+                <input matInput formControlName="staffNo" inputmode="numeric" autocomplete="off" maxlength="20" />
                 <mat-error>
-                  {{ c.staffNo.getError('server') ?? 'กรอกเฉพาะตัวเลขหรือตัวอักษรอังกฤษ ไม่ต้องมีคำว่า พวช.' }}
+                  {{ c.staffNo.getError('server') ?? 'กรุณากรอกเลข พวช. เฉพาะตัวเลข 0-9' }}
                 </mat-error>
               </mat-form-field>
               <mat-form-field class="wide">

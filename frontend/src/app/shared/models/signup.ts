@@ -4,7 +4,7 @@ import { Role } from './user';
 export type SignupStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 /** เลข พวช. Same rule as `staffNo` in backend/src/dtos/index.ts. */
-export const STAFF_NO_PATTERN = /^\s*[A-Za-z0-9/-]{1,20}\s*$/;
+export const STAFF_NO_PATTERN = /^\s*[0-9]{1,20}\s*$/;
 
 export interface SignupInput {
   fullName: string;

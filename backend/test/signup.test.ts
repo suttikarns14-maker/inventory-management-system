@@ -17,7 +17,7 @@ beforeEach(async () => {
 
 const form = (extra: object = {}) => ({
   fullName: 'สมหญิง ใจดี',
-  staffNo: 'A-1234',
+  staffNo: '01234',
   departmentId: fx.main.id,
   phone: '3456 ต่อ 12',
   email: 'Somying@Example.com',
@@ -37,7 +37,7 @@ describe('signing up (D31)', () => {
     expect(res.status).toBe(201);
     expect(res.body.data).toBeNull();
     expect(res.headers['set-cookie']).toBeUndefined();
-    expect(await newest()).toMatchObject({ status: 'PENDING', role: null, staffNo: 'A-1234', email: 'somying@example.com' });
+    expect(await newest()).toMatchObject({ status: 'PENDING', role: null, staffNo: '01234', email: 'somying@example.com' });
     expect(await prisma.user.count({ where: { username: 'somying' } })).toBe(0);
     const options = (await (await loginAs('staff')).get(`${API}/users/options`)).body.data as { username: string }[];
     expect(options.some((u) => u.username === 'somying')).toBe(false);
@@ -47,6 +47,8 @@ describe('signing up (D31)', () => {
     const bad: [string, unknown][] = [
       ['fullName', ' '],
       ['staffNo', 'พวช. 12'],
+      ['staffNo', 'A-1234'],
+      ['staffNo', '๑๒๓๔'],
       ['staffNo', ''],
       ['departmentId', 'nope'],
       ['phone', 'โทร'],
@@ -64,13 +66,13 @@ describe('signing up (D31)', () => {
     expect(await prisma.signupRequest.count()).toBe(0);
   });
 
-  it('refuses a username or staff number already in use, in any letter case', async () => {
+  it('refuses a username (in any letter case) or staff number already in use', async () => {
     const account = await signup({ username: 'ADMIN' });
     expect(account.status).toBe(409);
     expect(fieldOf(account)).toBe('username');
     expect((await signup()).status).toBe(201);
-    expect(fieldOf(await signup({ username: 'SomYing', staffNo: 'B-1' }))).toBe('username');
-    expect(fieldOf(await signup({ username: 'other', staffNo: 'a-1234' }))).toBe('staffNo');
+    expect(fieldOf(await signup({ username: 'SomYing', staffNo: '5678' }))).toBe('username');
+    expect(fieldOf(await signup({ username: 'other', staffNo: ' 01234 ' }))).toBe('staffNo');
   });
 
   it('keeps only one of two identical requests sent together', async () => {
@@ -119,7 +121,7 @@ describe('deciding (D31)', () => {
     const admin = await loginAs('admin');
     const list = await admin.get(`${API}/signup-requests?status=PENDING`);
     expect(list.body.meta.total).toBe(1);
-    expect(list.body.data[0]).toMatchObject({ id, staffNo: 'A-1234', department: { name: fx.main.name } });
+    expect(list.body.data[0]).toMatchObject({ id, staffNo: '01234', department: { name: fx.main.name } });
     expect(JSON.stringify(list.body)).not.toMatch(/passwordHash|\$2/);
 
     expect((await admin.post(`${API}/signup-requests/${id}/approve`).send({})).status).toBe(400);

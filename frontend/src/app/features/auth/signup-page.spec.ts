@@ -45,10 +45,10 @@ describe('SignupPage (D31)', () => {
   });
 
   it('sends nothing while the passwords differ or a field is wrong', async () => {
-    const { http, el } = await submit({ confirm: 'Other-pass-1', staffNo: 'พวช. 1', departmentId: 'ไอ' });
+    const { http, el } = await submit({ confirm: 'Other-pass-1', staffNo: 'A-1234', departmentId: 'ไอ' });
     http.expectNone('/api/v1/auth/signup');
     expect(el.textContent).toContain('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
-    expect(el.textContent).toContain('ไม่ต้องมีคำว่า พวช.');
+    expect(el.textContent).toContain('เฉพาะตัวเลข 0-9');
     expect(el.textContent).toContain('กรุณาเลือกหน่วยงานจากรายการ');
   });
 

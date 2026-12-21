@@ -85,7 +85,7 @@ model SignupRequest {
   /// Moved to the account (null here) on approval.
   passwordHash String?      @map("password_hash")
   fullName     String       @map("full_name")
-  /// เลข พวช. (upper case)
+  /// เลข พวช. (digits only; text keeps leading zeros)
   staffNo      String       @map("staff_no")
   phone        String
   email        String
