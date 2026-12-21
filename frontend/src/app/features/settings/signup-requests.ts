@@ -46,6 +46,9 @@ import { SignupApproveDialog } from './signup-approve-dialog';
                 <td>
                   @if (r.status === 'APPROVED') {
                     <span class="badge badge-ok">ยืนยันแล้ว</span> {{ r.role ? labels[r.role] : '' }}
+                    @if (r.accountDeletedAt) {
+                      <span class="badge badge-neutral">บัญชีถูกลบแล้ว</span>
+                    }
                   } @else {
                     <span class="badge badge-danger">ไม่ยืนยัน</span> {{ r.reason }}
                   }
@@ -135,7 +138,7 @@ export class SignupRequests implements OnInit {
 
   protected approve(r: SignupRequest): void {
     this.dialog
-      .open<SignupApproveDialog, SignupRequest, Role>(SignupApproveDialog, { data: r, width: '440px' })
+      .open<SignupApproveDialog, SignupRequest, Role>(SignupApproveDialog, { data: r, width: '520px' })
       .afterClosed()
       .subscribe((role) => {
         if (!role) return;

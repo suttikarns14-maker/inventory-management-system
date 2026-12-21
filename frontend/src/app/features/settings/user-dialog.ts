@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -6,6 +7,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { RoleHelp } from '../../shared/components/role-help';
 import { Role, ROLE_LABELS, User, USERNAME_PATTERN } from '../../shared/models/user';
 import { Notify } from '../../shared/services/notify';
 import { applyServerErrors } from '../../shared/utils/api-error';
@@ -23,6 +25,7 @@ import { UserService } from './user.service';
     MatSelectModule,
     MatCheckboxModule,
     MatButtonModule,
+    RoleHelp,
   ],
   template: `
     <h2 mat-dialog-title>{{ user ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้' }}</h2>
@@ -51,6 +54,7 @@ import { UserService } from './user.service';
             }
           </mat-select>
         </mat-form-field>
+        <app-role-help [role]="role()" [changed]="!!user && role() !== user.role" />
         @if (user) {
           <mat-checkbox formControlName="isActive">เปิดใช้งานบัญชี</mat-checkbox>
         } @else {
@@ -103,6 +107,10 @@ export class UserDialog {
     role: [this.user?.role ?? ('USER' as Role)],
     isActive: [this.user?.isActive ?? true],
     password: ['', this.user ? [] : [Validators.required, strongPassword]],
+  });
+
+  protected readonly role = toSignal(this.form.controls.role.valueChanges, {
+    initialValue: this.form.controls.role.value,
   });
 
   protected save(): void {

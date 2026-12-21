@@ -72,6 +72,8 @@ Layered architecture: `routes → middlewares → controllers → services → P
 | ดูประวัติ | ทั้งหมด | ทั้งหมด | ของตัวเอง |
 | Dashboard | ✅ | ✅ | ❌ |
 
+แก้สิทธิ์ของ role ใด ต้องแก้คำอธิบายที่ ADMIN เห็นใน `frontend/src/app/shared/components/role-help.ts` ด้วย
+
 DB ใช้ snake_case (`@map`) ส่วนโค้ดใช้ camelCase
 
 ## API conventions
@@ -94,7 +96,7 @@ DB ใช้ snake_case (`@map`) ส่วนโค้ดใช้ camelCase
 - `quantity` ต้องเป็นจำนวนเต็มบวก และห้ามมีวัสดุซ้ำในรายการเดียว
 - **ห้ามลบหรือแก้รายการรับ-จ่ายเดิม** ให้แก้ด้วยรายการกลับ (reversal) โดย ADMIN เท่านั้น · ข้อยกเว้น (D19): ADMIN ลบวัสดุทดสอบพร้อมรายการ/คำขอที่มีแค่วัสดุนั้น (`DELETE /materials/:id`) ต้องเขียน `deletion_logs` พร้อมสำเนาใน `$transaction` เดียวกัน และ log ห้ามแก้/ลบ · กู้คืนจาก log ได้ครั้งเดียว (`POST /deletion-logs/:id/restore`, บันทึกใน `deletion_restores`) · ข้อยกเว้น (D14): ADMIN เติมหน่วยงานที่เบิก/ที่ใช้ของรายการเบิกได้ **เฉพาะช่องที่ยังว่าง** (`PATCH /inventory/transactions/:id/departments`) ไม่กระทบยอดสต็อก
 - dashboard ไม่นับรายการที่ถูกยกเลิกแล้ว · วัสดุไม่มีการปิดใช้งาน (D16: เลิกใช้ ACTIVE/INACTIVE ตั้งแต่ 2026-10-26)
-- ผู้ใช้ห้ามลบ ใช้ `isActive = false` แทน
+- ผู้ใช้ห้ามลบ ใช้ `isActive = false` แทน · ข้อยกเว้น (D32): ADMIN ลบบัญชีที่ไม่มีอะไรอ้างถึงเลยได้ (`DELETE /users/:id`) ต้องล็อกแถว ตรวจ `UNUSED` ใน `user.service.ts` และเขียน `user_deletion_logs` (append-only) ใน `$transaction` เดียวกัน · เพิ่ม relation ใหม่ไปที่ `User` ต้องเพิ่มใน `UNUSED` ด้วย (มี test ตรวจ)
 - **สมัครสมาชิก (D31):** `POST /auth/signup` เป็น endpoint บันทึกข้อมูลตัวเดียวนอกจากล็อกอิน/ล็อกเอาต์ที่ไม่ต้องมี session สร้างได้แค่คำขอ ห้ามสร้าง `users` หรือรับ `role` จากผู้สมัคร · ตัดสินแบบมีเงื่อนไข (`updateMany where status = PENDING`) และสร้างบัญชีใน `$transaction` เดียวกัน
 - **วัสดุ `SERIAL`:** `currentQuantity` = จำนวน `MaterialUnit` ที่ `IN_STOCK` เสมอ อัปเดตใน DB transaction เดียวกัน · เปลี่ยนสถานะชิ้นแบบมีเงื่อนไข (`updateMany where status = ...` แล้วเช็ก `count`) · S/N ไม่ซ้ำแบบไม่สนตัวพิมพ์ (`DUPLICATE_SERIAL`) · เปลี่ยน `trackingType` ไม่ได้หลังมีรายการ
 - **เบิก = คำขอ + อนุมัติ (D17):** ผู้เบิกเซ็นส่งคำขอ (`/inventory/requests`) ยังไม่ตัดสต็อก · STAFF ที่ไม่ใช่ผู้ส่งและไม่ใช่ผู้เบิก หรือ ADMIN คนใดก็ได้ (รวมคำขอของตัวเอง, 2026-12-03) อนุมัติพร้อมเซ็น · เปลี่ยนสถานะแบบมีเงื่อนไข (`updateMany where status = PENDING`) และ `applyTransaction(..., tx)` ใน `$transaction` เดียวกัน ถ้าสต็อกไม่พอคำขอยังรออยู่ · `POST /inventory/transactions` รับเฉพาะ IN · หน้าเว็บ (D21): หยิบวัสดุใส่ตะกร้าจากหน้ารายละเอียดวัสดุ แล้วส่งที่ `/cart` (ตะกร้าอยู่ใน memory ล้างเมื่อปิด/รีเฟรช/เปลี่ยนผู้ใช้) · รับเข้าที่ `/inventory/receive` (ADMIN/STAFF, เลือกจากการ์ดรูป)

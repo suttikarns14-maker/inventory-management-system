@@ -1,16 +1,18 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
+import { RoleHelp } from '../../shared/components/role-help';
 import { SignupRequest } from '../../shared/models/signup';
 import { Role, ROLE_LABELS } from '../../shared/models/user';
 
 /** D31: shows who is asking and picks their role. Closes with the role, or undefined on cancel. */
 @Component({
   selector: 'app-signup-approve-dialog',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatSelectModule],
+  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatSelectModule, RoleHelp],
   template: `
     <h2 mat-dialog-title>ยืนยันสมาชิก</h2>
     <mat-dialog-content>
@@ -37,6 +39,7 @@ import { Role, ROLE_LABELS } from '../../shared/models/user';
         </mat-select>
         <mat-hint>เมื่อยืนยันแล้วจะเข้าสู่ระบบได้ทันที</mat-hint>
       </mat-form-field>
+      <app-role-help [role]="picked()" />
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close>ยกเลิก</button>
@@ -66,4 +69,5 @@ export class SignupApproveDialog {
   protected readonly roles: Role[] = ['USER', 'STAFF', 'ADMIN'];
   protected readonly labels = ROLE_LABELS;
   protected readonly role = new FormControl<Role>('USER', { nonNullable: true });
+  protected readonly picked = toSignal(this.role.valueChanges, { initialValue: this.role.value });
 }

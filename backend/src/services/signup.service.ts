@@ -47,7 +47,7 @@ export async function createSignup({ password, ...input }: z.infer<typeof signup
   if ((await findByUsername(input.username)) || (await pendingSignup(input.username))) {
     throw duplicate('username', 'ชื่อผู้ใช้นี้ถูกใช้แล้ว');
   }
-  const sameNo = { staffNo: input.staffNo, status: { not: 'REJECTED' as const } };
+  const sameNo = { staffNo: input.staffNo, status: { not: 'REJECTED' as const }, accountDeletedAt: null };
   if (await prisma.signupRequest.findFirst({ where: sameNo, select: { id: true } })) {
     throw duplicate('staffNo', 'เลข พวช. นี้มีบัญชีหรือคำขออยู่แล้ว กรุณาติดต่อผู้ดูแลระบบ');
   }

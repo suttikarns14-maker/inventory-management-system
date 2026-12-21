@@ -19,6 +19,11 @@ export interface User {
   updatedAt: string;
 }
 
+/** GET /users. D32: `deletable` = nothing ever used the account, and it is not your own. */
+export interface ListedUser extends User {
+  deletable: boolean;
+}
+
 /** For the requester picker (GET /users/options, ADMIN and STAFF). */
 export interface UserOption {
   id: string;
