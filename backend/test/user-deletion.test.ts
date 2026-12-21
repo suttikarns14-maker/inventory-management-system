@@ -104,6 +104,9 @@ describe('deleting unused accounts (D32)', () => {
       'deletion_logs.deleted_by_id',
       'deletion_restores.restored_by_id',
       'material_images.updated_by_id',
+      'password_reset_requests.closed_by_id',
+      'password_reset_requests.issued_by_id',
+      'password_reset_requests.user_id', // not in UNUSED: deleted with the account (D34)
       'purchase_proposal_decisions.decided_by_id',
       'purchase_proposal_logs.user_id',
       'purchase_proposals.created_by_id',
@@ -113,6 +116,7 @@ describe('deleting unused accounts (D32)', () => {
       'stock_transactions.requester_id',
       'unit_moves.moved_by_id',
       'user_deletion_logs.deleted_by_id',
+      'user_email_logs.changed_by_id',
       'withdrawal_requests.created_by_id',
       'withdrawal_requests.decided_by_id',
       'withdrawal_requests.received_by_id',

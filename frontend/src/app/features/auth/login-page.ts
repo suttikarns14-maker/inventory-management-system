@@ -55,6 +55,7 @@ import { errorMessage } from '../../shared/utils/api-error';
           {{ loading() ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ' }}
         </button>
 
+        <p class="signup"><a class="name-link" routerLink="/forgot-password">ลืมรหัสผ่าน?</a></p>
         <p class="signup">ยังไม่มีบัญชี? <a class="name-link" routerLink="/signup">สมัครสมาชิก</a></p>
 
         @if (useMock) {

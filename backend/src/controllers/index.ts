@@ -16,6 +16,7 @@ import * as units from '../services/unit.service.js';
 import * as withdrawals from '../services/request.service.js';
 import * as materials from '../services/material.service.js';
 import * as transactions from '../services/transaction.service.js';
+import * as resets from '../services/password-reset.service.js';
 import * as signup from '../services/signup.service.js';
 import * as users from '../services/user.service.js';
 import { AppError } from '../utils/app-error.js';
@@ -29,8 +30,8 @@ const id = (req: Request) => String(req.params['id']);
 
 export const auth = {
   async login(req: Request, res: Response) {
-    const user = await users.login(dto.loginSchema.parse(req.body));
-    setSessionCookie(res, user.id);
+    const { user, sessionVersion } = await users.login(dto.loginSchema.parse(req.body));
+    setSessionCookie(res, user.id, sessionVersion);
     ok(res, user);
   },
   logout(_req: Request, res: Response) {
@@ -41,7 +42,18 @@ export const auth = {
     ok(res, currentUser(req));
   },
   async changePassword(req: Request, res: Response) {
-    await users.changeOwnPassword(currentUser(req), dto.changePasswordSchema.parse(req.body));
+    const me = currentUser(req);
+    // Every session ends, so this one needs a new cookie.
+    setSessionCookie(res, me.id, await users.changeOwnPassword(me, dto.changePasswordSchema.parse(req.body)));
+    ok(res, null);
+  },
+  /** D34: one answer for every username. */
+  async forgotPassword(req: Request, res: Response) {
+    await resets.requestReset(dto.forgotPasswordSchema.parse(req.body).username);
+    ok(res, null);
+  },
+  async resetByLink(req: Request, res: Response) {
+    await resets.resetByLink(dto.useResetLinkSchema.parse(req.body));
     ok(res, null);
   },
 };
@@ -64,8 +76,28 @@ export const user = {
     await users.deleteUser(currentUser(req), id(req));
     ok(res, null);
   },
+  async emailLogs(req: Request, res: Response) {
+    ok(res, await users.emailLogs(id(req)));
+  },
   async resetPassword(req: Request, res: Response) {
-    await users.resetPassword(currentUser(req), id(req), dto.resetPasswordSchema.parse(req.body));
+    const me = currentUser(req);
+    const version = await users.resetPassword(me, id(req), dto.resetPasswordSchema.parse(req.body));
+    if (id(req) === me.id) setSessionCookie(res, me.id, version);
+    ok(res, null);
+  },
+};
+
+/** D34 */
+export const passwordResets = {
+  async list(req: Request, res: Response) {
+    const q = dto.listPasswordResetsSchema.parse(req.query);
+    sendPage(res, await resets.listResets(q), q);
+  },
+  async issue(req: Request, res: Response) {
+    ok(res, await resets.issueLink(currentUser(req), id(req)));
+  },
+  async reject(req: Request, res: Response) {
+    await resets.rejectReset(currentUser(req), id(req));
     ok(res, null);
   },
 };

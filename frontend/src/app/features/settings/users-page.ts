@@ -15,7 +15,9 @@ import { PasswordDialog, PasswordDialogData } from '../../shared/components/pass
 import { Page } from '../../shared/models/api';
 import { ListedUser, ROLE_LABELS, User } from '../../shared/models/user';
 import { Notify } from '../../shared/services/notify';
+import { PasswordResetService } from '../../shared/services/password-reset.service';
 import { SignupService } from '../../shared/services/signup.service';
+import { PasswordResets } from './password-resets';
 import { SignupRequests } from './signup-requests';
 import { UserDialog } from './user-dialog';
 import { UserService } from './user.service';
@@ -32,6 +34,7 @@ import { UserService } from './user.service';
     MatTooltipModule,
     MatTabsModule,
     SignupRequests,
+    PasswordResets,
   ],
   template: `
     <div class="page-header">
@@ -69,6 +72,11 @@ import { UserService } from './user.service';
                       {{ u.fullName }}
                       @if (u.id === me()?.id) {
                         <span class="muted">(คุณ)</span>
+                      }
+                      @if (u.email) {
+                        <div class="muted">{{ u.email }}</div>
+                      } @else {
+                        <div><span class="badge badge-warn">ไม่มีอีเมล</span></div>
                       }
                     </td>
                     <td>{{ u.username }}</td>
@@ -128,6 +136,17 @@ import { UserService } from './user.service';
           </section>
         </ng-template>
       </mat-tab>
+      <mat-tab [label]="resetsWaiting() ? 'ลืมรหัสผ่าน (' + resetsWaiting() + ')' : 'ลืมรหัสผ่าน'">
+        <ng-template matTabContent>
+          <section class="card">
+            <app-password-resets status="OPEN" (changed)="closed.load()" />
+          </section>
+          <section class="card">
+            <h2>ประวัติการขอตั้งรหัสผ่าน</h2>
+            <app-password-resets #closed status="CLOSED" />
+          </section>
+        </ng-template>
+      </mat-tab>
     </mat-tab-group>
   `,
   styles: `
@@ -156,6 +175,8 @@ export class UsersPage {
   protected readonly me = inject(AuthService).user;
   /** D31: kept current by the shell and the waiting list. */
   protected readonly pending = inject(SignupService).pending;
+  /** D34: the same way. */
+  protected readonly resetsWaiting = inject(PasswordResetService).waiting;
   protected readonly roleLabels = ROLE_LABELS;
   protected readonly result = signal<Page<ListedUser> | null>(null);
   protected readonly page = signal(1);

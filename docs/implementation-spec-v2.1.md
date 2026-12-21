@@ -313,6 +313,7 @@ export class AppError extends Error {
 | `USER_INACTIVE` | 403 | บัญชีถูกปิด |
 | `SIGNUP_PENDING` | 403 | (D31) รหัสผ่านถูกแต่คำขอสมัครยังรอยืนยัน |
 | `SIGNUP_REJECTED` | 403 | (D31) คำขอสมัครไม่ผ่าน `message` มีเหตุผล |
+| `RESET_LINK_INVALID` | 400 | (D34) ลิงก์ตั้งรหัสผ่านผิด หมดอายุ ใช้แล้ว ถูกแทนที่ หรือบัญชีใช้ลิงก์ไม่ได้ (ตอบเหมือนกันทุกกรณี) |
 | `FORBIDDEN` | 403 | role ไม่มีสิทธิ์ |
 | `SESSION_CHANGED` | 409 | (D27) header `X-Session-User` (`<userId>:<role>`) ไม่ตรงกับ session หรือไม่มี header ตอนบันทึก (ไม่ใช่ `GET`/`HEAD`) · ตรวจทุก endpoint ยกเว้น `/auth/login`, `/auth/logout`, `/auth/me` และตรวจก่อน role · ถ้าไม่มี session ยังได้ 401 · header นี้ไม่ให้สิทธิ์ |
 | `NOT_FOUND` | 404 | ไม่พบข้อมูล |
@@ -331,12 +332,18 @@ export class AppError extends Error {
 | | PUT | `/auth/password` | ทุก role | เปลี่ยนรหัสผ่านตัวเอง (body `{ currentPassword, password }`, US-0.2) |
 | | GET | `/auth/signup-options` | Public | (D31) หน่วยงานที่เปิดใช้งาน `{ departments: [{ id, name }] }` |
 | | POST | `/auth/signup` | Public | (D31) 201 `null` · 20 ครั้ง/ชั่วโมง/IP |
+| | POST | `/auth/forgot-password` | Public | (D34) body `{ username }` → 200 `null` เสมอ ไม่บอกว่ามีบัญชีหรือไม่ · 10 ครั้ง/ชั่วโมง/IP |
+| | POST | `/auth/reset-password` | Public | (D34) body `{ token, password }` · 400 `RESET_LINK_INVALID` · ผิดได้ 5 ครั้ง/15 นาที/IP |
+| **Password resets** | GET | `/password-resets` | ADMIN | (D34) `status` = `OPEN` (ค่าเริ่มต้น) / `WAITING` (ต้องให้ ADMIN ทำ) / `CLOSED`, `page`, `limit` |
+| | POST | `/password-resets/:id/issue` | ADMIN | → `{ token, email, expiresAt }` (token อ่านได้ครั้งเดียว) · 400 ถ้าเป็น ADMIN/ปิดใช้งาน/ไม่มีอีเมล · 409 `REQUEST_NOT_PENDING` |
+| | POST | `/password-resets/:id/reject` | ADMIN | ปิดคำขอและลิงก์ที่ส่งไปแล้ว |
 | **Signups** | GET | `/signup-requests` | ADMIN | (D31) `status` = `PENDING` (ค่าเริ่มต้น) / `DECIDED`, `page`, `limit` |
 | | POST | `/signup-requests/:id/approve` | ADMIN | body `{ role }` สร้างบัญชี · 409 `REQUEST_NOT_PENDING` ถ้าตัดสินแล้ว |
 | | POST | `/signup-requests/:id/reject` | ADMIN | body `{ reason }` |
 | **Users** | GET | `/users` | ADMIN | `search`, `role`, `isActive`, `page`, `limit` |
 | | POST | `/users` | ADMIN | 201 |
-| | PUT | `/users/:id` | ADMIN | `fullName`, `role`, `isActive` (ห้ามแก้ตัวเอง) |
+| | PUT | `/users/:id` | ADMIN | `fullName`, `role`, `isActive` (ห้ามแก้ตัวเอง) · (D34) `email`, `phone`, `staffNo`, `departmentId` ไม่บังคับ: ไม่ส่ง = คงเดิม, `null` = ล้าง (ใช้กับ `POST /users` ด้วย) |
+| | GET | `/users/:id/email-logs` | ADMIN | (D34) ประวัติการแก้อีเมล ใหม่สุดก่อน |
 | | DELETE | `/users/:id` | ADMIN | (D32) 409 `IN_USE` ถ้าบัญชีเคยมีรายการ |
 | | PUT | `/users/:id/password` | ADMIN | ตั้งรหัสผ่านใหม่ (body `{ currentPassword, password }`, US-0.2) |
 | **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า · มี `codePrefix` = ส่วนหน้า `-` ของรหัสวัสดุที่ใช้มากสุดในหมวด (null ถ้ายังไม่มีวัสดุ) |
