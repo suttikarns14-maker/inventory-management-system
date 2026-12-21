@@ -97,6 +97,14 @@ export const approveSignupSchema = z.object({ role });
 
 export const rejectSignupSchema = z.object({ reason: text('เหตุผลที่ไม่ยืนยัน', 400) });
 
+// ---- forgotten passwords (D34) ----
+
+export const forgotPasswordSchema = loginSchema.pick({ username: true });
+
+export const useResetLinkSchema = z.object({ token: z.string().min(1).max(200), password });
+
+export const listPasswordResetsSchema = pageQuery.extend({ status: z.enum(['WAITING', 'OPEN', 'CLOSED']).default('OPEN') });
+
 // ---- categories ----
 
 export const categorySchema = z.object({

@@ -25,10 +25,13 @@ export const hashPassword = (password: string) => bcrypt.hash(password, BCRYPT_C
 export const findByUsername = (username: string) =>
   prisma.user.findFirst({
     where: { username: { equals: username, mode: 'insensitive' } },
-    omit: { passwordHash: false },
+    omit: { passwordHash: false, sessionVersion: false },
   });
 
-export async function login({ username, password }: z.infer<typeof loginSchema>): Promise<SessionUser> {
+export async function login({
+  username,
+  password,
+}: z.infer<typeof loginSchema>): Promise<{ user: SessionUser; sessionVersion: number }> {
   const user = await findByUsername(username);
   // D31: without an account, the newest signup with this name can say why there is none yet.
   const signup = user ? null : await latestSignup(username);
@@ -36,13 +39,13 @@ export async function login({ username, password }: z.infer<typeof loginSchema>)
   if (signup && valid) throw notApproved(signup);
   if (!user || !valid) throw new AppError(401, 'INVALID_CREDENTIALS', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
   if (!user.isActive) throw new AppError(403, 'USER_INACTIVE', 'บัญชีนี้ถูกปิดการใช้งาน');
-  const { passwordHash: _, ...sessionUser } = user;
-  return sessionUser;
+  const { passwordHash: _, sessionVersion, ...sessionUser } = user;
+  return { user: sessionUser, sessionVersion };
 }
 
 /**
  * D32: no record of any kind names the account. Every relation to User belongs here except
- * `signup` (how the account was made); user-deletion.test.ts fails when a new one is added.
+ * `signup` (how the account was made) and `passwordResets` (go with the account, D34); user-deletion.test.ts fails when a new one is added.
  */
 const UNUSED = {
   stockTransactions: { none: {} },
@@ -60,6 +63,8 @@ const UNUSED = {
   proposalLogs: { none: {} },
   signupsDecided: { none: {} },
   usersDeleted: { none: {} },
+  passwordResetsIssued: { none: {} },
+  passwordResetsClosed: { none: {} },
 } satisfies Prisma.UserWhereInput;
 
 /** Which of these accounts nothing names, not even a deleted material that can still be restored (D19). */
@@ -156,24 +161,43 @@ async function checkOwnPassword(me: SessionUser, currentPassword: string): Promi
   }
 }
 
+/**
+ * The only way to change a password: also ends every session of the account and any reset link
+ * still open (D34). Returns the number new sessions need.
+ */
+export async function setPassword(tx: Tx, id: string, passwordHash: string): Promise<number> {
+  const { sessionVersion } = await tx.user.update({
+    where: { id },
+    data: { passwordHash, sessionVersion: { increment: 1 } },
+    select: { sessionVersion: true },
+  });
+  await tx.passwordResetRequest.updateMany({
+    where: { userId: id, status: { in: ['PENDING', 'ISSUED'] } },
+    data: { status: 'CANCELLED', closedAt: new Date() },
+  });
+  return sessionVersion;
+}
+
 /** ADMIN sets a new password for any user (US-0.2). */
 export async function resetPassword(
   me: SessionUser,
   id: string,
   { currentPassword, password }: z.infer<typeof resetPasswordSchema>,
-): Promise<void> {
+): Promise<number> {
   await checkOwnPassword(me, currentPassword);
   await getUser(id);
-  await prisma.user.update({ where: { id }, data: { passwordHash: await hashPassword(password) } });
+  const passwordHash = await hashPassword(password);
+  return prisma.$transaction((tx) => setPassword(tx, id, passwordHash));
 }
 
 /** Any role changes their own password. */
 export async function changeOwnPassword(
   me: SessionUser,
   { currentPassword, password }: z.infer<typeof changePasswordSchema>,
-): Promise<void> {
+): Promise<number> {
   await checkOwnPassword(me, currentPassword);
-  await prisma.user.update({ where: { id: me.id }, data: { passwordHash: await hashPassword(password) } });
+  const passwordHash = await hashPassword(password);
+  return prisma.$transaction((tx) => setPassword(tx, me.id, passwordHash));
 }
 
 async function getUser(id: string): Promise<SessionUser> {

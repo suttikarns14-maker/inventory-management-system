@@ -8,6 +8,7 @@ import {
   inventory,
   lookup,
   material,
+  passwordResets,
   proposal,
   requests,
   signups,
@@ -15,7 +16,7 @@ import {
   user,
 } from '../controllers/index.js';
 import { requireAuth, requireRole, requireSameSession } from '../middlewares/auth.middleware.js';
-import { loginLimiter, passwordChangeLimiter, signupLimiter } from '../middlewares/rate-limit.middleware.js';
+import { forgotPasswordLimiter, loginLimiter, passwordChangeLimiter, signupLimiter } from '../middlewares/rate-limit.middleware.js';
 
 /** All routes of spec §4.3, mounted at /api/v1. Roles follow spec §1. */
 export function apiRouter(): Router {
@@ -27,6 +28,9 @@ export function apiRouter(): Router {
   // D31: public, but creates only a request that an ADMIN must approve.
   r.get('/auth/signup-options', signups.options);
   r.post('/auth/signup', signupLimiter(), signups.create);
+  // D34: public; asking only tells the ADMINs, and resetting needs the link an ADMIN issued.
+  r.post('/auth/forgot-password', forgotPasswordLimiter(), auth.forgotPassword);
+  r.post('/auth/reset-password', passwordChangeLimiter(), auth.resetByLink);
 
   // Everything below needs a session.
   r.use(requireAuth);
@@ -48,6 +52,10 @@ export function apiRouter(): Router {
   r.get('/signup-requests', admin, signups.list);
   r.post('/signup-requests/:id/approve', admin, signups.approve);
   r.post('/signup-requests/:id/reject', admin, signups.reject);
+
+  r.get('/password-resets', admin, passwordResets.list);
+  r.post('/password-resets/:id/issue', admin, passwordResets.issue);
+  r.post('/password-resets/:id/reject', admin, passwordResets.reject);
 
   r.get('/categories', category.list);
   r.post('/categories', admin, category.create);

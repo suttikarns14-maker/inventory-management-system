@@ -43,31 +43,36 @@ enum DepartmentKind {
 }
 
 model User {
-  id                String                     @id @default(uuid())
+  id                   String                     @id @default(uuid())
   /// Login name. Unique case-insensitively via the users_username_lower_key index.
-  username          String                     @unique
-  passwordHash      String                     @map("password_hash")
-  fullName          String                     @map("full_name")
-  role              Role                       @default(USER)
-  isActive          Boolean                    @default(true) @map("is_active")
-  createdAt         DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
-  stockTransactions StockTransaction[]
-  requests          StockTransaction[]         @relation("Requester")
-  createdRequests   WithdrawalRequest[]        @relation("RequestCreatedBy")
-  requestedRequests WithdrawalRequest[]        @relation("RequestRequester")
-  decidedRequests   WithdrawalRequest[]        @relation("RequestDecidedBy")
-  requestsReceived  WithdrawalRequest[]        @relation("RequestReceivedBy")
-  deletionLogs      DeletionLog[]
-  deletionRestores  DeletionRestore[]
-  materialImages    MaterialImage[]
-  unitMoves         UnitMove[]
-  proposalsCreated  PurchaseProposal[]
-  proposalDecisions PurchaseProposalDecision[]
-  proposalLogs      PurchaseProposalLog[]
-  signupsDecided    SignupRequest[]            @relation("SignupDecidedBy")
-  usersDeleted      UserDeletionLog[]
-  signup            SignupRequest?             @relation("SignupAccount")
+  username             String                     @unique
+  passwordHash         String                     @map("password_hash")
+  fullName             String                     @map("full_name")
+  role                 Role                       @default(USER)
+  isActive             Boolean                    @default(true) @map("is_active")
+  /// D34: raised whenever the password changes; sessions made with another number have ended.
+  sessionVersion       Int                        @default(0) @map("session_version")
+  createdAt            DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  stockTransactions    StockTransaction[]
+  requests             StockTransaction[]         @relation("Requester")
+  createdRequests      WithdrawalRequest[]        @relation("RequestCreatedBy")
+  requestedRequests    WithdrawalRequest[]        @relation("RequestRequester")
+  decidedRequests      WithdrawalRequest[]        @relation("RequestDecidedBy")
+  requestsReceived     WithdrawalRequest[]        @relation("RequestReceivedBy")
+  deletionLogs         DeletionLog[]
+  deletionRestores     DeletionRestore[]
+  materialImages       MaterialImage[]
+  unitMoves            UnitMove[]
+  proposalsCreated     PurchaseProposal[]
+  proposalDecisions    PurchaseProposalDecision[]
+  proposalLogs         PurchaseProposalLog[]
+  signupsDecided       SignupRequest[]            @relation("SignupDecidedBy")
+  usersDeleted         UserDeletionLog[]
+  signup               SignupRequest?             @relation("SignupAccount")
+  passwordResets       PasswordResetRequest[]     @relation("ResetAccount")
+  passwordResetsIssued PasswordResetRequest[]     @relation("ResetIssuedBy")
+  passwordResetsClosed PasswordResetRequest[]     @relation("ResetClosedBy")
 
   @@map("users")
 }
@@ -76,6 +81,41 @@ enum SignupStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+enum PasswordResetStatus {
+  PENDING
+  ISSUED
+  USED
+  REJECTED
+  /// A newer link replaced it, or the password was changed another way.
+  CANCELLED
+}
+
+/// D34: someone forgot their password; an ADMIN issues a one-time link and mails it.
+/// One open (PENDING/ISSUED) row per account: password_reset_requests_open_key, a partial unique index.
+model PasswordResetRequest {
+  id          String              @id @default(uuid())
+  userId      String              @map("user_id")
+  user        User                @relation("ResetAccount", fields: [userId], references: [id], onDelete: Cascade)
+  status      PasswordResetStatus @default(PENDING)
+  /// Moves forward when the owner asks again while a link is out.
+  requestedAt DateTime            @default(now()) @map("requested_at") @db.Timestamptz(3)
+  /// SHA-256 of the link's token; the token itself is never stored.
+  tokenHash   String?             @unique @map("token_hash")
+  /// The address the link was issued for.
+  sentTo      String?             @map("sent_to")
+  issuedById  String?             @map("issued_by_id")
+  issuedBy    User?               @relation("ResetIssuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
+  issuedAt    DateTime?           @map("issued_at") @db.Timestamptz(3)
+  expiresAt   DateTime?           @map("expires_at") @db.Timestamptz(3)
+  /// Who rejected it; null when it closed another way.
+  closedById  String?             @map("closed_by_id")
+  closedBy    User?               @relation("ResetClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  closedAt    DateTime?           @map("closed_at") @db.Timestamptz(3)
+
+  @@index([status, requestedAt])
+  @@map("password_reset_requests")
 }
 
 /// D32: accounts deleted because nothing ever used them. Append-only (trigger).
@@ -96,30 +136,30 @@ model UserDeletionLog {
 /// D31: someone asking for an account. The User row is created only when an ADMIN approves.
 /// The migration adds partial unique indexes: username (PENDING) and staffNo (PENDING, APPROVED).
 model SignupRequest {
-  id           String       @id @default(uuid())
-  username     String
+  id               String       @id @default(uuid())
+  username         String
   /// Moved to the account (null here) on approval.
-  passwordHash String?      @map("password_hash")
-  fullName     String       @map("full_name")
+  passwordHash     String?      @map("password_hash")
+  fullName         String       @map("full_name")
   /// เลข พวช. (digits only; text keeps leading zeros)
-  staffNo      String       @map("staff_no")
-  phone        String
-  email        String
-  departmentId String       @map("department_id")
-  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  status       SignupStatus @default(PENDING)
+  staffNo          String       @map("staff_no")
+  phone            String
+  email            String
+  departmentId     String       @map("department_id")
+  department       Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  status           SignupStatus @default(PENDING)
   /// Role given on approval.
-  role         Role?
+  role             Role?
   /// Why it was rejected.
-  reason       String?
-  decidedById  String?      @map("decided_by_id")
-  decidedBy    User?        @relation("SignupDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
-  decidedAt    DateTime?    @map("decided_at") @db.Timestamptz(3)
-  userId       String?      @unique @map("user_id")
-  user         User?        @relation("SignupAccount", fields: [userId], references: [id], onDelete: Restrict)
+  reason           String?
+  decidedById      String?      @map("decided_by_id")
+  decidedBy        User?        @relation("SignupDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt        DateTime?    @map("decided_at") @db.Timestamptz(3)
+  userId           String?      @unique @map("user_id")
+  user             User?        @relation("SignupAccount", fields: [userId], references: [id], onDelete: Restrict)
   /// D32: the account was deleted unused (userId is null again); the staff number is free.
-  accountDeletedAt DateTime? @map("account_deleted_at") @db.Timestamptz(3)
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  accountDeletedAt DateTime?    @map("account_deleted_at") @db.Timestamptz(3)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([status, createdAt])
   @@map("signup_requests")

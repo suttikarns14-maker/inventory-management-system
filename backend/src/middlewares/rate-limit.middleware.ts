@@ -31,6 +31,17 @@ export const signupLimiter = () =>
       next(new AppError(429, 'TOO_MANY_REQUESTS', 'ส่งคำขอสมัครหลายครั้งเกินไป กรุณารอ 1 ชั่วโมงแล้วลองใหม่')),
   });
 
+/** D34: 10 requests per hour per IP, whether or not the account exists. */
+export const forgotPasswordLimiter = () =>
+  rateLimit({
+    windowMs: 60 * 60_000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (_req, _res, next) =>
+      next(new AppError(429, 'TOO_MANY_REQUESTS', 'ขอตั้งรหัสผ่านหลายครั้งเกินไป กรุณารอ 1 ชั่วโมงแล้วลองใหม่')),
+  });
+
 /** Every password change re-checks the caller's own password: limit guesses the same way as logins. */
 export const passwordChangeLimiter = () =>
   failureLimiter('ตั้งรหัสผ่านไม่สำเร็จหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่');
