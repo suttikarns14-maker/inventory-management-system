@@ -12,8 +12,11 @@
 - **sandbox ถูก reset แล้ว** (ผู้ใช้ทำเองเมื่อ 2026-12-14 หลังคำขอ `REQ-20261214-001` ของ DB จริง จึงมีใบนั้นติดมาด้วย) ใบเซ็นแทน `REQ-20261201-*` ไม่มีแล้ว · ตอนนี้มีใบเซ็นแทน `REQ-20261214-001` (รอเซ็นรับ) คำขอ `REQ-20261214-002` ที่สร้างใน sandbox และรายการเสนอซื้อ 1 รายการที่ผู้ใช้อาจกำลังทดลอง · **ห้ามรัน `reset-sandbox.bat`** หรือปิด server ที่พอร์ต 3100/4210 ถ้าผู้ใช้ไม่ได้สั่ง
 - **Git:** เหลือ branch `develop` และ `main` ทั้งในเครื่องและบน GitHub · ปล่อยเข้า `main` ล่าสุด 2026-12-21 (D30, D31) · ตอนจบ session working copy อยู่ที่ `develop`
 
-### 2026-12-21 D33 ตรวจสอบลิงก์ + ลิงก์ตัวอย่างของวัสดุ (branch `feat/link-check` · ยังไม่ merge และยังไม่ deploy)
-- **ตอน deploy:** สำรองทั้งสอง DB → `migrate deploy` (`20261221170000_link_checks` เพิ่มอย่างเดียว BE รุ่นเก่ายังใช้ได้) → build BE/FE/sandbox → restart `vhwp-api` และ `vhwp-sandbox-api` · worker ออกอินเทอร์เน็ตจากเครื่องนี้โดยตรง
+### 2026-12-21 D33 ตรวจสอบลิงก์ + ลิงก์ตัวอย่างของวัสดุ (อยู่ใน `develop` ในเครื่อง ยังไม่ push · deploy เฉพาะ sandbox · ระบบจริงยังไม่ deploy)
+- **sandbox (2026-12-21):** `inventory_sandbox` migrate แล้ว (19 ตัว) · บริการ `vhwp-sandbox-api` ใช้ **`backend/dist/sandbox/server.js` แยกจากระบบจริง** (build ด้วย `npx tsc -p tsconfig.json --outDir dist/sandbox`) · สำรองที่ `backend/backups/before-link-check-inventory_sandbox-20261221-132855.sql` · FE เดิมที่ `C:\vHWP\server\rollback-20261221-d33\frontend-sandbox`
+- **ย้อนกลับ sandbox:** ตั้ง `AppParameters` ของบริการกลับเป็น `dist/server.js`, คืนโฟลเดอร์ FE เดิม แล้ว restart (BE รุ่นเก่าใช้กับ DB ที่ migrate แล้วได้)
+- **⚠️ ห้ามรัน `reset-sandbox.bat` จนกว่าระบบจริงจะ deploy D33:** จะคัดลอก DB จริงที่ยังไม่มีตาราง D33 มาทับ แล้ว BE ของ sandbox จะ error · ถ้ารันไปแล้วให้ `migrate deploy` กับ `inventory_sandbox` · ตั้งแต่นี้ต้อง build BE ของ sandbox เองทุกครั้ง สคริปต์ reset ไม่ได้ build ให้
+- **ตอน deploy ระบบจริง:** สำรอง DB จริง → `migrate deploy` (`20261221170000_link_checks` เพิ่มอย่างเดียว BE รุ่นเก่ายังใช้ได้) → build BE/FE → restart `vhwp-api` · worker ออกอินเทอร์เน็ตจากเครื่องนี้โดยตรง
 - **⚠️ `npx ng build` ใน `frontend/` และ `npm run build` ใน `backend/` เขียนทับ `dist/` ที่ระบบจริงใช้อยู่** ถ้าแค่ตรวจว่า build ผ่าน ให้ใช้ `npx ng build --output-path <โฟลเดอร์ชั่วคราว>` และ `npm run typecheck`
 - **ลองกับร้านจริงแล้ว:** Advice, BaNANA, JIB, OfficeMate, Lazada ได้ "พบหน้าสินค้า" · Shopee ได้ "ไม่แน่ใจ" (ปกติ ไม่ใช่บั๊ก)
 - **ผล:** BE 376, FE 120 ผ่าน · ลองในเบราว์เซอร์ที่ 1280/390px กับ DB ทดสอบ
@@ -59,9 +62,9 @@
 - กู้ `move-inventory_db-20261215-083356.sql` และ `move-inventory_sandbox-20261215-083356.sql` ลง PostgreSQL 16 ที่ติดตั้งตรง (ไม่ใช้ Docker) · ตัวเลขทุกช่องในตาราง "DB, server และบัญชี" ตรง · `migrate status` = 15 ตัวครบ
 - build BE (`dist/`) แล้ว · บริการ NSSM `vhwp-api` (port 3000, production) ตั้งเป็น Automatic และเปิดอยู่ · `vhwp-caddy` ให้บริการ FE จาก `frontend/dist` และส่ง `/api` ไป 3000 · ตั้งค่าบริการต้องใช้สิทธิ์ Administrator
 - เครื่องนี้ไม่มี Docker และ Git: `.bat` ใน repo ทั้งหมด, `npm run db:up` และคำสั่ง `docker exec` ในไฟล์นี้ใช้ไม่ได้ ให้ใช้ `C:\Program Files\PostgreSQL\16\bin\psql.exe` / `pg_dump.exe`
-- **sandbox (2026-12-15): https://vhwp.vajira.ac.th:8443** ทุกเครื่องในเครือข่ายเข้าได้ · บริการ `vhwp-sandbox-api` (port 3100, `SANDBOX=true`, Automatic, ใช้ `backend/dist` ตัวเดียวกัน) · FE build ด้วย `npx ng build --configuration production,sandbox --output-path dist/sandbox` · Caddyfile มี site 8443 (สำรองไฟล์เดิมที่ `Caddyfile.bak-20261215`) · Firewall rule `vHWP Sandbox HTTPS (Caddy 8443)` · cookie คนละชื่อ ล็อกอินพร้อมกันสองระบบได้ · ยังไม่ได้ลองจากเครื่องอื่น (ถ้าเข้าไม่ได้ อาจติด firewall ของเครือข่ายโรงพยาบาลที่พอร์ต 8443)
+- **sandbox (2026-12-15): https://vhwp.vajira.ac.th:8443** ทุกเครื่องในเครือข่ายเข้าได้ · บริการ `vhwp-sandbox-api` (port 3100, `SANDBOX=true`, Automatic, ใช้ `backend/dist/sandbox` ตั้งแต่ D33) · FE build ด้วย `npx ng build --configuration production,sandbox --output-path dist/sandbox` · Caddyfile มี site 8443 (สำรองไฟล์เดิมที่ `Caddyfile.bak-20261215`) · Firewall rule `vHWP Sandbox HTTPS (Caddy 8443)` · cookie คนละชื่อ ล็อกอินพร้อมกันสองระบบได้ · ยังไม่ได้ลองจากเครื่องอื่น (ถ้าเข้าไม่ได้ อาจติด firewall ของเครือข่ายโรงพยาบาลที่พอร์ต 8443)
 - **reset sandbox บนเครื่องนี้:** `C:\vHWP\server\reset-sandbox.bat` (ขอสิทธิ์ admin, สำรอง sandbox เดิมลง `backend/backups/before-reset-*` ก่อน, คัดลอกจาก DB จริง แล้ว restart `vhwp-sandbox-api`) · ทดสอบกับ DB ชื่ออื่นแล้ว ยังไม่ได้รันกับ sandbox จริง · ห้าม Claude รันเองถ้าผู้ใช้ไม่สั่ง
-- แก้โค้ดแล้ว: `npm run build` ใน `backend/` และ `frontend/` + build sandbox ตามข้างบน → `migrate deploy` กับทั้ง `inventory_db` และ `inventory_sandbox` (ถ้ามี) → restart `vhwp-api` และ `vhwp-sandbox-api`
+- แก้โค้ดแล้ว: `npm run build` ใน `backend/` และ `frontend/` + build sandbox ตามข้างบน (BE ของ sandbox: `npx tsc -p tsconfig.json --outDir dist/sandbox`) → `migrate deploy` กับทั้ง `inventory_db` และ `inventory_sandbox` (ถ้ามี) → restart `vhwp-api` และ `vhwp-sandbox-api`
 - ยังไม่ได้ล็อกอินทดสอบผ่านหน้าเว็บหลังย้าย (ไม่มีรหัส Admin)
 
 ### ย้ายไปเครื่องใหม่ (บันทึกเดิมก่อนย้าย)
