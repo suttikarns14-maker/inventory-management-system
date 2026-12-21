@@ -4,6 +4,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { prisma, type Tx } from '../lib/prisma.js';
 import { AppError, duplicate, notFound } from '../utils/app-error.js';
 import { skipTake } from '../utils/http.js';
+import { linkView, linkViewOrNull, queueAfterSave, requestCheck } from './link-check.service.js';
 
 /** Response shape: frontend/src/app/shared/models/material.ts */
 export const materialInclude = {
@@ -85,7 +86,36 @@ export async function getMaterial(id: string) {
     FROM material_units u LEFT JOIN storage_locations l ON l.id = u.storage_location_id
     WHERE u.material_id = ${id} AND u.status = 'IN_STOCK'
     GROUP BY u.storage_location_id, l.name ORDER BY l.name NULLS LAST`;
-  return { ...(await withPending([material]))[0]!, stockByLocation: rooms };
+  return {
+    ...(await withPending([material]))[0]!,
+    stockByLocation: rooms,
+    linkCheck: material.shopUrl ? await linkViewOrNull(material.shopUrl) : null,
+  };
+}
+
+async function shopUrlOf(id: string): Promise<string | null> {
+  const material = await prisma.material.findUnique({ where: { id }, select: { shopUrl: true } });
+  if (!material) throw notFound('ไม่พบวัสดุ');
+  return material.shopUrl;
+}
+
+/** D33: an example web shop, apart from the edit form because STAFF may set it too (like the photo). */
+export async function setShopLink(id: string, shopUrl: string | null) {
+  const before = await shopUrlOf(id);
+  await prisma.material.update({ where: { id }, data: { shopUrl } });
+  if (shopUrl && shopUrl !== before) await queueAfterSave(shopUrl);
+  return { shopUrl, linkCheck: shopUrl ? await linkViewOrNull(shopUrl) : null };
+}
+
+export async function materialLinkCheck(id: string) {
+  const link = await shopUrlOf(id);
+  return link ? linkView(link) : null;
+}
+
+export async function checkMaterialLink(id: string) {
+  const link = await shopUrlOf(id);
+  if (!link) throw notFound('วัสดุนี้ยังไม่มีลิงก์ตัวอย่าง');
+  return requestCheck(link);
 }
 
 type CreateInput = z.infer<typeof createMaterialSchema>;

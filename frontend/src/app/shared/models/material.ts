@@ -1,4 +1,5 @@
 import { SortOrder } from './api';
+import { LinkCheck } from './link-check';
 
 
 /** Spec v2.2 D9: total count only, or one unit per serial number. */
@@ -45,10 +46,20 @@ export interface Material {
   discontinued: boolean;
   /** D20: when the photo last changed; null = no photo. Also the photo URL's cache version. */
   imageUpdatedAt: string | null;
+  /** D33: an example web shop, not where the price comes from (missing only in the old mock) */
+  shopUrl?: string | null;
+  /** D33, GET /materials/:id only */
+  linkCheck?: LinkCheck | null;
   /** D23, GET /materials/:id only: pieces in stock per room; storageLocationId null = no room ("ไม่ระบุ") */
   stockByLocation?: { storageLocationId: string | null; name: string | null; count: number }[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** D33: an example web shop and the latest check of its link (null = never checked). */
+export interface ShopLink {
+  shopUrl: string | null;
+  linkCheck: LinkCheck | null;
 }
 
 /** currentQuantity is never accepted: stock changes only through transactions. */

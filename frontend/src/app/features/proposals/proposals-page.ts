@@ -16,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, filter, of, switchMap, tap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReasonDialog, ReasonDialogData } from '../../shared/components/reason-dialog';
+import { LinkCheckStatusView } from '../../shared/components/link-check';
 import { Page } from '../../shared/models/api';
 import { PROPOSAL_STATUS_LABELS, Proposal, ProposalQuery, ProposalStatus } from '../../shared/models/proposal';
 import { Notify } from '../../shared/services/notify';
@@ -48,6 +49,7 @@ const BADGE: Record<ProposalStatus, string> = {
     MatProgressBarModule,
     MatTooltipModule,
     ProposalForm,
+    LinkCheckStatusView,
   ],
   templateUrl: './proposals-page.html',
   styleUrl: './proposals-page.scss',

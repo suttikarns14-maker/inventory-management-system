@@ -374,6 +374,11 @@ export class AppError extends Error {
 | | GET | `/purchase-proposals/logs` | ADMIN, STAFF | (D29) `proposalId`, `action` (UPDATED\|DELETED\|RESTORED), `page`, `limit` · ใหม่สุดก่อน · `changes[]` = `{ field, from, to }` (เฉพาะ UPDATED · `image` ไม่มี from/to), `user`, `proposal` (ข้อมูลปัจจุบัน), `canRestore` |
 | | GET | `/purchase-proposals/logs/:id/image` | ADMIN, STAFF | (D29) รูปเดิมก่อนถูกเปลี่ยน · `image/jpeg` |
 | | POST | `/purchase-proposals/:id/decision` | ADMIN | `{ status: APPROVED\|REJECTED, reason?, updatedAt }` (updatedAt ของแถวที่ ADMIN เห็น ถ้ามีคนแก้ไขระหว่างนั้น → 409 `PROPOSAL_CHANGED`) · ราคาทศนิยมไม่เกิน 2 ตำแหน่ง · เหตุผลบังคับเมื่อไม่อนุมัติหรือเปลี่ยนผล · สถานะเดิมซ้ำ 409 `PROPOSAL_SAME_STATUS` · ชนกัน 409 `PROPOSAL_CHANGED` · เก็บประวัติใน `purchase_proposal_decisions` |
+| | GET | `/purchase-proposals/:id/link-check` | ADMIN, STAFF | (D33) `{ status, title, checkedAt, nextCheckAt }` หรือ `null` ถ้ายังไม่เคยตรวจ · status: PENDING\|PRODUCT\|UNSURE\|BROKEN\|UNREACHABLE\|BLOCKED · อยู่ใน `linkCheck` ของรายการด้วย |
+| | POST | `/purchase-proposals/:id/link-check` | ADMIN, STAFF | (D33) เข้าคิวตรวจ → 202 · ยังไม่ครบเวลา 429 `TOO_MANY_REQUESTS` |
+| **Material shop link (D33)** | PUT | `/materials/:id/shop-link` | ADMIN, STAFF | `{ shopUrl }` (http/https, `null` = ลบ) → `{ shopUrl, linkCheck }` · `GET /materials/:id` ส่ง `shopUrl` และ `linkCheck` |
+| | GET | `/materials/:id/link-check` | ทุก role | ผลล่าสุด หรือ `null` |
+| | POST | `/materials/:id/link-check` | ADMIN, STAFF | เหมือนของเสนอซื้อ · ไม่มีลิงก์ 404 |
 
 Filter สต็อกต่ำเทียบสอง column จึงใช้ field reference ของ Prisma:
 `where: { currentQuantity: { lte: prisma.material.fields.minStock } }`

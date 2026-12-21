@@ -20,7 +20,7 @@ export const ROLE_SUMMARY: Record<Role, RoleSummary> = {
   STAFF: {
     about: 'ดูแลงานคลังประจำวัน',
     can: [
-      'รับเข้า รับคืน ย้ายที่เก็บ เพิ่มวัสดุ และใส่รูป',
+      'รับเข้า รับคืน ย้ายที่เก็บ เพิ่มวัสดุ ใส่รูป และใส่ลิงก์ร้าน',
       'อนุมัติคำขอเบิกของคนอื่น และเบิกแทนคนอื่น',
       'ดูภาพรวมคลังและประวัติทั้งหมด และเสนอซื้อวัสดุ',
     ],
@@ -46,7 +46,7 @@ export const ROLE_TABLE: { task: string; allowed: [boolean | string, boolean | s
   { task: 'ดูประวัติรับ-จ่าย', allowed: ['ของตัวเอง', true, true] },
   { task: 'อนุมัติคำขอเบิก', allowed: [false, 'ของคนอื่น', true] },
   { task: 'รับเข้า / รับคืน / ย้ายที่เก็บ', allowed: [false, true, true] },
-  { task: 'เพิ่มวัสดุ / ใส่รูป', allowed: [false, true, true] },
+  { task: 'เพิ่มวัสดุ / ใส่รูป / ลิงก์ร้าน', allowed: [false, true, true] },
   { task: 'ดูภาพรวมคลัง', allowed: [false, true, true] },
   { task: 'เสนอซื้อวัสดุ', allowed: [false, true, true] },
   { task: 'ตัดสินการเสนอซื้อ', allowed: [false, false, true] },
