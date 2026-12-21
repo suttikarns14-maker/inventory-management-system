@@ -31,6 +31,8 @@ export interface SignupRequest {
   reason: string | null;
   decidedBy: { id: string; fullName: string } | null;
   decidedAt: string | null;
+  /** D32: the account was deleted later. */
+  accountDeletedAt: string | null;
   createdAt: string;
 }
 

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ApiSuccess } from '../../shared/models/api';
-import { CreateUserInput, PasswordChangeInput, Role, UpdateUserInput, User } from '../../shared/models/user';
+import { CreateUserInput, ListedUser, PasswordChangeInput, Role, UpdateUserInput, User } from '../../shared/models/user';
 import { API, toParams, unwrap, unwrapPage } from '../../shared/utils/http';
 
 @Injectable({ providedIn: 'root' })
@@ -10,7 +10,7 @@ export class UserService {
 
   list(query: { search?: string; role?: Role; page?: number; limit?: number }) {
     return this.http
-      .get<ApiSuccess<User[]>>(`${API}/users`, { params: toParams(query) })
+      .get<ApiSuccess<ListedUser[]>>(`${API}/users`, { params: toParams(query) })
       .pipe(unwrapPage());
   }
 
@@ -20,6 +20,11 @@ export class UserService {
 
   update(id: string, input: UpdateUserInput) {
     return this.http.put<ApiSuccess<User>>(`${API}/users/${id}`, input).pipe(unwrap());
+  }
+
+  /** D32: 409 IN_USE once anything names the account. */
+  delete(id: string) {
+    return this.http.delete<ApiSuccess<null>>(`${API}/users/${id}`);
   }
 
   resetPassword(id: string, input: PasswordChangeInput) {

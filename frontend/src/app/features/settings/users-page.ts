@@ -13,7 +13,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { PasswordDialog, PasswordDialogData } from '../../shared/components/password-dialog';
 import { Page } from '../../shared/models/api';
-import { ROLE_LABELS, User } from '../../shared/models/user';
+import { ListedUser, ROLE_LABELS, User } from '../../shared/models/user';
 import { Notify } from '../../shared/services/notify';
 import { SignupService } from '../../shared/services/signup.service';
 import { SignupRequests } from './signup-requests';
@@ -90,6 +90,11 @@ import { UserService } from './user.service';
                       >
                         <mat-icon>key</mat-icon>
                       </button>
+                      @if (u.deletable) {
+                        <button mat-icon-button (click)="remove(u)" matTooltip="ลบบัญชีที่ไม่เคยมีรายการ" aria-label="ลบ">
+                          <mat-icon>delete</mat-icon>
+                        </button>
+                      }
                     </td>
                   </tr>
                 } @empty {
@@ -106,7 +111,7 @@ import { UserService } from './user.service';
             [hidePageSize]="true"
             (page)="onPage($event)"
           />
-          <p class="muted">ผู้ใช้ลบไม่ได้เพราะประวัติรับ-จ่ายต้องอ้างถึงผู้ทำรายการ ให้ใช้การปิดบัญชีแทน</p>
+          <p class="muted">ลบได้เฉพาะบัญชีที่ไม่เคยมีรายการในระบบ บัญชีที่เคยมีรายการให้ปิดใช้งานแทน เพราะประวัติต้องอ้างถึงผู้ทำรายการ</p>
         </section>
       </mat-tab>
       <mat-tab [label]="pending() ? 'รอยืนยัน (' + pending() + ')' : 'รอยืนยัน'">
@@ -152,7 +157,7 @@ export class UsersPage {
   /** D31: kept current by the shell and the waiting list. */
   protected readonly pending = inject(SignupService).pending;
   protected readonly roleLabels = ROLE_LABELS;
-  protected readonly result = signal<Page<User> | null>(null);
+  protected readonly result = signal<Page<ListedUser> | null>(null);
   protected readonly page = signal(1);
   protected readonly search = new FormControl('', { nonNullable: true });
 
@@ -180,13 +185,28 @@ export class UsersPage {
 
   protected open(user: User | null): void {
     this.dialog
-      .open<UserDialog, User | null, User>(UserDialog, { data: user, width: '440px' })
+      .open<UserDialog, User | null, User>(UserDialog, { data: user, width: '520px' })
       .afterClosed()
       .subscribe((saved) => {
         if (!saved) return;
         this.notify.success(`บันทึกผู้ใช้ ${saved.fullName} แล้ว`);
         this.load();
       });
+  }
+
+  protected remove(user: ListedUser): void {
+    if (!confirm(`ลบบัญชี ${user.fullName} (${user.username}) ทิ้ง?\nลบแล้วกู้คืนไม่ได้`)) return;
+    this.users.delete(user.id).subscribe({
+      next: () => {
+        this.notify.success(`ลบบัญชี ${user.fullName} แล้ว`);
+        if (this.result()?.items.length === 1 && this.page() > 1) this.page.update((p) => p - 1);
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.notify.error(err);
+        this.load(); // it may have been used or deleted meanwhile
+      },
+    });
   }
 
   protected resetPassword(user: User): void {

@@ -8,7 +8,8 @@ import type {
   resetPasswordSchema,
   updateUserSchema,
 } from '../dtos/index.js';
-import { prisma } from '../lib/prisma.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { prisma, type Tx } from '../lib/prisma.js';
 import type { SessionUser } from '../middlewares/auth.middleware.js';
 import { AppError, duplicate, notFound } from '../utils/app-error.js';
 import { skipTake, type Paged } from '../utils/http.js';
@@ -39,7 +40,40 @@ export async function login({ username, password }: z.infer<typeof loginSchema>)
   return sessionUser;
 }
 
-export async function listUsers(q: z.infer<typeof listUsersSchema>): Promise<Paged<SessionUser>> {
+/**
+ * D32: no record of any kind names the account. Every relation to User belongs here except
+ * `signup` (how the account was made); user-deletion.test.ts fails when a new one is added.
+ */
+const UNUSED = {
+  stockTransactions: { none: {} },
+  requests: { none: {} },
+  createdRequests: { none: {} },
+  requestedRequests: { none: {} },
+  decidedRequests: { none: {} },
+  requestsReceived: { none: {} },
+  deletionLogs: { none: {} },
+  deletionRestores: { none: {} },
+  materialImages: { none: {} },
+  unitMoves: { none: {} },
+  proposalsCreated: { none: {} },
+  proposalDecisions: { none: {} },
+  proposalLogs: { none: {} },
+  signupsDecided: { none: {} },
+  usersDeleted: { none: {} },
+} satisfies Prisma.UserWhereInput;
+
+/** Which of these accounts nothing names, not even a deleted material that can still be restored (D19). */
+async function unusedIds(db: Tx, ids: string[]): Promise<Set<string>> {
+  const free = (await db.user.findMany({ where: { id: { in: ids }, ...UNUSED }, select: { id: true } })).map((u) => u.id);
+  if (!free.length) return new Set();
+  const inSnapshots = await db.$queryRaw<{ id: string }[]>`
+    SELECT u.id FROM unnest(${free}::text[]) AS u(id)
+    WHERE EXISTS (SELECT 1 FROM deletion_logs d WHERE position(u.id IN d.snapshot::text) > 0)`;
+  const kept = new Set(inSnapshots.map((r) => r.id));
+  return new Set(free.filter((id) => !kept.has(id)));
+}
+
+export async function listUsers(me: SessionUser, q: z.infer<typeof listUsersSchema>): Promise<Paged<SessionUser & { deletable: boolean }>> {
   const where = {
     ...(q.search && {
       OR: [
@@ -54,7 +88,8 @@ export async function listUsers(q: z.infer<typeof listUsersSchema>): Promise<Pag
     prisma.user.findMany({ where, orderBy: { fullName: 'asc' }, ...skipTake(q) }),
     prisma.user.count({ where }),
   ]);
-  return { items, total };
+  const unused = await prisma.$transaction((tx) => unusedIds(tx, items.map((u) => u.id)));
+  return { items: items.map((u) => ({ ...u, deletable: u.id !== me.id && unused.has(u.id) })), total };
 }
 
 /** Active users for the "requester" picker; available to STAFF too (spec v2.2 D10). */
@@ -89,6 +124,27 @@ export async function updateUser(
     throw new AppError(400, 'VALIDATION_ERROR', 'ไม่สามารถลดสิทธิ์หรือปิดบัญชีของตัวเองได้');
   }
   return prisma.user.update({ where: { id }, data: input });
+}
+
+/** D32: removes an account that no record names; any other can only be deactivated. */
+export async function deleteUser(me: SessionUser, id: string): Promise<void> {
+  if (id === me.id) throw new AppError(400, 'VALIDATION_ERROR', 'ไม่สามารถลบบัญชีของตัวเองได้');
+  await prisma.$transaction(async (tx) => {
+    // Locked before checking: some links are ON DELETE SET NULL, so a request saved between
+    // the check and the delete would lose its requester.
+    await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${id} FOR UPDATE`;
+    const user = await tx.user.findUnique({ where: { id } });
+    if (!user) throw notFound('ไม่พบผู้ใช้');
+    if (!(await unusedIds(tx, [id])).has(id)) {
+      throw new AppError(409, 'IN_USE', 'บัญชีนี้เคยมีรายการในระบบแล้ว จึงลบไม่ได้ ให้ปิดใช้งานแทน');
+    }
+    // Keeps the signup in the history but frees its staff number (D31).
+    await tx.signupRequest.updateMany({ where: { userId: id }, data: { userId: null, accountDeletedAt: new Date() } });
+    await tx.userDeletionLog.create({
+      data: { userId: id, username: user.username, fullName: user.fullName, role: user.role, deletedById: me.id },
+    });
+    await tx.user.delete({ where: { id } });
+  });
 }
 
 /** Re-checks the signed-in user's own password, so an unattended signed-in screen cannot change passwords. */
