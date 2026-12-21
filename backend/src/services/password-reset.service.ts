@@ -9,7 +9,7 @@ import { skipTake, type Paged } from '../utils/http.js';
 import { findByUsername, hashPassword, setPassword } from './user.service.js';
 
 // D34: people who forgot their password ask here; an ADMIN issues a one-time link and mails it
-// to the address of the signup. Every change locks the account's row first, then its requests.
+// to the address on the account. Every change locks the account's row first, then its requests.
 
 const LINK_LIFE = 48 * 3_600_000;
 
@@ -52,23 +52,26 @@ const select = {
       fullName: true,
       role: true,
       isActive: true,
-      signup: { select: { email: true, phone: true, department: { select: { name: true } } } },
+      email: true,
+      phone: true,
+      department: { select: { name: true } },
     },
   },
 } satisfies Prisma.PasswordResetRequestSelect;
 
 type Row = Prisma.PasswordResetRequestGetPayload<{ select: typeof select }>;
 
-const canIssue = ({ role, isActive, signup }: Row['user']) => isActive && role !== 'ADMIN' && !!signup?.email;
+const canIssue = ({ role, isActive, email }: Row['user']) => isActive && role !== 'ADMIN' && !!email;
 
-function view({ user: { signup, isActive, ...user }, ...row }: Row) {
+function view({ user, ...row }: Row) {
+  const { id, username, fullName, role, email, phone, department } = user;
   return {
     ...row,
-    user,
-    email: signup?.email ?? null,
-    phone: signup?.phone ?? null,
-    department: signup?.department.name ?? null,
-    canIssue: canIssue({ ...user, isActive, signup }),
+    user: { id, username, fullName, role },
+    email,
+    phone,
+    department: department?.name ?? null,
+    canIssue: canIssue(user),
   };
 }
 export type PasswordResetView = ReturnType<typeof view>;
@@ -118,7 +121,7 @@ export async function issueLink(me: SessionUser, id: string): Promise<{ token: s
     if (!canIssue(user)) {
       throw new AppError(400, 'VALIDATION_ERROR', 'ออกลิงก์ให้บัญชีนี้ไม่ได้ ให้ใช้ปุ่ม "ตั้งรหัสผ่านใหม่" ในแท็บผู้ใช้แทน');
     }
-    const email = user.signup!.email;
+    const email = user.email!;
     const issuedAt = new Date();
     const expiresAt = new Date(issuedAt.getTime() + LINK_LIFE);
     const data = { status: 'ISSUED' as const, tokenHash: hashToken(token), sentTo: email, issuedById: me.id, issuedAt, expiresAt };

@@ -65,6 +65,7 @@ const UNUSED = {
   usersDeleted: { none: {} },
   passwordResetsIssued: { none: {} },
   passwordResetsClosed: { none: {} },
+  emailChanges: { none: {} },
 } satisfies Prisma.UserWhereInput;
 
 /** Which of these accounts nothing names, not even a deleted material that can still be restored (D19). */
@@ -105,16 +106,32 @@ export const userOptions = () =>
     orderBy: { fullName: 'asc' },
   });
 
+/** D34: one person per staff number, and only a department still in use (or the one already set). */
+async function checkContact(
+  db: Tx,
+  { staffNo, departmentId }: { staffNo?: string | null; departmentId?: string | null },
+  before?: { id: string; departmentId: string | null },
+): Promise<void> {
+  if (staffNo && (await db.user.count({ where: { staffNo, ...(before && { id: { not: before.id } }) } }))) {
+    throw duplicate('staffNo', 'เลข พวช. นี้มีบัญชีอื่นใช้อยู่แล้ว');
+  }
+  if (departmentId && departmentId !== before?.departmentId) {
+    const department = await db.department.findUnique({ where: { id: departmentId } });
+    if (!department?.isActive) {
+      const message = 'ไม่พบหน่วยงานที่เลือก';
+      throw new AppError(400, 'VALIDATION_ERROR', message, [{ field: 'departmentId', message }]);
+    }
+  }
+}
+
 export async function createUser(input: z.infer<typeof createUserSchema>): Promise<SessionUser> {
   if (await findByUsername(input.username)) throw duplicate('username', 'ชื่อผู้ใช้นี้ถูกใช้แล้ว');
   if (await pendingSignup(input.username)) throw duplicate('username', 'มีคำขอสมัครที่รอยืนยันใช้ชื่อผู้ใช้นี้อยู่');
-  return prisma.user.create({
-    data: {
-      username: input.username,
-      fullName: input.fullName,
-      role: input.role,
-      passwordHash: await hashPassword(input.password),
-    },
+  const { password, ...data } = input;
+  const passwordHash = await hashPassword(password);
+  return prisma.$transaction(async (tx) => {
+    await checkContact(tx, input);
+    return tx.user.create({ data: { ...data, passwordHash } });
   });
 }
 
@@ -128,7 +145,38 @@ export async function updateUser(
   if (id === me.id && (input.role !== 'ADMIN' || !input.isActive)) {
     throw new AppError(400, 'VALIDATION_ERROR', 'ไม่สามารถลดสิทธิ์หรือปิดบัญชีของตัวเองได้');
   }
-  return prisma.user.update({ where: { id }, data: input });
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${id} FOR UPDATE`;
+    const before = await tx.user.findUnique({ where: { id } });
+    if (!before) throw notFound('ไม่พบผู้ใช้');
+    await checkContact(tx, input, before);
+    if (input.email !== undefined && input.email !== before.email) {
+      await tx.userEmailLog.create({
+        data: { userId: id, username: before.username, oldEmail: before.email, newEmail: input.email, changedById: me.id },
+      });
+      await recallLink(tx, id);
+    }
+    return tx.user.update({ where: { id }, data: input });
+  });
+}
+
+/** The email changed: a link sent to the old one may be in the wrong hands, so the request waits for a new link. */
+async function recallLink(tx: Tx, userId: string): Promise<void> {
+  const sent = await tx.passwordResetRequest.findFirst({ where: { userId, status: 'ISSUED' } });
+  if (!sent) return;
+  await tx.passwordResetRequest.update({ where: { id: sent.id }, data: { status: 'CANCELLED', closedAt: new Date() } });
+  await tx.passwordResetRequest.create({ data: { userId, requestedAt: sent.requestedAt } });
+}
+
+/** Newest first. */
+export async function emailLogs(id: string) {
+  await getUser(id);
+  return prisma.userEmailLog.findMany({
+    where: { userId: id },
+    select: { id: true, oldEmail: true, newEmail: true, changedAt: true, changedBy: { select: { id: true, fullName: true } } },
+    orderBy: { changedAt: 'desc' },
+    take: 20,
+  });
 }
 
 /** D32: removes an account that no record names; any other can only be deactivated. */

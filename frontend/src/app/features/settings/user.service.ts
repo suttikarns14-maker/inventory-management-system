@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ApiSuccess } from '../../shared/models/api';
-import { CreateUserInput, ListedUser, PasswordChangeInput, Role, UpdateUserInput, User } from '../../shared/models/user';
+import { CreateUserInput, EmailLog, ListedUser, PasswordChangeInput, Role, UpdateUserInput, User } from '../../shared/models/user';
 import { API, toParams, unwrap, unwrapPage } from '../../shared/utils/http';
 
 @Injectable({ providedIn: 'root' })
@@ -20,6 +20,10 @@ export class UserService {
 
   update(id: string, input: UpdateUserInput) {
     return this.http.put<ApiSuccess<User>>(`${API}/users/${id}`, input).pipe(unwrap());
+  }
+
+  emailLogs(id: string) {
+    return this.http.get<ApiSuccess<EmailLog[]>>(`${API}/users/${id}/email-logs`).pipe(unwrap());
   }
 
   /** D32: 409 IN_USE once anything names the account. */

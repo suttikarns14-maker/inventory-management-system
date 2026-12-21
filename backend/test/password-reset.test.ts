@@ -26,16 +26,13 @@ beforeEach(async () => {
   await signedUp('somying');
 });
 
-/** An account that came from a signup, so it has an email. */
+/** An account with contact details. */
 async function signedUp(username: string, role: Role = 'USER') {
-  const user = await createUser(username, role);
-  await prisma.signupRequest.create({
-    data: {
-      username, fullName: user.fullName, staffNo: username, phone: '3456', email: `${username}@example.com`,
-      departmentId: fx.main.id, status: 'APPROVED', userId: user.id,
-    },
+  const { id } = await createUser(username, role);
+  return prisma.user.update({
+    where: { id },
+    data: { phone: '3456', email: `${username}@example.com`, departmentId: fx.main.id },
   });
-  return user;
 }
 
 const forgot = (username = 'somying') => request(web).post(`${API}/auth/forgot-password`).send({ username });
@@ -89,7 +86,7 @@ describe('asking for a link (D34)', () => {
 });
 
 describe('issuing (D34)', () => {
-  it('shows who asks with the email from the signup', async () => {
+  it('shows who asks with the contact details of the account', async () => {
     await forgot();
     expect((await open())[0]).toMatchObject({
       status: 'PENDING', email: 'somying@example.com', phone: '3456', department: fx.main.name, canIssue: true,

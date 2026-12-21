@@ -63,7 +63,7 @@ describe('PasswordResets (D34)', () => {
     const { el, button } = await show(row({ email: null, canIssue: false }));
     expect(button('ออกลิงก์')).toBeUndefined();
     expect(button('ปฏิเสธ')).toBeDefined();
-    expect(el.textContent).toContain('ตั้งรหัสผ่านใหม่');
+    expect(el.textContent).toContain('เติมอีเมล');
     expect(el.textContent).not.toContain('รอออกลิงก์');
   });
 

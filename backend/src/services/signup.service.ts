@@ -47,8 +47,11 @@ export async function createSignup({ password, ...input }: z.infer<typeof signup
   if ((await findByUsername(input.username)) || (await pendingSignup(input.username))) {
     throw duplicate('username', 'ชื่อผู้ใช้นี้ถูกใช้แล้ว');
   }
-  const sameNo = { staffNo: input.staffNo, status: { not: 'REJECTED' as const }, accountDeletedAt: null };
-  if (await prisma.signupRequest.findFirst({ where: sameNo, select: { id: true } })) {
+  const { staffNo } = input;
+  if (
+    (await prisma.signupRequest.count({ where: { staffNo, status: 'PENDING' } })) ||
+    (await prisma.user.count({ where: { staffNo } }))
+  ) {
     throw duplicate('staffNo', 'เลข พวช. นี้มีบัญชีหรือคำขออยู่แล้ว กรุณาติดต่อผู้ดูแลระบบ');
   }
   // Two identical requests at once: the partial unique indexes stop the second one.
@@ -97,8 +100,12 @@ export const approveSignup = (me: SessionUser, id: string, role: Role): Promise<
     if (await tx.user.findFirst({ where: { username: sameName(r.username) } })) {
       throw new AppError(409, 'DUPLICATE_CODE', `ชื่อผู้ใช้ ${r.username} มีบัญชีอยู่แล้ว ให้ไม่ยืนยันคำขอนี้แล้วให้ผู้สมัครใช้ชื่ออื่น`);
     }
+    if (await tx.user.count({ where: { staffNo: r.staffNo } })) {
+      throw new AppError(409, 'DUPLICATE_CODE', `เลข พวช. ${r.staffNo} มีบัญชีใช้อยู่แล้ว ให้ตรวจในรายชื่อผู้ใช้ก่อน`);
+    }
+    const { username, fullName, email, phone, staffNo, departmentId } = r;
     const { id: userId } = await tx.user.create({
-      data: { username: r.username, fullName: r.fullName, role, passwordHash: r.passwordHash! },
+      data: { username, fullName, email, phone, staffNo, departmentId, role, passwordHash: r.passwordHash! },
     });
     return tx.signupRequest.update({ where: { id }, data: { userId, passwordHash: null }, include });
   });

@@ -9,7 +9,7 @@ export interface PasswordReset {
   /** Later than `issuedAt` when the owner asked again after a link was issued. */
   requestedAt: string;
   user: { id: string; username: string; fullName: string; role: Role };
-  /** From the signup; null for accounts an ADMIN created. */
+  /** From the account; null until an ADMIN fills them in. */
   email: string | null;
   phone: string | null;
   department: string | null;

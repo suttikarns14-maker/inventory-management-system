@@ -342,7 +342,8 @@ export class AppError extends Error {
 | | POST | `/signup-requests/:id/reject` | ADMIN | body `{ reason }` |
 | **Users** | GET | `/users` | ADMIN | `search`, `role`, `isActive`, `page`, `limit` |
 | | POST | `/users` | ADMIN | 201 |
-| | PUT | `/users/:id` | ADMIN | `fullName`, `role`, `isActive` (ห้ามแก้ตัวเอง) |
+| | PUT | `/users/:id` | ADMIN | `fullName`, `role`, `isActive` (ห้ามแก้ตัวเอง) · (D34) `email`, `phone`, `staffNo`, `departmentId` ไม่บังคับ: ไม่ส่ง = คงเดิม, `null` = ล้าง (ใช้กับ `POST /users` ด้วย) |
+| | GET | `/users/:id/email-logs` | ADMIN | (D34) ประวัติการแก้อีเมล ใหม่สุดก่อน |
 | | DELETE | `/users/:id` | ADMIN | (D32) 409 `IN_USE` ถ้าบัญชีเคยมีรายการ |
 | | PUT | `/users/:id/password` | ADMIN | ตั้งรหัสผ่านใหม่ (body `{ currentPassword, password }`, US-0.2) |
 | **Categories** | GET | `/categories` | ทุก role | ไม่แบ่งหน้า · มี `codePrefix` = ส่วนหน้า `-` ของรหัสวัสดุที่ใช้มากสุดในหมวด (null ถ้ายังไม่มีวัสดุ) |

@@ -52,6 +52,13 @@ model User {
   isActive             Boolean                    @default(true) @map("is_active")
   /// D34: raised whenever the password changes; sessions made with another number have ended.
   sessionVersion       Int                        @default(0) @map("session_version")
+  /// D34: contact details, all optional; an ADMIN fills or fixes them. Copied from the signup on approval.
+  email                String?
+  phone                String?
+  /// เลข พวช. Unique among accounts.
+  staffNo              String?                    @unique @map("staff_no")
+  departmentId         String?                    @map("department_id")
+  department           Department?                @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   createdAt            DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
   stockTransactions    StockTransaction[]
@@ -73,6 +80,7 @@ model User {
   passwordResets       PasswordResetRequest[]     @relation("ResetAccount")
   passwordResetsIssued PasswordResetRequest[]     @relation("ResetIssuedBy")
   passwordResetsClosed PasswordResetRequest[]     @relation("ResetClosedBy")
+  emailChanges         UserEmailLog[]
 
   @@map("users")
 }
@@ -116,6 +124,22 @@ model PasswordResetRequest {
 
   @@index([status, requestedAt])
   @@map("password_reset_requests")
+}
+
+/// D34: an email decides who receives reset links, so every change is kept. Append-only (trigger).
+model UserEmailLog {
+  id          String   @id @default(uuid())
+  /// Not a relation: the record outlives a deleted account (D32).
+  userId      String   @map("user_id")
+  username    String
+  oldEmail    String?  @map("old_email")
+  newEmail    String?  @map("new_email")
+  changedById String   @map("changed_by_id")
+  changedBy   User     @relation(fields: [changedById], references: [id], onDelete: Restrict)
+  changedAt   DateTime @default(now()) @map("changed_at") @db.Timestamptz(3)
+
+  @@index([userId, changedAt])
+  @@map("user_email_logs")
 }
 
 /// D32: accounts deleted because nothing ever used them. Append-only (trigger).
@@ -288,6 +312,7 @@ model Department {
   requestingRequests WithdrawalRequest[] @relation("RequestRequestingDepartment")
   usingRequests      WithdrawalRequest[] @relation("RequestUsingDepartment")
   signupRequests     SignupRequest[]
+  users              User[]
 
   @@map("departments")
 }

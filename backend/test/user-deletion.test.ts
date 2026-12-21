@@ -116,6 +116,7 @@ describe('deleting unused accounts (D32)', () => {
       'stock_transactions.requester_id',
       'unit_moves.moved_by_id',
       'user_deletion_logs.deleted_by_id',
+      'user_email_logs.changed_by_id',
       'withdrawal_requests.created_by_id',
       'withdrawal_requests.decided_by_id',
       'withdrawal_requests.received_by_id',

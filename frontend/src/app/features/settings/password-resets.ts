@@ -20,7 +20,7 @@ import { ResetLinkDialog, ResetLinkDialogData } from './reset-link-dialog';
           <tr>
             <th>ผู้ขอ</th>
             <th>หน่วยงาน</th>
-            <th>ติดต่อ (จากใบสมัคร)</th>
+            <th>ติดต่อ</th>
             <th>วันที่ขอ</th>
             <th>สถานะ</th>
             @if (status() === 'OPEN') {
@@ -45,7 +45,7 @@ import { ResetLinkDialog, ResetLinkDialogData } from './reset-link-dialog';
                 @if (status() === 'CLOSED' || (r.status === 'ISSUED' && !again(r))) {
                   <span [class]="'badge ' + label(r).css">{{ label(r).text }}</span>
                 } @else {
-                  <span class="badge badge-warn">{{ !r.canIssue ? 'รอตั้งรหัสผ่านให้' : r.status === 'ISSUED' ? 'ขออีกครั้ง' : 'รอออกลิงก์' }}</span>
+                  <span class="badge badge-warn">{{ !r.canIssue ? 'รอดำเนินการ' : r.status === 'ISSUED' ? 'ขออีกครั้ง' : 'รอออกลิงก์' }}</span>
                 }
                 @if (r.issuedAt) {
                   <div class="muted">
@@ -59,7 +59,13 @@ import { ResetLinkDialog, ResetLinkDialogData } from './reset-link-dialog';
               @if (status() === 'OPEN') {
                 <td class="num">
                   @if (!r.canIssue) {
-                    <div class="muted">ออกลิงก์ไม่ได้ ให้ยืนยันตัวผู้ขอ แล้วใช้ปุ่มกุญแจ "ตั้งรหัสผ่านใหม่" ในแท็บผู้ใช้</div>
+                    <div class="muted">
+                      @if (!r.email && r.user.role !== 'ADMIN') {
+                        ให้กดดินสอในแท็บผู้ใช้เพื่อเติมอีเมล แล้วกลับมาออกลิงก์
+                      } @else {
+                        ออกลิงก์ไม่ได้ ให้ยืนยันตัวผู้ขอ แล้วใช้ปุ่มกุญแจ "ตั้งรหัสผ่านใหม่" ในแท็บผู้ใช้
+                      }
+                    </div>
                   }
                   <span class="nowrap">
                     <button mat-button [disabled]="busy()" (click)="reject(r)">ปฏิเสธ</button>

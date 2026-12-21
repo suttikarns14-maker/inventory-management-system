@@ -47,6 +47,7 @@ export function apiRouter(): Router {
   r.post('/users', admin, user.create);
   r.put('/users/:id', admin, user.update);
   r.delete('/users/:id', admin, user.remove); // D32: only accounts nothing ever used
+  r.get('/users/:id/email-logs', admin, user.emailLogs);
   r.put('/users/:id/password', admin, passwordChangeLimiter(), user.resetPassword);
 
   r.get('/signup-requests', admin, signups.list);

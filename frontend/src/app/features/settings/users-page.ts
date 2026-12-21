@@ -73,6 +73,11 @@ import { UserService } from './user.service';
                       @if (u.id === me()?.id) {
                         <span class="muted">(คุณ)</span>
                       }
+                      @if (u.email) {
+                        <div class="muted">{{ u.email }}</div>
+                      } @else {
+                        <div><span class="badge badge-warn">ไม่มีอีเมล</span></div>
+                      }
                     </td>
                     <td>{{ u.username }}</td>
                     <td>{{ roleLabels[u.role] }}</td>

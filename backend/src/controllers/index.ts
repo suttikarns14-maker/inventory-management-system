@@ -76,6 +76,9 @@ export const user = {
     await users.deleteUser(currentUser(req), id(req));
     ok(res, null);
   },
+  async emailLogs(req: Request, res: Response) {
+    ok(res, await users.emailLogs(id(req)));
+  },
   async resetPassword(req: Request, res: Response) {
     const me = currentUser(req);
     const version = await users.resetPassword(me, id(req), dto.resetPasswordSchema.parse(req.body));
