@@ -122,6 +122,16 @@ export const material = {
   async update(req: Request, res: Response) {
     ok(res, await materials.updateMaterial(id(req), dto.updateMaterialSchema.parse(req.body)));
   },
+  async setShopLink(req: Request, res: Response) {
+    ok(res, await materials.setShopLink(id(req), dto.shopLinkSchema.parse(req.body).shopUrl));
+  },
+  async linkCheck(req: Request, res: Response) {
+    ok(res, await materials.materialLinkCheck(id(req)));
+  },
+  /** 202: queued; the result comes from linkCheck later. */
+  async checkLink(req: Request, res: Response) {
+    ok(res, await materials.checkMaterialLink(id(req)), 202);
+  },
   async deletionPreview(req: Request, res: Response) {
     ok(res, await deletions.deletionPreview(id(req)));
   },
@@ -401,6 +411,13 @@ export const proposal = {
   async logImage(req: Request, res: Response) {
     const data = await proposals.getLogImage(id(req));
     res.type('image/jpeg').set('Cache-Control', 'private, max-age=31536000, immutable').send(Buffer.from(data));
+  },
+  async linkCheck(req: Request, res: Response) {
+    ok(res, await proposals.proposalLinkCheck(id(req)));
+  },
+  /** 202: queued; the result comes from linkCheck later. */
+  async checkLink(req: Request, res: Response) {
+    ok(res, await proposals.checkProposalLink(id(req)), 202);
   },
   async decide(req: Request, res: Response) {
     ok(res, await proposals.decideProposal(currentUser(req), id(req), dto.decideProposalSchema.parse(req.body)));

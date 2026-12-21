@@ -152,6 +152,12 @@ const materialFields = {
 };
 /** D23: the SKU comes from the category prefix; every new material is tracked per piece. */
 export const createMaterialSchema = z.object(materialFields);
+// http(s) only, so a stored link can never run script when clicked.
+const shopUrl = z
+  .url({ protocol: /^https?$/, error: 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://' })
+  .max(1000, 'ลิงก์ยาวเกิน 1000 ตัวอักษร');
+/** D33: null removes the link. Not part of materialFields, so the edit form cannot clear it by accident. */
+export const shopLinkSchema = z.object({ shopUrl: shopUrl.nullable() });
 /** ADMIN may change the SKU (D6); tracking type is not editable. */
 export const updateMaterialSchema = z.object({ code: text('SKU', 50), ...materialFields });
 export const nextSkuSchema = z.object({ categoryId: z.string().min(1) });
@@ -437,10 +443,7 @@ const proposalFields = {
   brand: optionalText('ยี่ห้อ', 100),
   model: optionalText('รุ่น', 100),
   estimatedUnitPrice: z.number().nonnegative('ราคาต้องไม่ติดลบ').max(99_999_999.99).multipleOf(0.01, 'ราคาใส่ทศนิยมได้ไม่เกิน 2 ตำแหน่ง').nullish().transform((v) => v ?? null),
-  // http(s) only, so a stored link can never run script when clicked.
-  shopUrl: z
-    .url({ protocol: /^https?$/, error: 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://' })
-    .max(1000, 'ลิงก์ยาวเกิน 1000 ตัวอักษร'),
+  shopUrl,
 };
 export const proposalSchema = z.object({ ...proposalFields, image: jpegDataUrl });
 /** The row's updatedAt as the user saw it, so a change made meanwhile is never overwritten or approved unseen. */

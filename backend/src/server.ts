@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { assertDatabaseReady, prisma } from './lib/prisma.js';
+import { startLinkWorker } from './services/link-check.service.js';
 
 try {
   await assertDatabaseReady();
@@ -17,8 +18,12 @@ const server = createApp().listen(env.PORT, () => {
   console.log(`API listening on http://localhost:${env.PORT}/api/v1 (${env.NODE_ENV})`);
 });
 
+// D33: started here and not in app.ts, so tests never open real sites.
+const stopLinkWorker = startLinkWorker();
+
 const shutdown = () => {
-  server.close(() => void prisma.$disconnect().finally(() => process.exit(0)));
+  const worker = stopLinkWorker();
+  server.close(() => void worker.then(() => prisma.$disconnect()).finally(() => process.exit(0)));
 };
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
