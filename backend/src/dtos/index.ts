@@ -44,11 +44,13 @@ export const listUsersSchema = pageQuery.extend({
   isActive: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 });
 
+const newUsername = z
+  .string({ error: 'กรุณากรอกชื่อผู้ใช้' })
+  .trim()
+  .regex(USERNAME_PATTERN, 'ใช้ได้เฉพาะ A-Z, 0-9 และ . _ - ความยาว 3-50 ตัวอักษร');
+
 export const createUserSchema = z.object({
-  username: z
-    .string({ error: 'กรุณากรอกชื่อผู้ใช้' })
-    .trim()
-    .regex(USERNAME_PATTERN, 'ใช้ได้เฉพาะ A-Z, 0-9 และ . _ - ความยาว 3-50 ตัวอักษร'),
+  username: newUsername,
   fullName: text('ชื่อ-นามสกุล', 200),
   role,
   password,
@@ -71,6 +73,30 @@ export const changePasswordSchema = resetPasswordSchema.refine((v) => v.password
   path: ['password'],
   message: 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านปัจจุบัน',
 });
+
+// ---- signup (D31) ----
+
+/** Public form: anything else in the body (role, status) is dropped. */
+export const signupSchema = z.object({
+  fullName: text('ชื่อ-นามสกุล', 200),
+  /** Same rule as STAFF_NO_PATTERN in the front-end. */
+  staffNo: text('เลข พวช.', 20)
+    .regex(/^[A-Za-z0-9/-]+$/, 'กรอกเฉพาะตัวเลขหรือตัวอักษรอังกฤษ ไม่ต้องมีคำว่า พวช.')
+    .toUpperCase(),
+  departmentId: text('หน่วยงาน', 100),
+  phone: text('เบอร์โทร', 50).regex(/\d{3}/, 'เบอร์โทรไม่ถูกต้อง'),
+  email: text('อีเมล', 200)
+    .toLowerCase()
+    .pipe(z.email('อีเมลไม่ถูกต้อง')),
+  username: newUsername,
+  password,
+});
+
+export const listSignupsSchema = pageQuery.extend({ status: z.enum(['PENDING', 'DECIDED']).default('PENDING') });
+
+export const approveSignupSchema = z.object({ role });
+
+export const rejectSignupSchema = z.object({ reason: text('เหตุผลที่ไม่ยืนยัน', 400) });
 
 // ---- categories ----
 

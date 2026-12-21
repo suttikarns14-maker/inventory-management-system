@@ -13,6 +13,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/login-page').then((m) => m.LoginPage),
   },
   {
+    path: 'signup',
+    title: 'สมัครสมาชิก',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/signup-page').then((m) => m.SignupPage),
+  },
+  {
     path: '403',
     title: 'ไม่มีสิทธิ์เข้าถึง',
     loadComponent: () => import('./features/errors/forbidden-page').then((m) => m.ForbiddenPage),

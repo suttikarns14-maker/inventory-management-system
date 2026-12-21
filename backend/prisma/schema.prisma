@@ -65,8 +65,46 @@ model User {
   proposalsCreated  PurchaseProposal[]
   proposalDecisions PurchaseProposalDecision[]
   proposalLogs      PurchaseProposalLog[]
+  signupsDecided    SignupRequest[]            @relation("SignupDecidedBy")
+  signup            SignupRequest?             @relation("SignupAccount")
 
   @@map("users")
+}
+
+enum SignupStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// D31: someone asking for an account. The User row is created only when an ADMIN approves.
+/// The migration adds partial unique indexes: username (PENDING) and staffNo (PENDING, APPROVED).
+model SignupRequest {
+  id           String       @id @default(uuid())
+  username     String
+  /// Moved to the account (null here) on approval.
+  passwordHash String?      @map("password_hash")
+  fullName     String       @map("full_name")
+  /// เลข พวช. (upper case)
+  staffNo      String       @map("staff_no")
+  phone        String
+  email        String
+  departmentId String       @map("department_id")
+  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  status       SignupStatus @default(PENDING)
+  /// Role given on approval.
+  role         Role?
+  /// Why it was rejected.
+  reason       String?
+  decidedById  String?      @map("decided_by_id")
+  decidedBy    User?        @relation("SignupDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt    DateTime?    @map("decided_at") @db.Timestamptz(3)
+  userId       String?      @unique @map("user_id")
+  user         User?        @relation("SignupAccount", fields: [userId], references: [id], onDelete: Restrict)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("signup_requests")
 }
 
 model Category {
@@ -189,6 +227,7 @@ model Department {
   using              StockTransaction[]  @relation("UsingDepartment")
   requestingRequests WithdrawalRequest[] @relation("RequestRequestingDepartment")
   usingRequests      WithdrawalRequest[] @relation("RequestUsingDepartment")
+  signupRequests     SignupRequest[]
 
   @@map("departments")
 }

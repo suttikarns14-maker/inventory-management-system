@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService, homeFor } from '../../core/auth/auth.service';
 import { USE_MOCK_API } from '../../core/mock/mock-backend';
 import { MOCK_ACCOUNTS, MOCK_PASSWORD } from '../../core/mock/mock-seed';
@@ -12,7 +12,7 @@ import { errorMessage } from '../../shared/utils/api-error';
 
 @Component({
   selector: 'app-login-page',
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIconModule],
+  imports: [ReactiveFormsModule, RouterLink, MatFormFieldModule, MatInputModule, MatButtonModule, MatIconModule],
   template: `
     <div class="login">
       <form class="login-card" [formGroup]="form" (ngSubmit)="submit()">
@@ -54,6 +54,8 @@ import { errorMessage } from '../../shared/utils/api-error';
         <button mat-flat-button type="submit" [disabled]="loading()">
           {{ loading() ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ' }}
         </button>
+
+        <p class="signup">ยังไม่มีบัญชี? <a class="name-link" routerLink="/signup">สมัครสมาชิก</a></p>
 
         @if (useMock) {
           <div class="demo">
@@ -98,6 +100,10 @@ import { errorMessage } from '../../shared/utils/api-error';
         margin: 0;
         font: var(--mat-sys-headline-small);
       }
+    }
+    .signup {
+      margin: 4px 0 0;
+      text-align: center;
     }
     .demo {
       margin-top: 8px;

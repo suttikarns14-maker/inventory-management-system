@@ -74,6 +74,11 @@
 - ADMIN ห้ามลด role หรือปิดบัญชีของตัวเอง เพื่อกันไม่ให้ระบบเหลือแต่คนที่ไม่มี ADMIN
 - Admin คนแรกสร้างจาก seed script
 
+**🆕 US-0.3 สมัครสมาชิกเอง (D31, 2026-12-21)** ที่หน้า `/signup` (ลิงก์จาก `/login`)
+- กรอกทุกช่อง: ชื่อ-นามสกุล, เลข พวช. (`staffNo`), หน่วยงาน, เบอร์โทร, อีเมล, ชื่อผู้ใช้, รหัสผ่าน 2 ครั้ง · ผู้สมัครเลือกสิทธิ์เองไม่ได้
+- เข้าสู่ระบบได้หลัง ADMIN ยืนยันพร้อมเลือกสิทธิ์ที่แท็บ "รอยืนยัน" ของ `/settings/users` · ไม่ยืนยันต้องมีเหตุผล ผู้สมัครเห็นเหตุผลตอนล็อกอินและสมัครใหม่ได้
+- ออกแบบ: `docs/superpowers/specs/2026-12-21-member-signup-design.md`
+
 ### Epic 1: การจัดการข้อมูลหลักวัสดุ
 
 **✏️ US-1.1 เพิ่มและจัดการรายการวัสดุ**
@@ -306,6 +311,8 @@ export class AppError extends Error {
 | `INVALID_CREDENTIALS` | 401 | username หรือรหัสผ่านผิด |
 | `UNAUTHORIZED` | 401 | ไม่มี token, token ไม่ถูกต้อง หรือหมดอายุ |
 | `USER_INACTIVE` | 403 | บัญชีถูกปิด |
+| `SIGNUP_PENDING` | 403 | (D31) รหัสผ่านถูกแต่คำขอสมัครยังรอยืนยัน |
+| `SIGNUP_REJECTED` | 403 | (D31) คำขอสมัครไม่ผ่าน `message` มีเหตุผล |
 | `FORBIDDEN` | 403 | role ไม่มีสิทธิ์ |
 | `SESSION_CHANGED` | 409 | (D27) header `X-Session-User` (`<userId>:<role>`) ไม่ตรงกับ session หรือไม่มี header ตอนบันทึก (ไม่ใช่ `GET`/`HEAD`) · ตรวจทุก endpoint ยกเว้น `/auth/login`, `/auth/logout`, `/auth/me` และตรวจก่อน role · ถ้าไม่มี session ยังได้ 401 · header นี้ไม่ให้สิทธิ์ |
 | `NOT_FOUND` | 404 | ไม่พบข้อมูล |
@@ -322,6 +329,11 @@ export class AppError extends Error {
 | | POST | `/auth/logout` | ทุก role | ล้าง cookie |
 | | GET | `/auth/me` | ทุก role | |
 | | PUT | `/auth/password` | ทุก role | เปลี่ยนรหัสผ่านตัวเอง (body `{ currentPassword, password }`, US-0.2) |
+| | GET | `/auth/signup-options` | Public | (D31) หน่วยงานที่เปิดใช้งาน `{ departments: [{ id, name }] }` |
+| | POST | `/auth/signup` | Public | (D31) 201 `null` · 20 ครั้ง/ชั่วโมง/IP |
+| **Signups** | GET | `/signup-requests` | ADMIN | (D31) `status` = `PENDING` (ค่าเริ่มต้น) / `DECIDED`, `page`, `limit` |
+| | POST | `/signup-requests/:id/approve` | ADMIN | body `{ role }` สร้างบัญชี · 409 `REQUEST_NOT_PENDING` ถ้าตัดสินแล้ว |
+| | POST | `/signup-requests/:id/reject` | ADMIN | body `{ reason }` |
 | **Users** | GET | `/users` | ADMIN | `search`, `role`, `isActive`, `page`, `limit` |
 | | POST | `/users` | ADMIN | 201 |
 | | PUT | `/users/:id` | ADMIN | `fullName`, `role`, `isActive` (ห้ามแก้ตัวเอง) |
