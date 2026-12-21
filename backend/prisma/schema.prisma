@@ -66,6 +66,7 @@ model User {
   proposalDecisions PurchaseProposalDecision[]
   proposalLogs      PurchaseProposalLog[]
   signupsDecided    SignupRequest[]            @relation("SignupDecidedBy")
+  usersDeleted      UserDeletionLog[]
   signup            SignupRequest?             @relation("SignupAccount")
 
   @@map("users")
@@ -75,6 +76,21 @@ enum SignupStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+/// D32: accounts deleted because nothing ever used them. Append-only (trigger).
+model UserDeletionLog {
+  id          String   @id @default(uuid())
+  /// The deleted account's id.
+  userId      String   @map("user_id")
+  username    String
+  fullName    String   @map("full_name")
+  role        Role
+  deletedById String   @map("deleted_by_id")
+  deletedBy   User     @relation(fields: [deletedById], references: [id], onDelete: Restrict)
+  deletedAt   DateTime @default(now()) @map("deleted_at") @db.Timestamptz(3)
+
+  @@map("user_deletion_logs")
 }
 
 /// D31: someone asking for an account. The User row is created only when an ADMIN approves.
@@ -101,6 +117,8 @@ model SignupRequest {
   decidedAt    DateTime?    @map("decided_at") @db.Timestamptz(3)
   userId       String?      @unique @map("user_id")
   user         User?        @relation("SignupAccount", fields: [userId], references: [id], onDelete: Restrict)
+  /// D32: the account was deleted unused (userId is null again); the staff number is free.
+  accountDeletedAt DateTime? @map("account_deleted_at") @db.Timestamptz(3)
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([status, createdAt])

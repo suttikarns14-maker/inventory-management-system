@@ -49,7 +49,7 @@ export const auth = {
 export const user = {
   async list(req: Request, res: Response) {
     const q = dto.listUsersSchema.parse(req.query);
-    sendPage(res, await users.listUsers(q), q);
+    sendPage(res, await users.listUsers(currentUser(req), q), q);
   },
   async options(_req: Request, res: Response) {
     ok(res, await users.userOptions());
@@ -59,6 +59,10 @@ export const user = {
   },
   async update(req: Request, res: Response) {
     ok(res, await users.updateUser(currentUser(req), id(req), dto.updateUserSchema.parse(req.body)));
+  },
+  async remove(req: Request, res: Response) {
+    await users.deleteUser(currentUser(req), id(req));
+    ok(res, null);
   },
   async resetPassword(req: Request, res: Response) {
     await users.resetPassword(currentUser(req), id(req), dto.resetPasswordSchema.parse(req.body));
