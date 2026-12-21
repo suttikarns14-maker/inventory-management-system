@@ -10,13 +10,14 @@
 - **⚠️ ห้ามเปิด BE จากโค้ดก่อน D29 (รวม `main` ก่อนปล่อย 2026-12-01) กับ DB จริงหรือ sandbox:** โค้ดก่อน D29 แสดงรายการเสนอซื้อที่ลบแล้ว แก้โดยไม่มี log และอาจลบรายการออกจาก DB จริง · ถ้าเก่ากว่า D28 ด้วย เวลาเดิมจะแสดงเร็วไป 7 ชม. และเวลาใหม่จะถูกเก็บช้าไป 7 ชม. ตัวตรวจก่อนเปิด BE กันโค้ดเก่าไม่ได้ · ใช้ `develop`, `main` ล่าสุด หรือ branch ที่แตกหลัง D29 และห้ามสลับ working copy ไป commit เก่าตอนที่ BE เปิดอยู่ (BE โหลดโค้ดใหม่เอง) · ปล่อยเข้า `main` ให้ merge ใน `git worktree` ชั่วคราว ไม่ต้องสลับโฟลเดอร์หลัก
 - **⚠️ DB จริงมีการใช้งานจริงแล้ว** (คำขอเบิกถึง `REQ-20261215-002`) · ห้ามแก้ข้อมูลโดยตรง สำรองก่อนทำอะไรกับ DB ทุกครั้ง
 - **sandbox ถูก reset แล้ว** (ผู้ใช้ทำเองเมื่อ 2026-12-14 หลังคำขอ `REQ-20261214-001` ของ DB จริง จึงมีใบนั้นติดมาด้วย) ใบเซ็นแทน `REQ-20261201-*` ไม่มีแล้ว · ตอนนี้มีใบเซ็นแทน `REQ-20261214-001` (รอเซ็นรับ) คำขอ `REQ-20261214-002` ที่สร้างใน sandbox และรายการเสนอซื้อ 1 รายการที่ผู้ใช้อาจกำลังทดลอง · **ห้ามรัน `reset-sandbox.bat`** หรือปิด server ที่พอร์ต 3100/4210 ถ้าผู้ใช้ไม่ได้สั่ง
-- **Git:** เหลือ branch `develop` และ `main` ทั้งในเครื่องและบน GitHub · ปล่อยเข้า `main` ล่าสุด 2026-12-21 (D30, D31) · ตอนจบ session working copy อยู่ที่ `develop`
+- **Git:** เหลือ branch `develop` และ `main` ทั้งในเครื่องและบน GitHub · ปล่อยเข้า `main` ล่าสุด 2026-12-21 (D34) · ตอนจบ session working copy อยู่ที่ `develop`
 
-### 2026-12-21 D34 ลืมรหัสผ่าน (branch `feat/password-reset` ยังไม่ merge · deploy เฉพาะ sandbox · ระบบจริงยังไม่ deploy)
-- **sandbox (2026-12-21):** migrate แล้ว (21 ตัว) · สำรองที่ `backend/backups/before-password-reset-inventory_sandbox-20261221-224407.sql` · ชุดเดิมที่ `C:\vHWP\server\rollback-20261221-d34` · **ห้ามรัน `reset-sandbox.bat` จนกว่าระบบจริงจะ deploy D34** (ดู D33)
-- **ตอน deploy ระบบจริง:** migration `20261221190000_password_resets` และ `20261221200000_user_contact` เพิ่มอย่างเดียว (ตัวหลังคัดลอกข้อมูลติดต่อจากใบสมัคร และเปลี่ยน index เลข พวช. ของใบสมัครให้กันเฉพาะที่รออยู่) · ไม่มีใครหลุดจากระบบ (token เก่านับเป็น version 0) · ต้อง build BE ของ sandbox แยก (ดู D33)
-- **`C:\vHWP\server\reset-admin-password.bat`** (ไม่อยู่ใน repo) เรียก `backend/dist/tools/reset-admin.js` ใช้ได้หลัง deploy ระบบจริงเท่านั้น ก่อนนั้นจะบอกว่ายังไม่มีเครื่องมือ · log ที่ `server/logs/admin-recovery.log` · **ห้ามรันเองกับระบบจริง** (เปลี่ยนรหัส ADMIN)
-- **บัญชีจริงทั้ง 3 บัญชีที่ใช้งานอยู่ไม่มีอีเมล** ให้ ADMIN เติมในหน้าจัดการผู้ใช้ (ดินสอ) ก่อนจึงออกลิงก์ได้
+### 2026-12-21 D34 ลืมรหัสผ่าน (deploy ระบบจริงและ sandbox แล้ว · ปล่อยเข้า `main` และ push ขึ้น GitHub แล้ว 2026-12-21)
+- **sandbox (2026-12-21):** migrate แล้ว (21 ตัว) · สำรองที่ `backend/backups/before-password-reset-inventory_sandbox-20261221-224407.sql` · ชุดเดิมที่ `C:\vHWP\server\rollback-20261221-d34` · ระบบจริงมี migration ครบเท่ากันแล้ว `reset-sandbox.bat` จึงไม่ติดเรื่อง migration (ยังต้องให้ผู้ใช้สั่งก่อน และไม่ได้ build BE ของ sandbox ให้ ดู D33)
+- **ระบบจริง (2026-12-21):** `inventory_db` migrate แล้ว (21 ตัว) จำนวนแถวก่อน/หลังตรงกัน · สำรองที่ `backend/backups/before-password-reset-inventory_db-20261221-230221.sql` · ใช้ build ชุดเดียวกับ BE ที่ผู้ใช้ลองบน sandbox · หลัง deploy ตรวจแค่หน้าเว็บ/API ตอบปกติ ยังไม่ได้ล็อกอินหรือออกลิงก์จริง
+- **ย้อนกลับ:** `C:\vHWP\server\rollback-20261221-d34` (`backend-live`, `frontend-live`, `backend-sandbox`, `frontend-sandbox`) วางคืนแล้ว restart ไม่ต้องกู้ DB (migration เพิ่มอย่างเดียว)
+- **`C:\vHWP\server\reset-admin-password.bat`** (ไม่อยู่ใน repo) เรียก `backend/dist/tools/reset-admin.js` มีเครื่องมือในระบบจริงแล้ว แต่ยังไม่เคยลองไฟล์ `.bat` ผ่าน UAC (ลองเฉพาะตัวเครื่องมือกับ DB ชั่วคราว) · log ที่ `server/logs/admin-recovery.log` · **ห้ามรันเองกับระบบจริง** (เปลี่ยนรหัส ADMIN)
+- **บัญชีจริงที่ใช้งานอยู่ไม่มีอีเมล** (ไม่ใช่ ADMIN 2 บัญชี · มี ADMIN แค่ 1 บัญชี) ให้ ADMIN เติมในหน้าจัดการผู้ใช้ (ดินสอ) ก่อนจึงออกลิงก์ได้
 - รัน `npx vitest` จากพาธที่ขึ้นต้นด้วย `C:` ตัวใหญ่ ถ้าเจอ "failed to find the runner" ให้ `cd /` ก่อนแล้ว `cd` กลับมา
 - **งานถัดไปที่ตกลงแล้ว:** หน้าสรุปลิงก์วัสดุ (ADMIN/STAFF, อ่านผลที่มีอยู่ ไม่เปิดเว็บร้าน, เพิ่มแถวใน `role-help.ts`)
 
