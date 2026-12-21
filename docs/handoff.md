@@ -1,7 +1,7 @@
 # ส่งต่องานสำหรับ session ถัดไป
 
 > **วิธีใช้:** เริ่ม session ใหม่แล้วพิมพ์ว่า "อ่าน docs/handoff.md แล้วทำต่อ" · ไฟล์นี้สรุปแค่สิ่งที่ `CLAUDE.md` และ `docs/status.md` ไม่ได้บอก ไม่ต้องย้อนอ่านประวัติแชทเก่า
-> **อัปเดตล่าสุด:** 2026-12-21 (D33 ตรวจสอบลิงก์) · ตัวเลข DB เป็นของ 2026-12-15 08:28 ให้ตรวจใหม่ก่อนใช้
+> **อัปเดตล่าสุด:** 2026-12-21 (D34 ลืมรหัสผ่าน) · ตัวเลข DB เป็นของ 2026-12-15 08:28 ให้ตรวจใหม่ก่อนใช้
 
 ## 1. สถานะตอนนี้
 
@@ -12,7 +12,13 @@
 - **sandbox ถูก reset แล้ว** (ผู้ใช้ทำเองเมื่อ 2026-12-14 หลังคำขอ `REQ-20261214-001` ของ DB จริง จึงมีใบนั้นติดมาด้วย) ใบเซ็นแทน `REQ-20261201-*` ไม่มีแล้ว · ตอนนี้มีใบเซ็นแทน `REQ-20261214-001` (รอเซ็นรับ) คำขอ `REQ-20261214-002` ที่สร้างใน sandbox และรายการเสนอซื้อ 1 รายการที่ผู้ใช้อาจกำลังทดลอง · **ห้ามรัน `reset-sandbox.bat`** หรือปิด server ที่พอร์ต 3100/4210 ถ้าผู้ใช้ไม่ได้สั่ง
 - **Git:** เหลือ branch `develop` และ `main` ทั้งในเครื่องและบน GitHub · ปล่อยเข้า `main` ล่าสุด 2026-12-21 (D30, D31) · ตอนจบ session working copy อยู่ที่ `develop`
 
-### 2026-12-21 D33 ตรวจสอบลิงก์ + ลิงก์ตัวอย่างของวัสดุ (deploy ระบบจริงและ sandbox แล้ว · อยู่ใน `develop` และ push แล้ว · ยังไม่ปล่อยเข้า `main`)
+### 2026-12-21 D34 ลืมรหัสผ่าน (branch `feat/password-reset` · ยังไม่ merge และยังไม่ deploy)
+- **ตอน deploy:** migration `20261221190000_password_resets` เพิ่มอย่างเดียว · ไม่มีใครหลุดจากระบบ (token เก่านับเป็น version 0) · ต้อง build BE ของ sandbox แยก (ดู D33)
+- **`C:\vHWP\server\reset-admin-password.bat`** (ไม่อยู่ใน repo) เรียก `backend/dist/tools/reset-admin.js` ใช้ได้หลัง deploy ระบบจริงเท่านั้น ก่อนนั้นจะบอกว่ายังไม่มีเครื่องมือ · log ที่ `server/logs/admin-recovery.log` · **ห้ามรันเองกับระบบจริง** (เปลี่ยนรหัส ADMIN)
+- **บัญชีจริงทั้ง 3 บัญชีที่ใช้งานอยู่ไม่มีอีเมล** จึงใช้ลิงก์ไม่ได้ ใช้ได้กับคนที่สมัครเองต่อจากนี้
+- **งานถัดไปที่ตกลงแล้ว:** หน้าสรุปลิงก์วัสดุ (ADMIN/STAFF, อ่านผลที่มีอยู่ ไม่เปิดเว็บร้าน, เพิ่มแถวใน `role-help.ts`)
+
+### 2026-12-21 D33 ตรวจสอบลิงก์ + ลิงก์ตัวอย่างของวัสดุ (deploy ระบบจริงและ sandbox แล้ว · อยู่ใน `develop` และ push แล้ว · ปล่อยเข้า `main` แล้ว 2026-12-21)
 - **sandbox (2026-12-21):** `inventory_sandbox` migrate แล้ว (19 ตัว) · บริการ `vhwp-sandbox-api` ใช้ **`backend/dist/sandbox/server.js` แยกจากระบบจริง** (build ด้วย `npx tsc -p tsconfig.json --outDir dist/sandbox`) · สำรองที่ `backend/backups/before-link-check-inventory_sandbox-20261221-132855.sql` · FE เดิมที่ `C:\vHWP\server\rollback-20261221-d33\frontend-sandbox`
 - **ย้อนกลับ:** ชุดเดิมอยู่ที่ `C:\vHWP\server\rollback-20261221-d33` (`backend-dist`, `frontend-live`, `frontend-sandbox`) วางคืนแล้ว restart (BE รุ่นเก่าใช้กับ DB ที่ migrate แล้วได้ ไม่ต้องกู้ DB)
 - **⚠️ `reset-sandbox.bat` ไม่ได้ build BE ของ sandbox ให้** ต้อง build เองทุกครั้งที่โค้ด BE เปลี่ยน · ถ้า sandbox ใช้ migration ที่ระบบจริงยังไม่มี ห้าม reset (DB จริงจะทับ แล้ว BE จะ error) หรือ reset แล้วต้อง `migrate deploy` กับ `inventory_sandbox`
