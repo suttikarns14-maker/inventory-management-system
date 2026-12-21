@@ -1,3 +1,5 @@
+import { LinkCheck } from './link-check';
+
 /** D24: computer materials proposed for a coming fiscal year (not in the catalog yet). */
 export type ProposalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -20,6 +22,8 @@ export interface Proposal {
   /** Decimal as a string, e.g. "350" or "1250.5" */
   estimatedUnitPrice: string | null;
   shopUrl: string;
+  /** D33: latest check of shopUrl; null = never checked */
+  linkCheck: LinkCheck | null;
   status: ProposalStatus;
   createdAt: string;
   updatedAt: string;

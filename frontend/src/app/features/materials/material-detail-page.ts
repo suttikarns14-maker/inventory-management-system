@@ -24,6 +24,7 @@ import { MoveUnitsDialog, MoveUnitsData } from '../inventory/move-units-dialog';
 import { UnitMove } from '../../shared/models/unit-move';
 import { DeleteMaterialDialog } from './delete-material-dialog';
 import { MaterialService, materialImageUrl } from './material.service';
+import { ShopLinkCard } from './shop-link-card';
 
 /** Material details; for SERIAL materials, every serial number and where it is (spec v2.2 §4). */
 @Component({
@@ -38,6 +39,7 @@ import { MaterialService, materialImageUrl } from './material.service';
     MatIconModule,
     MatPaginatorModule,
     MatProgressBarModule,
+    ShopLinkCard,
     StockBadge,
     UnitTable,
   ],
@@ -131,6 +133,8 @@ import { MaterialService, materialImageUrl } from './material.service';
           </div>
         </div>
       </section>
+
+      <app-shop-link-card [material]="m" [canEdit]="canManageImage" (changed)="material.set({ ...m, ...$event })" />
 
       @if (m.trackingType === 'SERIAL') {
         <section class="card">

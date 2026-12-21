@@ -81,6 +81,7 @@
           <a mat-icon-button [href]="p.shopUrl" target="_blank" rel="noopener noreferrer" [matTooltip]="p.shopUrl" aria-label="เปิดเว็บที่ขาย">
             <mat-icon>open_in_new</mat-icon>
           </a>
+          <app-link-check [owner]="{ kind: 'purchase-proposals', id: p.id }" [check]="p.linkCheck" [canCheck]="true" />
         </td>
       </ng-container>
 

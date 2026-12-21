@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ApiSuccess } from '../../shared/models/api';
 import { DeletionLog, DeletionLogDetail, DeletionPreview } from '../../shared/models/deletion';
-import { Material, MaterialInput, MaterialQuery } from '../../shared/models/material';
+import { Material, MaterialInput, MaterialQuery, ShopLink } from '../../shared/models/material';
 import { map } from 'rxjs';
 import { API, toParams, unwrap, unwrapPage } from '../../shared/utils/http';
 
@@ -52,6 +52,11 @@ export class MaterialService {
 
   removeImage(id: string) {
     return this.http.delete<ApiSuccess<null>>(`${API}/materials/${id}/image`).pipe(unwrap());
+  }
+
+  /** D33 (ADMIN/STAFF): the example web shop; null removes it. */
+  setShopLink(id: string, shopUrl: string | null) {
+    return this.http.put<ApiSuccess<ShopLink>>(`${API}/materials/${id}/shop-link`, { shopUrl }).pipe(unwrap());
   }
 
   /** D19 (ADMIN): what deleting this material would remove. */
