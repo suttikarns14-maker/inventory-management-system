@@ -12,6 +12,12 @@
 - **sandbox ถูก reset แล้ว** (ผู้ใช้ทำเองเมื่อ 2026-12-14 หลังคำขอ `REQ-20261214-001` ของ DB จริง จึงมีใบนั้นติดมาด้วย) ใบเซ็นแทน `REQ-20261201-*` ไม่มีแล้ว · ตอนนี้มีใบเซ็นแทน `REQ-20261214-001` (รอเซ็นรับ) คำขอ `REQ-20261214-002` ที่สร้างใน sandbox และรายการเสนอซื้อ 1 รายการที่ผู้ใช้อาจกำลังทดลอง · **ห้ามรัน `reset-sandbox.bat`** หรือปิด server ที่พอร์ต 3100/4210 ถ้าผู้ใช้ไม่ได้สั่ง
 - **Git:** เหลือ branch `develop` และ `main` ทั้งในเครื่องและบน GitHub · ปล่อยเข้า `main` ล่าสุด 2026-12-15 (c47c80f) · ตอนจบ session working copy อยู่ที่ `develop`
 
+### 2026-12-21 D31 สมัครสมาชิกเอง + ADMIN ยืนยัน (branch `feat/member-signup` ใน `.worktrees/signup` · **ยังไม่ merge และยังไม่ deploy**)
+- มี migration `20261221120000_signup_requests` (เพิ่มตารางใหม่อย่างเดียว) ต้อง `migrate deploy` ทั้ง `inventory_db` และ `inventory_sandbox` ก่อน restart BE เพราะทั้งสองบริการใช้ `backend/dist` ตัวเดียวกัน
+- `backend/.env` ใน worktree ชี้ `DATABASE_URL` ไปที่ DB ทดสอบ ห้ามคัดลอกกลับไปโฟลเดอร์หลัก
+- โฟลเดอร์หลักมีงานที่ยังไม่ commit (เลือกสถานที่เก็บตอนยกเลิกรายการเบิก, 2026-12-18) แก้ `controllers/index.ts`, `dtos/index.ts` และ `docs/status.md` เหมือนกัน ต้อง commit งานนั้นก่อน merge
+- รัน test จาก path ที่ขึ้นต้นด้วย `C:\` ตัวใหญ่ ถ้าเป็น `c:\` Vitest ขึ้น "failed to find the runner"
+
 ### 2026-12-18 D30 วัสดุเลิกสั่งซื้อ (deploy ระบบจริงและ sandbox แล้ว · merge เข้า `develop` แล้ว ยังไม่ push/ไม่เข้า `main`)
 - ผู้ใช้ขอ: ของหมดที่ไม่ซื้อแล้วให้รายการ/การ์ดยังอยู่แต่ไม่แจ้งเตือน · ADMIN ติ๊ก "เลิกสั่งซื้อ (ไม่ซื้อเพิ่มแล้ว)" ในหน้าแก้ไขวัสดุ → badge เทา "เลิกสั่งซื้อ" · ไม่อยู่ในตัวกรองสต็อกต่ำ/ของหมด, ตัวเลขหมดสต็อก, รายการควรสั่งซื้อ, ตัวนับจุดสั่งซื้อค่าเริ่มต้น · หน้ารายการมีตัวกรอง "เฉพาะที่เลิกสั่งซื้อ" (ติ๊กแล้วล้างสต็อกต่ำ/ของหมด และกลับกัน) · `PUT /materials/:id` ไม่ส่ง `discontinued` = ไม่เปลี่ยน
 - migration `20261218120000_material_discontinued` (เพิ่มคอลัมน์ `discontinued` default false) `migrate deploy` แล้วทั้ง `inventory_db` และ `inventory_sandbox` · สำรองก่อนที่ `backend/backups/before-discontinued-*-20261218-084254.sql`

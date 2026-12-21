@@ -97,7 +97,8 @@ export const deleteDepartment = (id: string) =>
     'ไม่พบหน่วยงาน',
     async (tx) =>
       (await tx.stockTransaction.count({ where: { OR: [{ requestingDepartmentId: id }, { usingDepartmentId: id }] } })) +
-      (await tx.withdrawalRequest.count({ where: { OR: [{ requestingDepartmentId: id }, { usingDepartmentId: id }] } })),
+      (await tx.withdrawalRequest.count({ where: { OR: [{ requestingDepartmentId: id }, { usingDepartmentId: id }] } })) +
+      (await tx.signupRequest.count({ where: { departmentId: id } })),
     (tx) => tx.department.delete({ where: { id } }),
   );
 

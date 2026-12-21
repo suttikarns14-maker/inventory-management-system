@@ -10,11 +10,12 @@ import {
   material,
   proposal,
   requests,
+  signups,
   unit,
   user,
 } from '../controllers/index.js';
 import { requireAuth, requireRole, requireSameSession } from '../middlewares/auth.middleware.js';
-import { loginLimiter, passwordChangeLimiter } from '../middlewares/rate-limit.middleware.js';
+import { loginLimiter, passwordChangeLimiter, signupLimiter } from '../middlewares/rate-limit.middleware.js';
 
 /** All routes of spec §4.3, mounted at /api/v1. Roles follow spec §1. */
 export function apiRouter(): Router {
@@ -23,6 +24,9 @@ export function apiRouter(): Router {
   const staff = requireRole('ADMIN', 'STAFF');
 
   r.post('/auth/login', loginLimiter(), auth.login);
+  // D31: public, but creates only a request that an ADMIN must approve.
+  r.get('/auth/signup-options', signups.options);
+  r.post('/auth/signup', signupLimiter(), signups.create);
 
   // Everything below needs a session.
   r.use(requireAuth);
@@ -39,6 +43,10 @@ export function apiRouter(): Router {
   r.post('/users', admin, user.create);
   r.put('/users/:id', admin, user.update);
   r.put('/users/:id/password', admin, passwordChangeLimiter(), user.resetPassword);
+
+  r.get('/signup-requests', admin, signups.list);
+  r.post('/signup-requests/:id/approve', admin, signups.approve);
+  r.post('/signup-requests/:id/reject', admin, signups.reject);
 
   r.get('/categories', category.list);
   r.post('/categories', admin, category.create);

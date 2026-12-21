@@ -8,7 +8,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { filter, map, startWith, switchMap } from 'rxjs';
+import { catchError, EMPTY, filter, map, startWith, switchMap } from 'rxjs';
 import { Role, ROLE_LABELS } from '../../shared/models/user';
 import { AuthService } from '../auth/auth.service';
 import { MockBackend, USE_MOCK_API } from '../mock/mock-backend';
@@ -18,6 +18,7 @@ import { MatBadgeModule } from '@angular/material/badge';
 import { MatDialog } from '@angular/material/dialog';
 import { PasswordDialog, PasswordDialogData } from '../../shared/components/password-dialog';
 import { Notify } from '../../shared/services/notify';
+import { SignupService } from '../../shared/services/signup.service';
 
 interface NavItem {
   path: string;
@@ -74,6 +75,9 @@ export class Shell {
   protected readonly cartCount = inject(CartService).count;
   /** STAFF/ADMIN: requests waiting for approval (D17), refreshed on every navigation. */
   protected readonly pending = signal(0);
+  private signups = inject(SignupService);
+  /** ADMIN: people waiting for their account (D31), refreshed on every navigation and decision. */
+  protected readonly signupsPending = this.signups.pending;
 
   constructor() {
     if (!this.auth.hasRole('ADMIN', 'STAFF')) return;
@@ -86,6 +90,17 @@ export class Shell {
         takeUntilDestroyed(),
       )
       .subscribe({ next: (n) => this.pending.set(n), error: () => this.pending.set(0) });
+
+    if (!this.auth.hasRole('ADMIN')) return;
+    this.router.events
+      .pipe(
+        filter((e) => e instanceof NavigationEnd),
+        startWith(null),
+        // The list call itself updates the count; a failed one leaves it and tries again next time.
+        switchMap(() => this.signups.list({ status: 'PENDING', limit: 1 }).pipe(catchError(() => EMPTY))),
+        takeUntilDestroyed(),
+      )
+      .subscribe();
   }
 
   protected readonly roleLabel = computed(() => {

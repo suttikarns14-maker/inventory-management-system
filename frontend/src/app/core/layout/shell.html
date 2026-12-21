@@ -22,6 +22,9 @@
         >
           <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
           <span matListItemTitle>{{ item.label }}</span>
+          @if (item.path === '/settings/users' && signupsPending()) {
+            <span matListItemMeta class="nav-badge" aria-label="สมาชิกรอยืนยัน">{{ signupsPending() }}</span>
+          }
           @if (item.path === '/inventory/requests' && pending()) {
             <span matListItemMeta class="nav-badge" aria-label="รออนุมัติ">{{ pending() }}</span>
           }
