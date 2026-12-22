@@ -140,6 +140,41 @@ export async function materialLinks(q: z.infer<typeof materialLinksSchema>) {
   return { items: picked.slice(skip, skip + take), matched: picked.length, counts, total: rows.length, withoutLink, lastCheckedAt };
 }
 
+/**
+ * D35: queues every material link whose wait is over, through requestCheck, so each link still keeps
+ * its own waiting time and the worker its spacing per site. Counts are of materials.
+ */
+export async function checkAllMaterialLinks() {
+  const materials = await prisma.material.findMany({ where: { shopUrl: { not: null } }, select: { shopUrl: true } });
+  const links = materials.map((m) => m.shopUrl!);
+  const before = await linkViews(links);
+  const outcome = new Map<string, Date | null>(); // link -> null when queued, else when it may be checked again
+  for (const link of new Set(links)) {
+    if (before.get(link)?.status === 'PENDING') continue;
+    try {
+      await requestCheck(link);
+      outcome.set(link, null);
+    } catch (error) {
+      if (!(error instanceof AppError) || error.status !== 429) throw error;
+      outcome.set(link, (await linkView(link))?.nextCheckAt ?? null);
+    }
+  }
+  let queued = 0;
+  let alreadyQueued = 0;
+  let waiting = 0;
+  let nextCheckAt: Date | null = null;
+  for (const link of links) {
+    if (before.get(link)?.status === 'PENDING') alreadyQueued += 1;
+    else if (outcome.get(link) === null) queued += 1;
+    else {
+      waiting += 1;
+      const at = outcome.get(link);
+      if (at && (!nextCheckAt || at < nextCheckAt)) nextCheckAt = at;
+    }
+  }
+  return { queued, alreadyQueued, waiting, nextCheckAt };
+}
+
 export async function checkMaterialLink(id: string) {
   const link = await shopUrlOf(id);
   if (!link) throw notFound('วัสดุนี้ยังไม่มีลิงก์ตัวอย่าง');

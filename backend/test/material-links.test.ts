@@ -107,4 +107,36 @@ describe('material link summary (D35)', () => {
     expect(await prisma.linkCheck.findMany({ orderBy: { urlHash: 'asc' } })).toEqual(before);
     expect(before).toHaveLength(1);
   });
+
+  it('check all: USER gets 403', async () => {
+    expect((await (await loginAs('user')).post(`${API}/check`)).status).toBe(403);
+  });
+
+  it('check all queues links that are due, skips those still waiting, and counts materials', async () => {
+    const past = new Date(Date.now() - 60_000);
+    const future = new Date(Date.now() + 3_600_000);
+    await material('https://never.example/p'); // no row yet
+    await material('https://due.example/p', 'PRODUCT', new Date('2026-01-01T00:00:00Z'));
+    await prisma.linkCheck.updateMany({ where: { host: 'due.example' }, data: { nextCheckAt: past } });
+    await material('https://wait.example/p', 'UNSURE', new Date());
+    await prisma.linkCheck.updateMany({ where: { host: 'wait.example' }, data: { nextCheckAt: future } });
+    await material('https://queued.example/p', 'PENDING');
+    await material('https://never.example/p#again'); // same link as the first material
+    const before = await prisma.linkCheck.findUniqueOrThrow({ where: { urlHash: hash('https://wait.example/p') } });
+
+    const res = await (await loginAs('staff')).post(`${API}/check`);
+    expect(res.status).toBe(202);
+    expect(res.body.data).toEqual({ queued: 3, alreadyQueued: 1, waiting: 1, nextCheckAt: future.toISOString() });
+
+    const rows = await prisma.linkCheck.findMany();
+    expect(rows).toHaveLength(4); // the shared link has one row
+    expect(rows.filter((r) => r.status === 'PENDING').map((r) => r.host).sort()).toEqual(['due.example', 'never.example', 'queued.example']);
+    expect(await prisma.linkCheck.findUniqueOrThrow({ where: { urlHash: hash('https://wait.example/p') } })).toEqual(before);
+    expect((await (await loginAs('staff')).get(API)).body.data.counts).toMatchObject({ PENDING: 4, UNSURE: 1, UNCHECKED: 0 });
+  });
+
+  it('check all with nothing to check', async () => {
+    const res = await (await loginAs('admin')).post(`${API}/check`);
+    expect([res.status, res.body.data]).toEqual([202, { queued: 0, alreadyQueued: 0, waiting: 0, nextCheckAt: null }]);
+  });
 });

@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MaterialLinkSummary } from '../../shared/models/link-check';
-import { MaterialLinksPage } from './material-links-page';
+import { checkAllMessage, MaterialLinksPage } from './material-links-page';
 
 const COUNTS = { PENDING: 1, PRODUCT: 2, UNSURE: 0, BROKEN: 1, UNREACHABLE: 3, BLOCKED: 0, UNCHECKED: 1 };
 const SUMMARY: MaterialLinkSummary = {
@@ -49,7 +49,11 @@ describe('MaterialLinksPage (D35)', () => {
     expect(rows[0]!.textContent).toContain('ลิงก์เสีย');
     expect(rows[1]!.textContent).toContain('ยังไม่เคยตรวจ');
     expect(rows[0]!.querySelector('a.name-link')!.getAttribute('href')).toBe('/materials/m1');
-    expect(rows[0]!.querySelector('a[target=_blank]')!.getAttribute('rel')).toContain('noopener');
+    const shop = rows[0]!.querySelector('a[target=_blank]')!;
+    expect(shop.getAttribute('rel')).toContain('noopener');
+    expect(shop.getAttribute('href')).toBe('https://a.example/p');
+    expect(shop.getAttribute('aria-label')).toBe('เปิดเว็บที่ขาย');
+    expect(text()).not.toContain('https://a.example/p'); // an icon, not the long link text
   });
 
   it('a card filters the list; the total card clears it', async () => {
@@ -64,7 +68,7 @@ describe('MaterialLinksPage (D35)', () => {
     expect(card('มีลิงก์ทั้งหมด').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('a PENDING row does not poll the API', async () => {
+  it('a PENDING row does not ask the API per row', async () => {
     await open();
     // <app-link-check> asks the API every 5 s per PENDING row; the table draws its own badges.
     expect(el().querySelector('app-link-check')).toBeNull();
@@ -75,5 +79,44 @@ describe('MaterialLinksPage (D35)', () => {
   it('says so when no material has a link', async () => {
     await open({ ...SUMMARY, items: [], counts: { ...COUNTS, PENDING: 0, PRODUCT: 0, BROKEN: 0, UNREACHABLE: 0, UNCHECKED: 0 }, total: 0 });
     expect(text()).toContain('ยังไม่มีวัสดุที่ใส่ลิงก์ตัวอย่าง');
+  });
+
+  it('check all queues, tells what happened and reloads', async () => {
+    await open();
+    const button = [...el().querySelectorAll('button')].find((b) => b.textContent?.includes('ตรวจลิงก์ทั้งหมด'))!;
+    button.click();
+    const post = http.expectOne('/api/v1/materials/links/check');
+    expect(post.request.method).toBe('POST');
+    post.flush({ success: true, data: { queued: 2, alreadyQueued: 0, waiting: 0, nextCheckAt: null } });
+    http.expectOne((r) => r.url === '/api/v1/materials/links').flush({ success: true, data: SUMMARY, meta: META });
+    await fixture.whenStable();
+    expect(document.body.textContent).toContain('เข้าคิวตรวจ 2 รายการ');
+  });
+
+  it('check all is off when no material has a link', async () => {
+    await open({ ...SUMMARY, items: [], total: 0 });
+    const button = [...el().querySelectorAll('button')].find((b) => b.textContent?.includes('ตรวจลิงก์ทั้งหมด'))!;
+    expect(button.disabled).toBe(true);
+  });
+
+  it('reloads by itself while links wait in the queue, and stops after', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await open(); // PENDING: 1
+      vi.advanceTimersByTime(15_000);
+      const done = { ...SUMMARY, counts: { ...COUNTS, PENDING: 0, PRODUCT: 3 } };
+      http.expectOne((r) => r.url === '/api/v1/materials/links').flush({ success: true, data: done, meta: META });
+      vi.advanceTimersByTime(60_000);
+      http.expectNone(() => true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says how many were queued, already queued and still waiting', () => {
+    expect(checkAllMessage({ queued: 0, alreadyQueued: 0, waiting: 0, nextCheckAt: null })).toBe('ยังไม่มีวัสดุที่ใส่ลิงก์ตัวอย่าง');
+    expect(checkAllMessage({ queued: 3, alreadyQueued: 1, waiting: 0, nextCheckAt: null })).toBe('เข้าคิวตรวจ 3 รายการ · อยู่ในคิวแล้ว 1 รายการ');
+    const msg = checkAllMessage({ queued: 0, alreadyQueued: 0, waiting: 2, nextCheckAt: '2026-12-22T05:00:00Z' });
+    expect(msg).toMatch(/^ไม่มีลิงก์ที่ครบเวลาตรวจ · เพิ่งตรวจไป 2 รายการ \(ตรวจได้อีกครั้งตั้งแต่ 22 ธ\.ค\. 12:00\)$/);
   });
 });
