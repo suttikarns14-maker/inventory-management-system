@@ -186,6 +186,9 @@ export const shopLinkSchema = z.object({ shopUrl: shopUrl.nullable() });
 /** ADMIN may change the SKU (D6); tracking type is not editable. */
 export const updateMaterialSchema = z.object({ code: text('SKU', 50), ...materialFields });
 export const nextSkuSchema = z.object({ categoryId: z.string().min(1) });
+/** D35: UNCHECKED = a link with no result yet (no row in link_checks). */
+export const LINK_SUMMARY_STATUSES = ['PENDING', 'PRODUCT', 'UNSURE', 'BROKEN', 'UNREACHABLE', 'BLOCKED', 'UNCHECKED'] as const;
+export const materialLinksSchema = pageQuery.extend({ status: z.enum(LINK_SUMMARY_STATUSES).optional() });
 
 // ---- inventory ----
 

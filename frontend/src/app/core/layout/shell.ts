@@ -32,6 +32,7 @@ const NAV: NavItem[] = [
   { path: '/dashboard', label: 'ภาพรวมคลัง', icon: 'dashboard', roles: ['ADMIN', 'STAFF'] },
   { path: '/units', label: 'ค้นหา S/N', icon: 'qr_code_2', roles: ['ADMIN', 'STAFF'] },
   { path: '/materials', label: 'รายการวัสดุ', icon: 'inventory_2' },
+  { path: '/materials/links', label: 'สรุปลิงก์วัสดุ', icon: 'link', roles: ['ADMIN', 'STAFF'] },
   { path: '/inventory/receive', label: 'รับเข้า', icon: 'add_box', roles: ['ADMIN', 'STAFF'] },
   { path: '/inventory/requests', label: 'คำขอเบิก', icon: 'approval' },
   { path: '/inventory/history', label: 'ประวัติรับ-จ่าย', icon: 'history' },
@@ -110,6 +111,14 @@ export class Shell {
       .subscribe();
   }
 
+  /** D35: /materials/links is its own menu item, so 'รายการวัสดุ' is not lit there too. */
+  protected readonly onLinksPage = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => this.router.url.startsWith('/materials/links')),
+    ),
+    { initialValue: this.router.url.startsWith('/materials/links') },
+  );
   protected readonly roleLabel = computed(() => {
     const role = this.auth.role();
     return role ? ROLE_LABELS[role] : '';

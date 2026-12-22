@@ -386,6 +386,8 @@ export class AppError extends Error {
 | **Material shop link (D33)** | PUT | `/materials/:id/shop-link` | ADMIN, STAFF | `{ shopUrl }` (http/https, `null` = ลบ) → `{ shopUrl, linkCheck }` · `GET /materials/:id` ส่ง `shopUrl` และ `linkCheck` |
 | | GET | `/materials/:id/link-check` | ทุก role | ผลล่าสุด หรือ `null` |
 | | POST | `/materials/:id/link-check` | ADMIN, STAFF | เหมือนของเสนอซื้อ · ไม่มีลิงก์ 404 |
+| **Material link summary (D35)** | GET | `/materials/links?status=&page=&limit=` | ADMIN, STAFF | อ่านผลที่มีอยู่เท่านั้น (ไม่เปิดเว็บร้าน ไม่เข้าคิว) · `data` = `{ items: [{ id, code, name, shopUrl, linkCheck }], counts, total, withoutLink, lastCheckedAt }` · `counts` นับเป็นจำนวนวัสดุต่อสถานะ 6 แบบ + `UNCHECKED` (ยังไม่เคยตรวจ, `linkCheck: null`) รวมกันเท่า `total` · `status` กรองรายการ (ไม่กระทบ `counts`) · `meta` แบ่งหน้าของรายการที่กรองแล้ว · เรียง SKU · route อยู่ก่อน `/materials/:id` |
+| | POST | `/materials/links/check` | ADMIN, STAFF | (D35) ตรวจลิงก์ทั้งหมด: เข้าคิวเฉพาะลิงก์ที่ครบเวลา ผ่าน `requestCheck` ตัวเดียวกับปุ่มรายวัสดุ (ระยะรอเดิมทุกข้อ) → 202 `{ queued, alreadyQueued, waiting, nextCheckAt }` นับเป็นจำนวนวัสดุ · `nextCheckAt` = เวลาที่เร็วที่สุดที่ลิงก์ที่ยังรอจะตรวจได้ |
 
 Filter สต็อกต่ำเทียบสอง column จึงใช้ field reference ของ Prisma:
 `where: { currentQuantity: { lte: prisma.material.fields.minStock } }`
