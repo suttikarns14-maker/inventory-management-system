@@ -66,6 +66,7 @@ export function apiRouter(): Router {
   // Before /materials/:id so "next-sku" is not taken for an id.
   r.get('/materials/next-sku', staff, material.nextSku);
   r.get('/materials/links', staff, material.links); // D35, before /materials/:id too
+  r.post('/materials/links/check', staff, material.checkAllLinks);
   r.get('/materials/:id', material.get);
   r.get('/materials/:id/units', unit.listForMaterial);
   r.post('/materials', staff, material.create);

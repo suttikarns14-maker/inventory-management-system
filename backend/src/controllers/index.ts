@@ -161,6 +161,10 @@ export const material = {
       meta: { page: q.page, limit: q.limit, total: matched, totalPages: Math.max(Math.ceil(matched / q.limit), 1) },
     });
   },
+  /** D35: 202, queued; results come from links later. */
+  async checkAllLinks(_req: Request, res: Response) {
+    ok(res, await materials.checkAllMaterialLinks(), 202);
+  },
   async update(req: Request, res: Response) {
     ok(res, await materials.updateMaterial(id(req), dto.updateMaterialSchema.parse(req.body)));
   },

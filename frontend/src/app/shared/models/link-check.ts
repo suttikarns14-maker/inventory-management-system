@@ -47,3 +47,12 @@ export interface MaterialLinkSummary {
   withoutLink: number;
   lastCheckedAt: string | null;
 }
+
+/** POST /materials/links/check: materials whose link was queued, was already queued, or is still waiting. */
+export interface CheckAllResult {
+  queued: number;
+  alreadyQueued: number;
+  waiting: number;
+  /** Earliest time a waiting link may be checked again */
+  nextCheckAt: string | null;
+}

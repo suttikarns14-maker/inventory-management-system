@@ -1,11 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { PageMeta } from '../../shared/models/api';
-import { LINK_CHECK_LABELS, LinkSummaryStatus, MaterialLinkSummary } from '../../shared/models/link-check';
+import { CheckAllResult, LINK_CHECK_LABELS, LinkSummaryStatus, MaterialLinkSummary } from '../../shared/models/link-check';
 import { Notify } from '../../shared/services/notify';
 import { MaterialService } from './material.service';
 
@@ -20,6 +22,22 @@ const CARDS: { status: LinkSummaryStatus; text: string }[] = [
   { status: 'UNCHECKED', text: 'ยังไม่เคยตรวจ' },
 ];
 const LIMIT = 20;
+/** While links wait in the queue, the page asks again this often (one request for the whole page). */
+const REFRESH_MS = 15_000;
+
+const thaiTime = new Intl.DateTimeFormat('th-TH-u-ca-gregory', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** What the snack bar says after check all. */
+export function checkAllMessage(r: CheckAllResult): string {
+  if (r.queued + r.alreadyQueued + r.waiting === 0) return 'ยังไม่มีวัสดุที่ใส่ลิงก์ตัวอย่าง';
+  const parts = [r.queued ? `เข้าคิวตรวจ ${r.queued} รายการ` : 'ไม่มีลิงก์ที่ครบเวลาตรวจ'];
+  if (r.alreadyQueued) parts.push(`อยู่ในคิวแล้ว ${r.alreadyQueued} รายการ`);
+  if (r.waiting) {
+    const at = r.nextCheckAt ? ` (ตรวจได้อีกครั้งตั้งแต่ ${thaiTime.format(new Date(r.nextCheckAt))})` : '';
+    parts.push(`เพิ่งตรวจไป ${r.waiting} รายการ${at}`);
+  }
+  return parts.join(' · ');
+}
 
 /**
  * D35 (ADMIN, STAFF): the example shop links of all materials and their last results. Only reads
@@ -27,9 +45,14 @@ const LIMIT = 20;
  */
 @Component({
   selector: 'app-material-links-page',
-  imports: [DatePipe, RouterLink, MatIconModule, MatPaginatorModule, MatProgressBarModule],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatPaginatorModule, MatProgressBarModule, MatTooltipModule],
   template: `
-    <div class="page-header"><h1>สรุปลิงก์วัสดุ</h1></div>
+    <div class="page-header">
+      <h1>สรุปลิงก์วัสดุ</h1>
+      <button mat-stroked-button type="button" [disabled]="checking() || !summary()?.total" (click)="checkAll()">
+        <mat-icon>fact_check</mat-icon> ตรวจลิงก์ทั้งหมด
+      </button>
+    </div>
     <section class="card">
       @let s = summary();
       <div class="cards" role="group" aria-label="กรองตามผลตรวจ">
@@ -55,7 +78,10 @@ const LIMIT = 20;
         <p class="muted about">
           ตรวจล่าสุด {{ s.lastCheckedAt ? (s.lastCheckedAt | date: 'd MMM y HH:mm') : '–' }}
           · วัสดุที่ยังไม่ใส่ลิงก์ {{ s.withoutLink }} รายการ
-          · แก้ลิงก์หรือกดตรวจได้ที่หน้ารายละเอียดวัสดุ
+          · ตรวจซ้ำได้หลัง 24 ชม. (ลิงก์เสีย/เว็บไม่ตอบ 1 ชม.) และเว็บเดียวกันตรวจห่างกัน 1 นาที
+          @if (s.counts.PENDING) {
+            · หน้านี้อัปเดตผลเองระหว่างที่มีลิงก์รอตรวจ
+          }
         </p>
       }
       @if (loading()) {
@@ -69,7 +95,7 @@ const LIMIT = 20;
               <th>วัสดุ</th>
               <th>ผลตรวจ</th>
               <th>ตรวจเมื่อ</th>
-              <th>ลิงก์</th>
+              <th>ร้านค้า</th>
             </tr>
           </thead>
           <tbody>
@@ -91,8 +117,10 @@ const LIMIT = 20;
                   }
                 </td>
                 <td class="nowrap">{{ m.linkCheck?.checkedAt ? (m.linkCheck!.checkedAt | date: 'd MMM y HH:mm') : '–' }}</td>
-                <td class="url">
-                  <a [href]="m.shopUrl" target="_blank" rel="noopener noreferrer">{{ m.shopUrl }}</a>
+                <td class="shop">
+                  <a mat-icon-button [href]="m.shopUrl" target="_blank" rel="noopener noreferrer" [matTooltip]="m.shopUrl" aria-label="เปิดเว็บที่ขาย">
+                    <mat-icon>open_in_new</mat-icon>
+                  </a>
                 </td>
               </tr>
             } @empty {
@@ -153,7 +181,7 @@ const LIMIT = 20;
     .simple {
       border-collapse: collapse;
       width: 100%;
-      min-width: 760px; // on a phone the table scrolls sideways instead of squeezing the link column
+      min-width: 640px; // on a phone the table scrolls sideways instead of squeezing the columns
       th,
       td {
         padding: 8px;
@@ -172,11 +200,9 @@ const LIMIT = 20;
       font: var(--mat-sys-body-small);
       margin-top: 2px;
     }
-    .url {
-      min-width: 200px;
-      max-width: 280px;
-      word-break: break-all;
-      font: var(--mat-sys-body-small);
+    td.shop {
+      padding: 0 8px;
+      vertical-align: middle;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -193,9 +219,27 @@ export class MaterialLinksPage {
   protected readonly summary = signal<MaterialLinkSummary | null>(null);
   protected readonly meta = signal<PageMeta | null>(null);
   protected readonly loading = signal(false);
+  protected readonly checking = signal(false);
+  private refreshTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     this.load();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.refreshTimer));
+  }
+
+  protected checkAll(): void {
+    this.checking.set(true);
+    this.materials.checkAllLinks().subscribe({
+      next: (r) => {
+        this.notify.success(checkAllMessage(r));
+        this.checking.set(false);
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.notify.error(err);
+        this.checking.set(false);
+      },
+    });
   }
 
   protected emptyText(): string {
@@ -227,6 +271,8 @@ export class MaterialLinksPage {
         this.summary.set(summary);
         this.meta.set(meta);
         this.loading.set(false);
+        clearTimeout(this.refreshTimer);
+        if (summary.counts.PENDING > 0) this.refreshTimer = setTimeout(() => this.load(), REFRESH_MS);
       },
       error: (err: unknown) => {
         if (seq !== this.seq) return;

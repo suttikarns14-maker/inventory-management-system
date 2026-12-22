@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ApiSuccess, PageMeta } from '../../shared/models/api';
-import { LinkSummaryStatus, MaterialLinkSummary } from '../../shared/models/link-check';
+import { CheckAllResult, LinkSummaryStatus, MaterialLinkSummary } from '../../shared/models/link-check';
 import { DeletionLog, DeletionLogDetail, DeletionPreview } from '../../shared/models/deletion';
 import { Material, MaterialInput, MaterialQuery, ShopLink } from '../../shared/models/material';
 import { map } from 'rxjs';
@@ -60,6 +60,11 @@ export class MaterialService {
     return this.http
       .get<ApiSuccess<MaterialLinkSummary>>(`${API}/materials/links`, { params: toParams(query) })
       .pipe(map((res) => ({ summary: res.data, meta: res.meta as PageMeta })));
+  }
+
+  /** D35 (ADMIN/STAFF): queues every link whose wait is over. */
+  checkAllLinks() {
+    return this.http.post<ApiSuccess<CheckAllResult>>(`${API}/materials/links/check`, {}).pipe(unwrap());
   }
 
   /** D33 (ADMIN/STAFF): the example web shop; null removes it. */
