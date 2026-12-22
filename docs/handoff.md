@@ -16,7 +16,7 @@
 
 - **ระบบจริง (2026-12-22):** build จาก `feat/proposal-purpose` `b202f1e` · สำรอง `backend/backups/before-proposal-purpose-inventory_db-20261222-135351.sql` → `migrate deploy` `inventory_db` (จำนวนแถวเสนอซื้อ/วัสดุ/คำขอเบิก ก่อนและหลังตรงกัน 0/170/9) → build `dist/live-new` คัดลอกทับ `backend/dist` → restart `vhwp-api` (UAC) → สลับ `frontend/dist/inventory-web` · หลัง deploy ตรวจแค่หน้าเว็บ/API ตอบปกติ · ย้อนกลับ: `C:\vHWP\server\rollback-20261222-d36\backend-live`, `frontend-live` (ไม่ต้องกู้ DB, migration เพิ่มคอลัมน์อย่างเดียว) · ระบบจริงกับ sandbox มี migration เท่ากันแล้ว `reset-sandbox.bat` ใช้ได้ตามปกติ (ยังต้องให้ผู้ใช้สั่ง)
 
-- branch `feat/proposal-purpose` commit `60a2627` + `b202f1e` (รูปขยาย 250×250 ตอนชี้เมาส์ที่รูปเล็ก, ขึ้น FE sandbox แล้ว · ไม่แตะ BE) (merge เข้า `develop` และ `main` แล้ว push แล้ว 2026-12-22) · BE 431, FE 141 ผ่าน
+- branch `feat/proposal-purpose` commit `60a2627` + `b202f1e` (รูปขยาย 250×250 ตอนชี้เมาส์ที่รูปเล็ก, ขึ้น FE sandbox แล้ว · ไม่แตะ BE) (merge เข้า `develop` `ffbd21c` และ `main` `4ae198e` แล้ว push แล้ว 2026-12-22 · ลบ branch แล้ว) · BE 431, FE 141 ผ่าน
 - `PurchaseProposal.purpose` (nullable) · API บังคับทั้ง POST/PUT (รายการเก่าที่รอพิจารณาต้องกรอกตอนแก้) · แสดงใต้ชื่อวัสดุ · ค้นหาได้ · อยู่ใน `LOGGED_FIELDS`
 - **sandbox (2026-12-22):** สำรอง `backend/backups/before-proposal-purpose-inventory_sandbox-20261222-133417.sql` → `migrate deploy` (`20261222120000_proposal_purpose`) → build BE `dist/sandbox` → restart `vhwp-sandbox-api` → สลับ FE `dist/sandbox` · ชุดเดิมที่ `C:\vHWP\server\rollback-20261222-d36` · ยังไม่ได้ล็อกอินลองเอง
 
