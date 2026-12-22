@@ -70,6 +70,14 @@ export const routes: Routes = [
           import('./features/materials/material-form-page').then((m) => m.MaterialFormPage),
       },
       {
+        // D35: before materials/:id, which would take 'links' for an id
+        path: 'materials/links',
+        title: 'สรุปลิงก์วัสดุ',
+        data: { roles: ['ADMIN', 'STAFF'] },
+        loadComponent: () =>
+          import('./features/materials/material-links-page').then((m) => m.MaterialLinksPage),
+      },
+      {
         path: 'materials/:id/edit',
         title: 'แก้ไขวัสดุ',
         data: { roles: ['ADMIN'] },

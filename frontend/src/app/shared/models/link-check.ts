@@ -25,3 +25,25 @@ export const LINK_CHECK_LABELS: Record<LinkCheckStatus, { text: string; icon: st
   UNREACHABLE: { text: 'เว็บไม่ตอบ ลองใหม่ภายหลัง', icon: 'cloud_off', badge: 'badge-neutral' },
   BLOCKED: { text: 'ตรวจไม่ได้ กรุณาเปิดดูเอง', icon: 'visibility', badge: 'badge-neutral' },
 };
+
+/** D35: UNCHECKED = a link with no result yet (the API sends linkCheck null). */
+export type LinkSummaryStatus = LinkCheckStatus | 'UNCHECKED';
+
+export interface MaterialLinkRow {
+  id: string;
+  code: string;
+  name: string;
+  shopUrl: string;
+  linkCheck: LinkCheck | null;
+}
+
+/** GET /materials/links: items are the page asked for; the other figures cover every material. */
+export interface MaterialLinkSummary {
+  items: MaterialLinkRow[];
+  /** Materials per state; they add up to total. */
+  counts: Record<LinkSummaryStatus, number>;
+  /** Materials with a link */
+  total: number;
+  withoutLink: number;
+  lastCheckedAt: string | null;
+}
