@@ -370,11 +370,11 @@ export class AppError extends Error {
 | | GET | `/dashboard/by-location` | ADMIN, STAFF | ไม่มี query · ดู §6.8 |
 | | GET | `/dashboard/by-location/:id/materials` | ADMIN, STAFF | `:id` = `none` สำหรับไม่ระบุสถานที่ · ดู §6.8 |
 | | GET | `/dashboard/export` | ADMIN, STAFF | ไฟล์ `.xlsx` · ดู §6.9 |
-| **Purchase proposals (D24)** | GET | `/purchase-proposals` | ADMIN, STAFF | `fiscalYear`, `status` (PENDING\|APPROVED\|REJECTED), `search` (ชื่อ/ยี่ห้อ/รุ่น/ผู้เสนอ), `page`, `limit` · แถวมี `imageUpdatedAt`, `lastReason` ไม่มี bytes รูป |
+| **Purchase proposals (D24)** | GET | `/purchase-proposals` | ADMIN, STAFF | `fiscalYear`, `status` (PENDING\|APPROVED\|REJECTED), `search` (ชื่อ/ยี่ห้อ/รุ่น/ผู้เสนอ/เหตุผล), `page`, `limit` · แถวมี `purpose` (D36, `null` = รายการก่อน D36), `imageUpdatedAt`, `lastReason` ไม่มี bytes รูป |
 | | GET | `/purchase-proposals/years` | ADMIN, STAFF | ปีงบที่มีข้อมูล (มากไปน้อย) |
 | | GET | `/purchase-proposals/:id` | ADMIN, STAFF | + `decisions[]` ใหม่สุดก่อน |
 | | GET | `/purchase-proposals/:id/image` | ADMIN, STAFF | `image/jpeg` · cache ยาวเมื่อมี `?v=` |
-| | POST | `/purchase-proposals` | ADMIN, STAFF | `fiscalYear`, `proposerName`, `name`, `shopUrl` (http/https), `image` (JPEG data URL) บังคับ · `brand`, `model`, `estimatedUnitPrice` ไม่บังคับ · body ≤ 512 KB → 201 |
+| | POST | `/purchase-proposals` | ADMIN, STAFF | `fiscalYear`, `proposerName`, `name`, `shopUrl` (http/https), `purpose` (D36 เหตุผลที่ขอซื้อ ≤ 1000 ตัวอักษร, PUT ก็บังคับ), `image` (JPEG data URL) บังคับ · `brand`, `model`, `estimatedUnitPrice` ไม่บังคับ · body ≤ 512 KB → 201 |
 | | PUT | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) · ไม่ส่ง `image` = ใช้รูปเดิม · (D29) ต้องส่ง `updatedAt` ของแถวที่เห็น ถ้ามีคนแก้ก่อน → 409 `PROPOSAL_CHANGED` · ไม่มีอะไรเปลี่ยน = ไม่บันทึก log |
 | | DELETE | `/purchase-proposals/:id` | ADMIN, STAFF | เฉพาะ PENDING (ไม่งั้น 409 `PROPOSAL_DECIDED`) · (D29) ซ่อนด้วย `deleted_at` ไม่ลบจริง · endpoint อื่นตอบ 404 ยกเว้นรูป, log และกู้คืน |
 | | POST | `/purchase-proposals/:id/restore` | ADMIN, STAFF | (D29) กู้คืนเป็นรายการเดิม (id, รูป, ผู้บันทึกเดิม) → แถวรายการ · ไม่ได้ถูกลบอยู่ → 409 `ALREADY_RESTORED` |

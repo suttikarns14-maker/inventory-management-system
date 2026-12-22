@@ -16,6 +16,7 @@ const body = {
   model: 'M190',
   estimatedUnitPrice: 350,
   shopUrl: 'https://shop.example/ของ?id=1',
+  purpose: 'ใช้กับเครื่องคอมพิวเตอร์ห้องประชุม',
   image: JPEG_URL,
 };
 const fields = (res: { body: { error?: { details?: { field: string }[] } } }) =>
@@ -42,9 +43,9 @@ describe('create', () => {
     expect((await user.post(URL).send(body)).status).toBe(403);
   });
 
-  it('requires image, shop link and proposer name', async () => {
+  it('requires image, shop link, proposer name and purpose', async () => {
     const staff = await loginAs('staff');
-    for (const key of ['image', 'shopUrl', 'proposerName'] as const) {
+    for (const key of ['image', 'shopUrl', 'proposerName', 'purpose'] as const) {
       const { [key]: _, ...rest } = body;
       const res = await staff.post(URL).send(rest);
       expect(res.status).toBe(400);
@@ -196,7 +197,7 @@ describe('log and restore (D29)', () => {
     expect((await staff.get(LOGS)).body.data).toEqual([]);
 
     const admin = await loginAs('admin');
-    const edit = { ...noImage, updatedAt, proposerName: 'สมหญิง', brand: null, estimatedUnitPrice: 350.5 };
+    const edit = { ...noImage, updatedAt, proposerName: 'สมหญิง', brand: null, estimatedUnitPrice: 350.5, purpose: 'ใช้ที่ห้องพยาบาล' };
     await admin.put(`${URL}/${id}`).send(edit).expect(200);
     const res = await staff.get(LOGS);
     expect(res.body.meta.total).toBe(1);
@@ -210,6 +211,7 @@ describe('log and restore (D29)', () => {
       { field: 'proposerName', from: 'สมชาย ใจดี', to: 'สมหญิง' },
       { field: 'brand', from: 'Logitech', to: null },
       { field: 'estimatedUnitPrice', from: '350', to: '350.5' },
+      { field: 'purpose', from: 'ใช้กับเครื่องคอมพิวเตอร์ห้องประชุม', to: 'ใช้ที่ห้องพยาบาล' },
     ]);
   });
 

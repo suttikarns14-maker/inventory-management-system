@@ -472,6 +472,7 @@ const proposalFields = {
   model: optionalText('รุ่น', 100),
   estimatedUnitPrice: z.number().nonnegative('ราคาต้องไม่ติดลบ').max(99_999_999.99).multipleOf(0.01, 'ราคาใส่ทศนิยมได้ไม่เกิน 2 ตำแหน่ง').nullish().transform((v) => v ?? null),
   shopUrl,
+  purpose: text('เหตุผลที่ขอซื้อ', 1000),
 };
 export const proposalSchema = z.object({ ...proposalFields, image: jpegDataUrl });
 /** The row's updatedAt as the user saw it, so a change made meanwhile is never overwritten or approved unseen. */

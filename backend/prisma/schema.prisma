@@ -546,6 +546,8 @@ model PurchaseProposal {
   model              String?
   estimatedUnitPrice Decimal?                   @map("estimated_unit_price") @db.Decimal(10, 2)
   shopUrl            String                     @map("shop_url")
+  /// D36: why it is needed / what work it is for. Required by the API; null only on rows made before D36.
+  purpose            String?
   status             ProposalStatus             @default(PENDING)
   createdById        String                     @map("created_by_id")
   createdBy          User                       @relation(fields: [createdById], references: [id])

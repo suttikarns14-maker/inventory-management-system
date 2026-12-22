@@ -64,3 +64,10 @@ app-link-check {
   max-width: 240px;
   padding-bottom: 8px;
 }
+
+/* D36: why it is wanted, under the material name */
+.purpose {
+  max-width: 360px;
+  margin-top: 4px;
+  white-space: pre-line;
+}

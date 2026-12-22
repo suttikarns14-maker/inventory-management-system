@@ -28,6 +28,7 @@ const rowSelect = {
   model: true,
   estimatedUnitPrice: true,
   shopUrl: true,
+  purpose: true,
   status: true,
   createdAt: true,
   updatedAt: true,
@@ -72,7 +73,7 @@ export async function listProposals(q: ListProposalsQuery): Promise<Paged<Return
     fiscalYear: q.fiscalYear,
     status: q.status,
     ...(q.search && {
-      OR: (['name', 'brand', 'model', 'proposerName'] as const).map((f) => ({
+      OR: (['name', 'brand', 'model', 'proposerName', 'purpose'] as const).map((f) => ({
         [f]: { contains: q.search, mode: 'insensitive' as const },
       })),
     }),
@@ -138,7 +139,7 @@ export async function createProposal(user: SessionUser, { image, ...input }: Cre
   return withLinkCheck(toRow(p));
 }
 
-const LOGGED_FIELDS = ['fiscalYear', 'proposerName', 'name', 'brand', 'model', 'estimatedUnitPrice', 'shopUrl'] as const;
+const LOGGED_FIELDS = ['fiscalYear', 'proposerName', 'name', 'brand', 'model', 'estimatedUnitPrice', 'shopUrl', 'purpose'] as const;
 /** Numbers and Decimals compare as text: 350 equals the stored 350.00. */
 const asText = (v: unknown) => (v === null ? null : String(v));
 

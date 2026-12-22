@@ -119,7 +119,7 @@ describe('example shop link of a material (D33)', () => {
     await processNext(body);
     const res = await staff
       .post('/api/v1/purchase-proposals')
-      .send({ fiscalYear: 2571, proposerName: 'ก', name: 'ข', shopUrl: LINK, image: JPEG_URL });
+      .send({ fiscalYear: 2571, proposerName: 'ก', name: 'ข', shopUrl: LINK, purpose: 'ค', image: JPEG_URL });
     expect(res.status).toBe(201);
     expect(res.body.data.linkCheck).toMatchObject({ status: 'UNSURE', title: 'A4' });
   });
