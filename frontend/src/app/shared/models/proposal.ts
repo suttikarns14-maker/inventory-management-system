@@ -22,6 +22,8 @@ export interface Proposal {
   /** Decimal as a string, e.g. "350" or "1250.5" */
   estimatedUnitPrice: string | null;
   shopUrl: string;
+  /** D36: why it is wanted; null only on proposals made before D36 */
+  purpose: string | null;
   /** D33: latest check of shopUrl; null = never checked */
   linkCheck: LinkCheck | null;
   status: ProposalStatus;
@@ -53,6 +55,7 @@ export interface ProposalInput {
   model: string | null;
   estimatedUnitPrice: number | null;
   shopUrl: string;
+  purpose: string;
   /** JPEG data URL; left out when editing keeps the current photo */
   image?: string;
   /** Required when editing: the row's updatedAt as shown, so nobody's edit is overwritten (409 PROPOSAL_CHANGED). */
@@ -76,6 +79,7 @@ export const PROPOSAL_FIELD_LABELS = {
   model: 'รุ่น',
   estimatedUnitPrice: 'ราคาประมาณต่อหน่วย',
   shopUrl: 'ลิงก์เว็บที่ขาย',
+  purpose: 'เหตุผลที่ขอซื้อ',
   image: 'รูป',
 };
 
