@@ -26,6 +26,8 @@ import { ProposalForm } from './proposal-form';
 import { ProposalService, proposalImageUrl } from './proposal.service';
 
 const PAGE_SIZE = 20;
+/** D36: hover photo size in CSS pixels (see .zoom in proposals-page.scss). */
+const ZOOM_SIZE = 250;
 const BADGE: Record<ProposalStatus, string> = {
   PENDING: 'badge badge-neutral',
   APPROVED: 'badge badge-ok',
@@ -53,6 +55,8 @@ const BADGE: Record<ProposalStatus, string> = {
   ],
   templateUrl: './proposals-page.html',
   styleUrl: './proposals-page.scss',
+  // The zoomed photo is fixed to the window, so it would stay behind while the page scrolls.
+  host: { '(window:wheel)': 'hideZoom()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProposalsPage {
@@ -97,6 +101,24 @@ export class ProposalsPage {
     this.search.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((search) => this.set({ search: search.trim() || undefined }));
+  }
+
+  /** D36: larger photo while the pointer is on a thumbnail. Fixed, so the scrolling table cannot clip it. */
+  protected readonly zoom = signal<{ src: string; top: number; left: number } | null>(null);
+
+  protected showZoom(event: MouseEvent, src: string | null): void {
+    if (!src || !matchMedia('(hover: hover)').matches) return;
+    const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const size = ZOOM_SIZE + 2; // + border
+    const gap = 8;
+    // Right of the thumbnail, or left when there is no room; kept inside the window.
+    const left = r.right + gap + size <= innerWidth ? r.right + gap : Math.max(gap, r.left - gap - size);
+    const top = Math.min(Math.max(gap, r.top + r.height / 2 - size / 2), innerHeight - size - gap);
+    this.zoom.set({ src, top, left });
+  }
+
+  protected hideZoom(): void {
+    this.zoom.set(null);
   }
 
   // mat-table rows are untyped in the template; these keep the status lookups typed.

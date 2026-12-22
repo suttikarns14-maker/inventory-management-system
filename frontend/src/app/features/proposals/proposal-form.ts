@@ -63,6 +63,17 @@ const readAsDataUrl = (blob: Blob) =>
           <input matInput type="url" formControlName="shopUrl" maxlength="1000" placeholder="https://..." />
           <mat-error>{{ form.controls.shopUrl.getError('server') ?? 'กรุณาใส่ลิงก์ที่ขึ้นต้นด้วย http:// หรือ https://' }}</mat-error>
         </mat-form-field>
+        <mat-form-field class="span-3">
+          <mat-label>เหตุผลที่ขอซื้อ</mat-label>
+          <textarea
+            matInput
+            formControlName="purpose"
+            rows="2"
+            maxlength="1000"
+            placeholder="เช่น ใช้ทำอะไร ใช้ในงานไหน ใช้กับเครื่อง/ห้องไหน"
+          ></textarea>
+          <mat-error>{{ form.controls.purpose.getError('server') ?? 'กรุณากรอกเหตุผลที่ขอซื้อ' }}</mat-error>
+        </mat-form-field>
       </div>
 
       <div class="photo">
@@ -161,6 +172,7 @@ export class ProposalForm implements OnInit {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/^https?:\/\/\S+$/i)],
     }),
+    purpose: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/\S/)] }),
   });
 
   ngOnInit(): void {
@@ -174,6 +186,7 @@ export class ProposalForm implements OnInit {
         model: p.model ?? '',
         estimatedUnitPrice: p.estimatedUnitPrice === null ? null : Number(p.estimatedUnitPrice),
         shopUrl: p.shopUrl,
+        purpose: p.purpose ?? '',
       });
       this.preview.set(proposalImageUrl(p));
     } else {
@@ -243,7 +256,7 @@ export class ProposalForm implements OnInit {
   /** Keeps the year and proposer so several items from one person go in quickly. */
   private resetForNext(): void {
     const { fiscalYear, proposerName } = this.form.getRawValue();
-    this.formDir().resetForm({ fiscalYear, proposerName, name: '', brand: '', model: '', estimatedUnitPrice: null, shopUrl: '' });
+    this.formDir().resetForm({ fiscalYear, proposerName, name: '', brand: '', model: '', estimatedUnitPrice: null, shopUrl: '', purpose: '' });
     this.image = null;
     this.preview.set(null);
     this.imageError.set(null);

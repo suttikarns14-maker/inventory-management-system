@@ -13,6 +13,7 @@ const proposal: Proposal = {
   model: null,
   estimatedUnitPrice: null,
   shopUrl: 'https://shop.example/1',
+  purpose: 'ใช้ที่ห้องประชุม',
   linkCheck: null,
   status: 'PENDING',
   createdAt: '2026-12-01T01:00:00.000Z',
