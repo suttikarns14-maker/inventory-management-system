@@ -151,6 +151,16 @@ export const material = {
   async nextSku(req: Request, res: Response) {
     ok(res, await materials.previewSku(dto.nextSkuSchema.parse(req.query).categoryId));
   },
+  /** D35: data carries the whole summary; meta pages the (filtered) items. */
+  async links(req: Request, res: Response) {
+    const q = dto.materialLinksSchema.parse(req.query);
+    const { matched, ...summary } = await materials.materialLinks(q);
+    res.json({
+      success: true,
+      data: summary,
+      meta: { page: q.page, limit: q.limit, total: matched, totalPages: Math.max(Math.ceil(matched / q.limit), 1) },
+    });
+  },
   async update(req: Request, res: Response) {
     ok(res, await materials.updateMaterial(id(req), dto.updateMaterialSchema.parse(req.body)));
   },

@@ -1,10 +1,11 @@
 import type { z } from 'zod';
-import type { createMaterialSchema, listMaterialsSchema, updateMaterialSchema } from '../dtos/index.js';
+import { LINK_SUMMARY_STATUSES } from '../dtos/index.js';
+import type { createMaterialSchema, listMaterialsSchema, materialLinksSchema, updateMaterialSchema } from '../dtos/index.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { prisma, type Tx } from '../lib/prisma.js';
 import { AppError, duplicate, notFound } from '../utils/app-error.js';
 import { skipTake } from '../utils/http.js';
-import { linkView, linkViewOrNull, queueAfterSave, requestCheck } from './link-check.service.js';
+import { linkView, linkViewOrNull, linkViews, queueAfterSave, requestCheck } from './link-check.service.js';
 
 /** Response shape: frontend/src/app/shared/models/material.ts */
 export const materialInclude = {
@@ -110,6 +111,33 @@ export async function setShopLink(id: string, shopUrl: string | null) {
 export async function materialLinkCheck(id: string) {
   const link = await shopUrlOf(id);
   return link ? linkView(link) : null;
+}
+
+/**
+ * D35: example shop links of all materials with their stored results. Never opens a shop or queues a
+ * check. Results are matched by link hash, not by a relation, so counting and filtering happen here
+ * (a few hundred materials at most). Counts are of materials, so two sharing a link count twice.
+ */
+export async function materialLinks(q: z.infer<typeof materialLinksSchema>) {
+  const [withLink, withoutLink] = await Promise.all([
+    prisma.material.findMany({
+      where: { shopUrl: { not: null } },
+      select: { id: true, code: true, name: true, shopUrl: true },
+      orderBy: { code: 'asc' },
+    }),
+    prisma.material.count({ where: { shopUrl: null } }),
+  ]);
+  const views = await linkViews(withLink.map((m) => m.shopUrl!));
+  const rows = withLink.map((m) => ({ ...m, linkCheck: views.get(m.shopUrl!) ?? null }));
+  const counts = Object.fromEntries(LINK_SUMMARY_STATUSES.map((s) => [s, 0])) as Record<(typeof LINK_SUMMARY_STATUSES)[number], number>;
+  let lastCheckedAt: Date | null = null;
+  for (const { linkCheck } of rows) {
+    counts[linkCheck?.status ?? 'UNCHECKED'] += 1;
+    if (linkCheck?.checkedAt && (!lastCheckedAt || linkCheck.checkedAt > lastCheckedAt)) lastCheckedAt = linkCheck.checkedAt;
+  }
+  const picked = q.status ? rows.filter((r) => (r.linkCheck?.status ?? 'UNCHECKED') === q.status) : rows;
+  const { skip, take } = skipTake(q);
+  return { items: picked.slice(skip, skip + take), matched: picked.length, counts, total: rows.length, withoutLink, lastCheckedAt };
 }
 
 export async function checkMaterialLink(id: string) {

@@ -48,6 +48,7 @@ export const ROLE_TABLE: { task: string; allowed: [boolean | string, boolean | s
   { task: 'รับเข้า / รับคืน / ย้ายที่เก็บ', allowed: [false, true, true] },
   { task: 'เพิ่มวัสดุ / ใส่รูป / ลิงก์ร้าน', allowed: [false, true, true] },
   { task: 'ดูภาพรวมคลัง', allowed: [false, true, true] },
+  { task: 'ดูสรุปลิงก์วัสดุ', allowed: [false, true, true] },
   { task: 'เสนอซื้อวัสดุ', allowed: [false, true, true] },
   { task: 'ตัดสินการเสนอซื้อ', allowed: [false, false, true] },
   { task: 'แก้ไข / ลบวัสดุ', allowed: [false, false, true] },

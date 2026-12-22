@@ -17,7 +17,7 @@
           routerLinkActive
           [routerLinkActiveOptions]="{ exact: item.path === '/units' }"
           #rla="routerLinkActive"
-          [activated]="rla.isActive"
+          [activated]="rla.isActive && !(item.path === '/materials' && onLinksPage())"
           (click)="isMobile() && sidenav.close()"
         >
           <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
